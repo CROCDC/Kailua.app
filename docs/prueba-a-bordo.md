@@ -41,7 +41,9 @@ Con el anemómetro desconectado es normal que no haya `MWV` y que aparezca el av
 
 ## 2. Panel encima de Navionics
 
-Con la sonda en marcha y Navionics adelante:
+Con la sonda en marcha y Navionics adelante. Una app puede pedirle a Android que oculte los
+paneles ajenos: si el panel desaparece al abrir Navionics y vuelve al salir, es eso. Los Ajustes
+de Android lo hacen, así que ahí es normal que no se vea.
 
 - [ ] El panel se ve sobre la carta, y también sobre los menús de Navionics
 - [ ] Los números siguen cambiando después de 5 minutos
