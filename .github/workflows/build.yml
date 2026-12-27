@@ -28,6 +28,11 @@ jobs:
         with:
           name: cobertura
           path: build/reports/kover/html
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: resultados-tests
+          path: "**/build/reports/tests"
 
   instrumented:
     name: UI en emulador

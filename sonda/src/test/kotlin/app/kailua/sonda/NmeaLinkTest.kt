@@ -18,6 +18,7 @@ import org.junit.Test
 import java.io.IOException
 import java.net.ConnectException
 import java.net.InetAddress
+import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketAddress
 import java.net.SocketTimeoutException
@@ -90,7 +91,8 @@ class NmeaLinkTest {
 
     @Test
     fun `puerto cerrado es una conexion rechazada`() {
-        val port = FakeGateway().use { it.port }
+        // Sin FakeGateway: con un hilo en accept(), el puerto sigue abierto un instante tras el close().
+        val port = ServerSocket(0).use { it.localPort }
         probing(NmeaLink(sockets, "127.0.0.1", port, fast)) { events ->
             events.expect(LinkEvent.Connecting, LinkEvent.Closed(CloseCause.REFUSED, 10))
         }
