@@ -16,6 +16,7 @@ public class OtherAppActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Button chart = new Button(this);
+        chart.setAllCaps(false);
         chart.setText("Toques: 0");
         chart.setOnClickListener(view -> chart.setText("Toques: " + ++touches));
         setContentView(chart);
