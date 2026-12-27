@@ -23,6 +23,9 @@ jobs:
         run: yes | "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
       - name: Tests y piso de cobertura del 90 %
         run: ./gradlew test koverLog koverHtmlReport koverVerify
+      - name: Tests que fallaron
+        if: failure()
+        run: python3 ci/failing_tests.py core sonda
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -58,6 +61,9 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: ./gradlew connectedDebugAndroidTest
+      - name: Tests que fallaron
+        if: failure()
+        run: python3 ci/failing_tests.py sonda/build/outputs/androidTest-results
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
