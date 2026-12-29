@@ -3,6 +3,24 @@
 Dos preguntas: si el gateway acepta a Navionics y a la app a la vez, y si el panel flotante se
 puede usar encima de Navionics. Unos 15 minutos, con los instrumentos encendidos.
 
+## ¿Anda el anemómetro?
+
+No hace falta nada de lo que sigue: conectar la tablet a la WiFi del KC-2W, abrir la app y tocar
+**Empezar**. El recuadro «Anemómetro» lo dice en grande. La app solo escucha: no le manda nada al
+equipo.
+
+| Dice | Qué significa |
+|---|---|
+| **Funciona** | Llega el viento, midió velocidad y cambió la dirección |
+| **Mide la velocidad** | Falta ver que cambie la dirección; con viento firme puede tardar |
+| **Conectado, marca 0** | Hay señal; hace falta algo de viento para confirmar que mide |
+| **Dato no válido** | El anemómetro manda viento, pero avisa que no sirve |
+| **Falta el viento** | Llegan temperatura o humedad, pero no viento |
+| **No hay señal** | Llegan otros equipos y el anemómetro no: cable, o la WiFi equivocada |
+| **No llega nada** | Conectado al gateway, pero sin datos de ningún equipo |
+
+Confirma que mide y que los datos llegan. No dice si está calibrado ni si quedó alineado con la proa.
+
 ## Preparar
 
 1. Instalar el APK y abrirlo. Tocar **Dar el permiso** y habilitar «Mostrar sobre otras apps».

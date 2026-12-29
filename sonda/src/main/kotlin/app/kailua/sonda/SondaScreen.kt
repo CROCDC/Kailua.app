@@ -73,11 +73,6 @@ fun SondaScreen(
         ) {
             Text("Sonda Kailua", style = MaterialTheme.typography.headlineMedium)
 
-            if (!canOverlay) {
-                Text("Falta el permiso «Mostrar sobre otras apps»: sin él no hay panel.", color = MaterialTheme.colorScheme.error)
-                Button(onClick = onGrantOverlay, modifier = Modifier.fillMaxWidth()) { Text("Dar el permiso") }
-            }
-
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = host,
@@ -113,6 +108,11 @@ fun SondaScreen(
             }
 
             Status(state)
+            if (state.running) AnemometerCard(state)
+            if (!canOverlay) {
+                Text("Falta el permiso «Mostrar sobre otras apps»: solo hace falta para el panel sobre Navionics.", color = MaterialTheme.colorScheme.error)
+                Button(onClick = onGrantOverlay, modifier = Modifier.fillMaxWidth()) { Text("Dar el permiso") }
+            }
             Results(state)
         }
     }
@@ -123,9 +123,6 @@ private fun Status(state: ProbeState) {
     Text(state.status.label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
     if (state.status == LinkStatus.RETRYING) {
         state.lastDrop?.let { Text("Último corte: ${it.label}", color = MaterialTheme.colorScheme.error) }
-    }
-    if (state.windMissing) {
-        Text("Sin viento: revisá la red (KC2W) o el anemómetro", color = MaterialTheme.colorScheme.error)
     }
 }
 

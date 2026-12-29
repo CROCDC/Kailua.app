@@ -1,7 +1,9 @@
 package app.kailua.sonda
 
 import app.kailua.core.nmea.ApparentWind
+import app.kailua.core.nmea.Atmosphere
 import app.kailua.core.nmea.NmeaParser
+import app.kailua.core.nmea.OtherSentence
 import app.kailua.core.nmea.ParseResult
 import app.kailua.core.nmea.PositionFix
 import app.kailua.sonda.link.CloseCause
@@ -66,6 +68,8 @@ data class ProbeState(
     val nowMs: Long = 0,
     val wind: Reading<ApparentWind>? = null,
     val fix: Reading<PositionFix>? = null,
+    val connectedMs: Long = 0,
+    val anemometer: Anemometer = Anemometer(),
     val phases: List<Phase> = emptyList(),
     val recentLinesMs: List<Long> = emptyList(),
     val log: List<LogEntry> = emptyList(),
@@ -74,11 +78,6 @@ data class ProbeState(
 
     val linesPerSecond: Double
         get() = recentLinesMs.count { nowMs - it < RECENT_MS } * 1000.0 / RECENT_MS
-
-    /** Llega GPS pero nunca hubo viento: la otra red de a bordo, o el anemómetro. */
-    val windMissing: Boolean
-        get() = fix.current(nowMs) != null && wind.current(nowMs) == null &&
-            nowMs - startedMs >= Reading.EXPIRED_MS
 
     fun tick(nowMs: Long): ProbeState = if (running) copy(nowMs = nowMs) else this
 
@@ -99,7 +98,7 @@ data class ProbeState(
     fun on(event: LinkEvent, nowMs: Long): ProbeState = when (event) {
         LinkEvent.WaitingForWifi -> moved(LinkStatus.WAITING_WIFI, nowMs)
         LinkEvent.Connecting -> moved(LinkStatus.CONNECTING, nowMs)
-        LinkEvent.Connected -> moved(LinkStatus.CONNECTED, nowMs)
+        LinkEvent.Connected -> moved(LinkStatus.CONNECTED, nowMs).copy(connectedMs = nowMs)
         is LinkEvent.Line -> received(event.text, nowMs)
         is LinkEvent.Closed -> copy(status = LinkStatus.RETRYING, lastDrop = event.cause, nowMs = nowMs)
             .updatingPhase { it.copy(drops = it.drops.plusOne(event.cause)) }
@@ -122,10 +121,15 @@ data class ProbeState(
                 val sentence = result.sentence
                 val typed = counted.updatingPhase { it.copy(byType = it.byType.plusOne(sentence.type)) }
                 when (sentence) {
-                    is ApparentWind -> typed.copy(wind = Reading(sentence, nowMs))
+                    is ApparentWind -> typed.copy(
+                        wind = Reading(sentence, nowMs),
+                        anemometer = anemometer.withWind(sentence),
+                    )
+                    is Atmosphere -> typed.copy(anemometer = anemometer.withAir(sentence, nowMs))
                     is PositionFix -> typed.copy(fix = Reading(sentence, nowMs))
                         .updatingPhase { it.withGpsTime(sentence.timeUtc) }
-                    else -> typed
+                    is OtherSentence ->
+                        if (sentence.type == "MWV") typed.copy(anemometer = anemometer.copy(invalidWindMs = nowMs)) else typed
                 }
             }
         }
