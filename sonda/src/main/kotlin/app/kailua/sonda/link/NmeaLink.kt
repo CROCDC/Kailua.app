@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import java.io.IOException
 import java.net.ConnectException
 import java.net.InetSocketAddress
@@ -67,6 +68,9 @@ class NmeaLink(
     }
 
     private fun keepConnected(factory: SocketFactory): Flow<LinkEvent> = flow {
+        // Suelta el hilo de quien vigila la WiFi: si comparte dispatcher con este flujo, la
+        // lectura bloqueante de abajo no lo dejaría enterarse de que la red se fue.
+        yield()
         var retryMs = timings.firstRetryMs
         while (true) {
             emit(LinkEvent.Connecting)

@@ -27,7 +27,20 @@ class SondaScreenTest {
 
     @Test
     fun `avisa que no hay viento`() {
-        show(ProbeState.started(0).on(LinkEvent.Line(FIX), 6_000))
+        show(ProbeState.started(0).on(LinkEvent.Connected, 0).on(LinkEvent.Line(FIX), 6_000))
+        compose.onNodeWithText("No hay señal").assertExists()
         compose.onNodeWithText("Sin viento: revisá la red (KC2W) o el anemómetro").assertExists()
+    }
+
+    @Test
+    fun `dice que el anemometro funciona y muestra lo que mide`() {
+        show(
+            listOf(WIND, WIND_PORT, "\$WIXDR,C,28.4,C,3,P,101009,P,4*4E")
+                .fold(ProbeState.started(0).on(LinkEvent.Connected, 0)) { state, line -> state.on(LinkEvent.Line(line), 100) },
+        )
+        compose.onNodeWithText("Funciona").assertExists()
+        compose.onNodeWithText("12,1 kn · 45° babor").assertExists()
+        compose.onNodeWithText("28,4 °C · humedad -- % · 1010,1 hPa").assertExists()
+        compose.onNodeWithText("✓ Mide la velocidad (máximo 12,1 kn)").assertExists()
     }
 }

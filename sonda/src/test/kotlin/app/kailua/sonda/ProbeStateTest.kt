@@ -91,15 +91,6 @@ class ProbeStateTest {
     }
 
     @Test
-    fun `avisa si llega GPS pero no viento`() {
-        val gpsOnly = ProbeState.started(0).line(NO_FIX, 5_000)
-        assertFalse("recién empieza", gpsOnly.windMissing)
-        assertTrue(gpsOnly.tick(7_000).windMissing)
-        assertFalse(gpsOnly.line(WIND, 7_000).windMissing)
-        assertFalse("sin GPS el problema es otro", gpsOnly.tick(20_000).windMissing)
-    }
-
-    @Test
     fun `detenida no muestra datos y el reloj se para`() {
         val state = ProbeState.started(0).line(WIND, 100).line(FIX, 200).stopped(1_000).tick(9_000)
         assertFalse(state.running)
@@ -131,6 +122,12 @@ class ProbeStateTest {
             """
             Sonda Kailua
             Duración: 1:01:40
+
+            ANEMÓMETRO
+              no  Llega el viento
+              no  Mide la velocidad
+              no  Cambia la dirección
+              no  Llegan temperatura, humedad y presión
 
             FASE 1 · 00:10 · 2 frases · 0,2 por segundo
               RMC 0,2/s

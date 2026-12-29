@@ -6,6 +6,9 @@ import java.util.Locale
 fun ProbeState.report(header: List<String>): String = buildString {
     header.forEach(::appendLine)
     appendLine("Duración: ${clock(nowMs - startedMs)}")
+    appendLine()
+    appendLine("ANEMÓMETRO")
+    anemometer.checks().forEach { (label, seen) -> appendLine("  ${if (seen) "sí" else "no"}  $label") }
     phases.forEachIndexed { index, phase ->
         val end = phases.getOrNull(index + 1)?.startedMs ?: nowMs
         appendLine()
