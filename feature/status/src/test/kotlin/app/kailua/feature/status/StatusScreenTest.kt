@@ -1,34 +1,34 @@
 package app.kailua.feature.status
 
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import app.kailua.core.domain.BoatSession
-import app.kailua.core.domain.RawLine
 import app.kailua.core.domain.CloseCause
-import app.kailua.core.domain.SourceEvent
 import app.kailua.core.domain.DataSource
+import app.kailua.core.domain.RawLine
+import app.kailua.core.domain.SourceEvent
 import app.kailua.core.nmea.NmeaParser
 import app.kailua.core.testing.FIX
 import app.kailua.core.testing.WIND
 import app.kailua.core.testing.WIND_PORT
 import app.kailua.core.ui.KailuaTheme
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w1000dp-h1600dp")

@@ -12,8 +12,6 @@ import android.os.PowerManager
 import android.view.WindowManager
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
-import app.kailua.core.domain.trips.Mainsail
-import app.kailua.core.domain.trips.Sails
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -30,19 +28,21 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.kailua.core.data.NetworkModule
+import app.kailua.core.data.source.BoatNetwork
 import app.kailua.core.domain.BoatRepository
 import app.kailua.core.domain.BoatSession
+import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.LinkStatus
 import app.kailua.core.domain.RawLine
 import app.kailua.core.domain.SourceEvent
-import app.kailua.core.domain.trips.TripGuide
-import app.kailua.core.domain.trips.TripRepository
-import app.kailua.core.data.NetworkModule
 import app.kailua.core.domain.logs.AppLogRepository
 import app.kailua.core.domain.logs.LogRepository
 import app.kailua.core.domain.settings.SettingsRepository
-import app.kailua.core.data.source.BoatNetwork
-import app.kailua.core.domain.DataSource
+import app.kailua.core.domain.trips.Mainsail
+import app.kailua.core.domain.trips.Sails
+import app.kailua.core.domain.trips.TripGuide
+import app.kailua.core.domain.trips.TripRepository
 import app.kailua.core.testing.FIX
 import app.kailua.core.testing.FakeAppLog
 import app.kailua.core.testing.FakeBoatRepository
@@ -54,12 +54,20 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.android.testing.UninstallModules
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.time.Duration
+import java.time.Instant
+import javax.inject.Inject
+import javax.net.SocketFactory
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -79,14 +87,6 @@ import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowPowerManager
 import org.robolectric.shadows.ShadowSettings
-import java.io.ByteArrayInputStream
-import java.io.File
-import java.io.IOException
-import java.io.InputStream
-import java.time.Duration
-import java.time.Instant
-import javax.inject.Inject
-import javax.net.SocketFactory
 
 /** La app entera contra un gateway falso: pantallas, servicio, conexión y registro. */
 @HiltAndroidTest

@@ -22,6 +22,9 @@ import app.kailua.core.domain.BoatState
 import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.Measurement
 import app.kailua.core.domain.Quality
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Before
@@ -31,9 +34,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import kotlin.math.cos
-import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /** Mira los píxeles: que el aro se llene y la flecha esté del lado del que viene el viento. */
 @RunWith(RobolectricTestRunner::class)

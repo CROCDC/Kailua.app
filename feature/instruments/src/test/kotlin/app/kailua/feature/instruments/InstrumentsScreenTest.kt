@@ -6,7 +6,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.LinkStatus
 import app.kailua.core.domain.RawLine
@@ -15,6 +14,7 @@ import app.kailua.core.testing.FIX
 import app.kailua.core.testing.FakeBoatRepository
 import app.kailua.core.testing.WIND_PORT
 import app.kailua.core.ui.KailuaTheme
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -24,7 +24,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
 class InstrumentsScreenTest {
