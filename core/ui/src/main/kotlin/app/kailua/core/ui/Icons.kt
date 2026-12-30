@@ -41,6 +41,7 @@ object KailuaIcons {
     val Refresh: ImageVector by lazy { icon("M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8", "M21 3v5h-5", "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16", "M8 16H3v5") }
     val ArrowUp: ImageVector by lazy { icon("m5 12 7-7 7 7", "M12 19V5") }
     val ArrowDown: ImageVector by lazy { icon("M12 5v14", "m19 12-7 7-7-7") }
+    val ArrowRight: ImageVector by lazy { icon("M5 12h14", "m12 5 7 7-7 7") }
     val Back: ImageVector by lazy { icon("m12 19-7-7 7-7", "M19 12H5") }
     val Record: ImageVector by lazy { icon("M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0") }
     val Upload: ImageVector by lazy { icon("M12 3v12", "m17 8-5-5-5 5", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4") }

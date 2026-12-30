@@ -313,7 +313,7 @@ class AppIntegrationTest {
         waitFor("de noche") { night() }
         compose.onNodeWithText("Día").performClick()
         waitFor("de día") { !night() }
-        listOf("Río" to "Sin internet. Queda lo último que se bajó.", "Salidas" to "Empezar salida", "Barco" to "Anemómetro", "Ajustes" to "Simulador", "Navegar" to "Viento aparente").forEach { (section, shown) ->
+        listOf("Río" to "Sin internet: es lo último que se bajó.", "Salidas" to "Empezar salida", "Barco" to "Anemómetro", "Ajustes" to "Simulador", "Navegar" to "Viento aparente").forEach { (section, shown) ->
             compose.onNodeWithText(section).performClick()
             waitForText(shown)
             compose.onNodeWithText(section).assertIsSelected()

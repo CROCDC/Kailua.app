@@ -37,7 +37,7 @@ internal fun TideChart(tide: TideOutlook, modifier: Modifier = Modifier) {
     Canvas(
         modifier
             .fillMaxWidth()
-            .height(220.dp)
+            .height(190.dp)
             .background(colors.surfaceContainer, RoundedCornerShape(14.dp))
             .semantics { contentDescription = "La altura del agua: lo medido y lo que viene" },
     ) {
