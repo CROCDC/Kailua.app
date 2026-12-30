@@ -25,14 +25,10 @@ object AppModule {
         name = BuildConfig.VERSION_NAME,
         build = BuildConfig.VERSION_CODE,
         commit = BuildConfig.GIT_SHA,
-        downloadPage = "https://github.com/$REPO/releases/tag/$RELEASE_TAG",
+        downloadPage = "https://github.com/CROCDC/Kailua.app/releases/tag/ultima",
     )
 
+    /** La publicación `ultima`, que mueve el workflow de GitHub con cada build de `main`. */
     @Provides
-    fun releaseApi() = ReleaseApi("https://api.github.com/repos/$REPO/releases/tags/$RELEASE_TAG")
-
-    private const val REPO = "CROCDC/Kailua.app"
-
-    /** La que mueve el workflow de GitHub con cada build de `main`. */
-    private const val RELEASE_TAG = "ultima"
+    fun releaseApi() = ReleaseApi(BuildConfig.RELEASE_API)
 }

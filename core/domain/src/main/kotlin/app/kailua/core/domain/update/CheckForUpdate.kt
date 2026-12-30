@@ -5,8 +5,12 @@ import javax.inject.Inject
 /** @property downloadPage donde bajar la última a mano. */
 data class InstalledVersion(val name: String, val build: Int, val commit: String, val downloadPage: String)
 
-/** Una versión publicada y la dirección de su APK. */
-data class Release(val build: Int, val url: String)
+/**
+ * Una versión publicada y la dirección de su APK.
+ *
+ * @property sha256 la huella del APK, si quien lo publica la da.
+ */
+data class Release(val build: Int, val url: String, val sha256: String? = null)
 
 fun interface ReleaseRepository {
     /** La más nueva, o null si no se pudo averiguar. */

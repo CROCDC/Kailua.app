@@ -64,11 +64,20 @@ JDK 21 y SDK de Android (`sdk.dir` en `local.properties` o `ANDROID_HOME`).
 ./gradlew :app:connectedDebugAndroidTest     # necesita un equipo o emulador
 ```
 
+En CI, además, corren sobre el APK que se publica, en Android 13 y 15, contra un gateway falso:
+
+- `ci/resistencia.py`: una navegación con otra app adelante, la pantalla apagada y Android en su
+  ahorro más agresivo; después un corte del gateway, uno de la WiFi, y la app muerta. Compara lo
+  que se mandó con lo que se grabó. Dura 3 minutos; en `main`, una hora.
+- `ci/actualizacion.py`: la app se actualiza a sí misma.
+
 ## Publicar
 
-Cada push a `main` que pasa los tests deja `kailua-<build>.apk` en la publicación `ultima`. La
-app la compara con la suya en **Ajustes** y ofrece descargarla. Las demás ramas solo dejan el
-APK como artefacto del workflow.
+Cada push a `main` que pasa los tests deja `kailua-<build>.apk` en la publicación `ultima`. Al
+arrancar, la app la compara con la suya y ofrece actualizarse: baja el APK, comprueba que llegó
+entero y lo instala sola. Desde Android 12 no pregunta nada; antes, Android pide confirmar.
+Conectada al barco espera, porque instalar la reinicia. Las demás ramas solo dejan el APK como
+artefacto del workflow.
 
 `app/kailua.keystore` está en el repo para que toda máquina firme igual y se pueda instalar una
 versión sobre otra. La firma, entonces, no prueba quién hizo el APK: bajarlo solo de acá.

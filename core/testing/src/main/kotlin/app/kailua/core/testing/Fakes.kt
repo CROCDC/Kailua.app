@@ -11,6 +11,9 @@ import app.kailua.core.domain.panel.PanelSettings
 import app.kailua.core.domain.panel.PanelSize
 import app.kailua.core.domain.settings.Settings
 import app.kailua.core.domain.settings.SettingsRepository
+import app.kailua.core.domain.update.Release
+import app.kailua.core.domain.update.UpdateProgress
+import app.kailua.core.domain.update.Updater
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import java.io.IOException
@@ -42,6 +45,14 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun setAlignment(degrees: Double) = settings.update { it.copy(alignmentDeg = degrees) }
     override suspend fun setNight(on: Boolean) = settings.update { it.copy(night = on) }
     override suspend fun setFullBrightness(on: Boolean) = settings.update { it.copy(fullBrightness = on) }
+}
+
+class FakeUpdater : Updater {
+    override val progress = MutableStateFlow<UpdateProgress>(UpdateProgress.Idle)
+    val calls = CopyOnWriteArrayList<Release>()
+
+    override fun update(release: Release) { calls += release }
+    override fun wasInterrupted() = false
 }
 
 class FakePanelRepository : PanelRepository {

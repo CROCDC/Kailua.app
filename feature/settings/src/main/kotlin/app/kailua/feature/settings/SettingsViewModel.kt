@@ -6,7 +6,10 @@ import app.kailua.core.domain.settings.Settings
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.domain.update.InstalledVersion
 import app.kailua.core.domain.update.CheckForUpdate
+import app.kailua.core.domain.update.Release
+import app.kailua.core.domain.update.UpdateProgress
 import app.kailua.core.domain.update.UpdateStatus
+import app.kailua.core.domain.update.Updater
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,6 +24,7 @@ class SettingsViewModel @Inject constructor(
     private val repository: SettingsRepository,
     private val findUpdate: CheckForUpdate,
     val installed: InstalledVersion,
+    private val updater: Updater,
 ) : ViewModel() {
 
     /** Null hasta que se leen del disco. */
@@ -31,6 +35,8 @@ class SettingsViewModel @Inject constructor(
     private val _update = MutableStateFlow<UpdateStatus?>(null)
     val update: StateFlow<UpdateStatus?> = _update.asStateFlow()
 
+    val progress: StateFlow<UpdateProgress> = updater.progress
+
     init {
         checkForUpdate()
     }
@@ -39,6 +45,8 @@ class SettingsViewModel @Inject constructor(
         _update.value = null
         viewModelScope.launch { _update.value = findUpdate() }
     }
+
+    fun update(release: Release) = updater.update(release)
 
     fun setGateway(host: String, port: Int) = save { setGateway(host, port) }
     fun setSimulator(on: Boolean) = save { setSimulator(on) }

@@ -45,12 +45,16 @@ internal class GithubReleaseRepository @Inject constructor(private val api: Rele
         val assets = JSONObject(json).getJSONArray("assets")
         return (0 until assets.length()).map(assets::getJSONObject).mapNotNull { asset ->
             val build = APK_NAME.matchEntire(asset.getString("name"))?.groupValues?.get(1)?.toIntOrNull()
-            build?.let { Release(it, asset.getString("browser_download_url")) }
+            build?.let {
+                val digest = asset.optString("digest").takeIf { it.startsWith(SHA256) }?.removePrefix(SHA256)
+                Release(it, asset.getString("browser_download_url"), digest)
+            }
         }.maxByOrNull { it.build }
     }
 
     private companion object {
         const val TIMEOUT_MS = 10_000
+        const val SHA256 = "sha256:"
         val APK_NAME = Regex("""kailua-(\d+)\.apk""")
     }
 }

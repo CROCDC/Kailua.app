@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performTextReplacement
 import app.kailua.core.domain.settings.Settings
 import app.kailua.core.domain.update.InstalledVersion
 import app.kailua.core.domain.update.Release
+import app.kailua.core.domain.update.UpdateProgress
 import app.kailua.core.domain.update.UpdateStatus
 import app.kailua.core.ui.KailuaTheme
 import org.junit.Assert.assertEquals
@@ -35,15 +36,16 @@ class SettingsScreenTest {
         setAlignment = { calls += "alineación $it" },
         setNight = { calls += "noche $it" },
         checkForUpdate = { calls += "buscar" },
+        update = { calls += "actualizar ${it.build}" },
     )
     private val installed = InstalledVersion("0.1", 7, "abc1234", "https://pagina")
 
-    private fun show(settings: Settings = Settings(), update: UpdateStatus? = UpdateStatus.UpToDate) = compose.setContent {
+    private fun show(settings: Settings = Settings(), update: UpdateStatus? = UpdateStatus.UpToDate, progress: UpdateProgress = UpdateProgress.Idle) = compose.setContent {
         val browser = object : UriHandler {
             override fun openUri(uri: String) { calls += "abrir $uri" }
         }
         CompositionLocalProvider(LocalUriHandler provides browser) {
-            KailuaTheme(night = false) { SettingsScreen(settings, installed, update, actions) }
+            KailuaTheme(night = false) { SettingsScreen(settings, installed, update, progress, actions) }
         }
     }
 
@@ -77,9 +79,17 @@ class SettingsScreenTest {
     fun `con version nueva ofrece bajarla`() {
         show(update = UpdateStatus.Available(Release(9, "https://apk")))
         compose.onNodeWithText("0.1 · build 7 (abc1234)").assertIsDisplayed()
-        tap("Descargar build 9")
+        tap("Actualizar al build 9")
         tap("Buscar de nuevo")
-        assertEquals(listOf("abrir https://apk", "buscar"), calls)
+        assertEquals(listOf("actualizar 9", "buscar"), calls)
+    }
+
+    @Test
+    fun `mientras actualiza lo cuenta, y no se puede pedir dos veces`() {
+        val release = Release(9, "https://apk")
+        show(update = UpdateStatus.Available(release), progress = UpdateProgress.Downloading(release, 40))
+        compose.onNodeWithText("Descargando el build 9: 40 %").assertIsDisplayed()
+        compose.onNodeWithText("Actualizar al build 9").assertIsNotEnabled()
     }
 
     @Test

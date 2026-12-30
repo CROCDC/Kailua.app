@@ -15,13 +15,17 @@ import app.kailua.core.data.source.wifiSockets
 import app.kailua.core.data.logs.FileLogRepository
 import app.kailua.core.data.panel.DataStorePanelRepository
 import app.kailua.core.data.settings.DataStoreSettingsRepository
+import app.kailua.core.data.update.ApkInstaller
+import app.kailua.core.data.update.BackgroundUpdater
 import app.kailua.core.data.update.GithubReleaseRepository
+import app.kailua.core.data.update.SystemApkInstaller
 import app.kailua.core.domain.BoatRepository
 import app.kailua.core.domain.BoatSource
 import app.kailua.core.domain.logs.LogRepository
 import app.kailua.core.domain.panel.PanelRepository
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.domain.update.ReleaseRepository
+import app.kailua.core.domain.update.Updater
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -82,6 +86,8 @@ internal interface RepositoriesModule {
     @Binds fun settings(repository: DataStoreSettingsRepository): SettingsRepository
     @Binds fun panel(repository: DataStorePanelRepository): PanelRepository
     @Binds fun logs(repository: FileLogRepository): LogRepository
+    @Binds fun installer(installer: SystemApkInstaller): ApkInstaller
+    @Binds fun updater(updater: BackgroundUpdater): Updater
     @Binds fun releases(repository: GithubReleaseRepository): ReleaseRepository
 }
 

@@ -27,6 +27,7 @@ import app.kailua.feature.logs.LogsRoute
 import app.kailua.feature.panel.PanelRoute
 import app.kailua.feature.settings.SettingsRoute
 import app.kailua.feature.status.StatusRoute
+import app.kailua.feature.update.UpdateHost
 
 /** Los módulos de la app. Sumar uno es agregar su entrada acá. */
 private enum class Destination(val title: String, val content: @Composable () -> Unit) {
@@ -43,6 +44,7 @@ fun Home(source: DataSource) = Surface(Modifier.fillMaxSize()) {
     var current by rememberSaveable { mutableStateOf(Destination.INSTRUMENTS) }
     Column(Modifier.safeDrawingPadding()) {
         SimulatedBanner(source) // arriba de todo y en todas las pantallas
+        UpdateHost()
         PrimaryTabRow(selectedTabIndex = current.ordinal) {
             Destination.entries.forEach { destination ->
                 Tab(
