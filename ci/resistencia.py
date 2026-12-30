@@ -25,6 +25,7 @@ from pathlib import Path
 APP = "app.kailua"
 LOGS = f"/data/data/{APP}/files/registros"
 PORT = 10110
+END = b"--fin-de-la-lectura--"
 
 
 def adb(*args, check=True, binary=False):
@@ -36,6 +37,19 @@ def adb(*args, check=True, binary=False):
 
 def shell(command, check=True):
     return adb("shell", command, check=check)
+
+
+def pull(command):
+    """Lo que escribe el comando, entero. `adb exec-out` no avisa si la conexión con el emulador
+    se corta a la mitad: sin la marca del final, lo leído no sirve y se vuelve a leer."""
+    for _ in range(5):
+        data = adb("exec-out", f"{command}; printf %s '{END.decode()}'", binary=True, check=False)
+        if data.endswith(END):
+            return data[:-len(END)]
+        step(f"  (se cortó la conexión con el emulador a los {len(data)} bytes: se lee de nuevo)")
+        adb("wait-for-device")
+        time.sleep(1)
+    raise RuntimeError(f"no se pudo leer entero: {command}")
 
 
 def step(text):
@@ -156,7 +170,7 @@ def files():
 
 
 def read(name):
-    return adb("exec-out", f"cat {LOGS}/{name} 2>/dev/null || gzip -dc {LOGS}/{name}.gz", binary=True).decode()
+    return pull(f"cat {LOGS}/{name} 2>/dev/null || gzip -dc {LOGS}/{name}.gz").decode()
 
 
 def rows(name):
@@ -200,7 +214,7 @@ def panel_frame():
 
 
 def panel_pixels(frame):
-    raw = adb("exec-out", "screencap", binary=True)
+    raw = pull("screencap")
     width, height, _ = struct.unpack("<III", raw[:12])
     pixels = raw[len(raw) - width * height * 4:]
     left, top, right, bottom = frame
@@ -211,7 +225,7 @@ def trip_tables():
     """Lee la base de la app con lo último que escribió."""
     with tempfile.TemporaryDirectory() as folder:
         for suffix in ("", "-wal"):
-            data = adb("exec-out", f"cat /data/data/{APP}/databases/salidas.db{suffix} 2>/dev/null", binary=True, check=False)
+            data = pull(f"cat /data/data/{APP}/databases/salidas.db{suffix} 2>/dev/null")
             Path(folder, f"salidas.db{suffix}").write_bytes(data)
         with contextlib.closing(sqlite3.connect(Path(folder, "salidas.db"))) as db:
             return (
@@ -232,6 +246,15 @@ def received_sogs(name):
     """(hora en que llegó, SOG) de cada posición, según el NMEA crudo."""
     return [(datetime.datetime.fromisoformat(line[:23]), float(line.split(",")[7]))
             for line in read(name).split("\n")[:-1] if "$GNRMC" in line]
+
+
+def expect_all_saved(sent, saved):
+    different = next((i for i, line in enumerate(sent) if saved[i:i + 1] != [line]), None)
+    if different is not None:
+        raise AssertionError(
+            f"se mandaron {len(sent)} frases y se guardaron {len(saved)}; difieren desde la {different}:\n"
+            f"mandadas  {sent[different:different + 4]}\nguardadas {saved[different:different + 4]}")
+    step(f"  bien: las {len(sent)} frases que se mandaron, todas y en orden")
 
 
 def expect_no_gaps(name, nmea, seconds):
@@ -339,8 +362,7 @@ def sail(gateway, minutes):
     with gateway.lock:
         sent = list(gateway.sent)
     time.sleep(2)
-    saved = raw_lines(nmea)
-    expect(saved[:len(sent)] == sent, f"las {len(sent)} frases que se mandaron, todas y en orden")
+    expect_all_saved(sent, raw_lines(nmea))
     data = rows(track)
     expect_no_gaps(track, nmea, (data[-1][0] - data[0][0]).total_seconds())
 
@@ -403,6 +425,8 @@ def sail(gateway, minutes):
 def report(title, error, gateway):
     """Todo lo que hace falta para entender una falla sin tener el emulador a mano."""
     print(f"### {title}\n{type(error).__name__}: {error}")
+    print("emulador:", adb("devices", check=False))
+    adb("wait-for-device")
     print(f"conexiones: {gateway.connections}, archivos: {files()}")
     for name in sum(files(), []):
         print(f"--- {name}\n{shell(f'tail -n 8 {LOGS}/{name}', check=False)}")
