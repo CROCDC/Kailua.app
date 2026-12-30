@@ -26,11 +26,12 @@ import kotlinx.coroutines.flow.Flow
  */
 @Database(
     entities = [TripRow::class, SampleRow::class, EventRow::class, RouteRow::class, RoutePointRow::class, RouteForecastRow::class],
-    version = 4,
+    version = 5,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // 2: el AIS en cada muestra
         AutoMigration(from = 2, to = 3), // 3: las derrotas, y cuál siguió cada salida
         AutoMigration(from = 3, to = 4), // 4: el pronóstico de cada derrota
+        AutoMigration(from = 4, to = 5), // 5: y su corriente
     ],
 )
 internal abstract class TripDatabase : RoomDatabase() {

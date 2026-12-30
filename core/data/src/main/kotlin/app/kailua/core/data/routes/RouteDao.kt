@@ -56,6 +56,9 @@ internal interface RouteDao {
     @Query("SELECT * FROM route_forecasts WHERE routeId = :routeId")
     fun observeForecast(routeId: Long): Flow<RouteForecastRow?>
 
+    @Query("SELECT * FROM route_forecasts WHERE routeId = :routeId")
+    suspend fun forecast(routeId: Long): RouteForecastRow?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun save(forecast: RouteForecastRow)
 

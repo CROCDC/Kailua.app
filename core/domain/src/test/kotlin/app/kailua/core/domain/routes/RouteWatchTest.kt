@@ -7,6 +7,7 @@ import app.kailua.core.domain.trips.Trip
 import app.kailua.core.domain.trips.TripRecord
 import app.kailua.core.nmea.GeoPoint
 import app.kailua.core.testing.FakeAppLog
+import app.kailua.core.testing.FakeRiverRepository
 import app.kailua.core.testing.FakeRouteForecastRepository
 import app.kailua.core.testing.FakeRouteRepository
 import app.kailua.core.testing.FakeSettingsRepository
@@ -35,7 +36,7 @@ class RouteWatchTest {
     private val settings = FakeSettingsRepository()
     private val log = FakeAppLog()
 
-    private fun TestScope.watch() = RouteWatch(routes, forecasts, trips, settings, log) { start + currentTime }
+    private fun TestScope.watch() = RouteWatch(routes, forecasts, FakeRiverRepository(), trips, settings, log) { start + currentTime }
 
     private fun forecast(downloadedMs: Long) =
         RouteForecast(downloadedMs, listOf(PlaceForecast(GeoPoint(-34.5, -57.9), List(12) { ForecastWind(start + it * 3_600_000L, 12.0, 15.0, 180.0) })))
@@ -147,7 +148,7 @@ class RouteWatchTest {
                 forecasts.refresh(route)
             }
         }
-        val watch = RouteWatch(routes, failing, trips, settings, log) { start + currentTime }
+        val watch = RouteWatch(routes, failing, FakeRiverRepository(), trips, settings, log) { start + currentTime }
         val running = launch { watch.run() }
         routes.follow(1)
         sailed(0, 6.0)

@@ -47,6 +47,8 @@ Navegándola, con los datos móviles prendidos:
 
 - La tira al pie de **Navegar** dice lo próximo que cambia, y a los diez minutos la velocidad ya es la de verdad.
 - Los instrumentos no se cortan cuando baja el pronóstico, cada media hora.
+- La corriente: con el mismo viento y las mismas velas, comparar el SOG a favor y en contra, o mirar una boya. Anotar la hora en que
+  se da vuelta: es lo único que ningún test puede comprobar.
 
 ## Río, con la WiFi del barco
 

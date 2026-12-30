@@ -120,11 +120,9 @@ fun OutlookScreen(state: OpenedRouteState, measuredKnots: Double?, actions: Outl
     Arrival(state)
     if (state.isFollowed) outlook.ahead.first().wind?.let { wind -> measuredKnots?.let { Now(it, comparison(it, wind)) } }
     outlook.changes.take(3).forEach { ChangeRow(it, state.nowMs) }
-    if (state.weather.forecast == null) {
-        if (!state.weather.failed) Text("Bajando el pronóstico…", style = MaterialTheme.typography.titleMedium)
-    } else {
-        Hours(outlook.ahead, state.nowMs)
-    }
+    if (state.weather.forecast == null && !state.weather.failed) Text("Bajando el pronóstico…", style = MaterialTheme.typography.titleMedium)
+    // La marea se sabe sin internet: aunque falte el viento, algo se puede decir.
+    if (outlook.ahead.any { it.wind != null || it.current != null }) Hours(outlook.ahead, state.nowMs)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         QuietButton(
             text = if (state.weather.refreshing) "Bajando…" else "Actualizar",
@@ -180,7 +178,7 @@ private fun Arrival(state: OpenedRouteState) = Row(verticalAlignment = Alignment
 
 private fun OpenedRouteState.speedText() = when (basis) {
     SpeedBasis.MADE_GOOD -> "Avanzando a ${knots(knots)}, como en la última media hora."
-    SpeedBasis.BY_HAND -> if (isFollowed) "A ${knots(knots)}, puestos a mano hasta tener diez minutos navegados." else "Con bordos a 45° donde hagan falta."
+    SpeedBasis.BY_HAND -> if (isFollowed) "A ${knots(knots)}, puestos a mano hasta tener diez minutos navegados." else "Con bordos a 45° donde hagan falta, y la corriente."
 }
 
 @Composable
@@ -203,6 +201,7 @@ private fun ChangeRow(change: Change, nowMs: Long) = Row(
     horizontalArrangement = Arrangement.spacedBy(12.dp),
 ) {
     val icon = when (change.kind) {
+        ChangeKind.CURRENT_WITH, ChangeKind.CURRENT_AGAINST -> KailuaIcons.Waves
         ChangeKind.STRONGER -> KailuaIcons.ArrowUp
         ChangeKind.WEAKER -> KailuaIcons.ArrowDown
         else -> KailuaIcons.Wind
@@ -223,7 +222,6 @@ private fun Hours(ahead: List<Ahead>, nowMs: Long) = Column {
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(vertical = 6.dp).semantics(mergeDescendants = true) {},
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.width(76.dp)) {
                 val label = clockText(it.atMs, nowMs)
@@ -231,31 +229,45 @@ private fun Hours(ahead: List<Ahead>, nowMs: Long) = Column {
                 val note = if (it.isArrival) "llegada" else label.dropLast(5).trim().ifEmpty { null }
                 note?.let { text -> Text(text, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
             }
-            val wind = it.wind
-            if (wind == null) {
-                Text("Sin pronóstico para esta hora", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            Column(Modifier.weight(1f)) {
+                WindAhead(it)
+                Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(KailuaIcons.Waves, contentDescription = "Corriente", Modifier.size(20.dp), tint = colors.onSurfaceVariant)
+                    Text(it.current?.text() ?: "sin dato", style = MaterialTheme.typography.titleSmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WindAhead(ahead: Ahead) {
+    val colors = MaterialTheme.colorScheme
+    val wind = ahead.wind
+    if (wind == null) {
+        Text("Sin pronóstico de viento para esta hora", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        return
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("${wind.knots.roundToInt()} kn", style = MaterialTheme.typography.titleLarge)
+            Text(
+                if (wind.isDisputed) wind.disputeText() else wind.gustText(),
+                color = colors.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        Column(Modifier.weight(1.15f)) {
+            val twa = ahead.twaDeg
+            if (twa == null) {
+                Text("variable", style = MaterialTheme.typography.titleSmall)
             } else {
-                Column(Modifier.weight(1f)) {
-                    Text("${wind.knots.roundToInt()} kn", style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        if (wind.isDisputed) wind.disputeText() else wind.gustText(),
-                        color = colors.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                Column(Modifier.weight(1.15f)) {
-                    val twa = it.twaDeg
-                    if (twa == null) {
-                        Text("variable", style = MaterialTheme.typography.titleSmall)
-                    } else {
-                        AngleChip(twa)
-                        Text(
-                            "${it.pointOfSail!!.label} · del ${bearing(wind.fromDeg!!)}",
-                            color = colors.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
+                AngleChip(twa)
+                Text(
+                    "${ahead.pointOfSail!!.label} · del ${bearing(wind.fromDeg!!)}",
+                    color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
     }
@@ -264,5 +276,6 @@ private fun Hours(ahead: List<Ahead>, nowMs: Long) = Column {
 private fun OpenedRouteState.sourceText(): String {
     val downloaded = weather.forecast?.let { "Bajado hace ${duration(nowMs - it.downloadedMs)}. " }.orEmpty()
     return downloaded + "El ángulo es entre el viento y la derrota. Pronóstico: promedio de ECMWF, GFS e ICON, por Open-Meteo (CC BY 4.0). " +
+        "Corriente orientativa: modelo de Mercator Ocean cada 8 km (información del Servicio Marino de Copernicus de la UE), y donde no llega, la marea. " +
         "No reemplaza los avisos oficiales, y Kailua no avisa de bajos ni de obstáculos."
 }

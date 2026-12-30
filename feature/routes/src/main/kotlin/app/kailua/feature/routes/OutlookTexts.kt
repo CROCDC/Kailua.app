@@ -5,9 +5,12 @@ import app.kailua.core.domain.routes.Change
 import app.kailua.core.domain.routes.ChangeKind
 import app.kailua.core.domain.routes.ForecastWind
 import app.kailua.core.domain.routes.PointOfSail
+import app.kailua.core.domain.routes.RouteCurrent
 import app.kailua.core.domain.routes.RouteForecastState
+import app.kailua.core.domain.routes.Stream
 import app.kailua.core.ui.clockText
 import app.kailua.core.ui.duration
+import app.kailua.core.ui.knots
 import app.kailua.core.ui.side
 import app.kailua.core.ui.sideAngle
 import kotlin.math.abs
@@ -31,6 +34,8 @@ internal fun Change.title(nowMs: Long): String = ahead.whenText(nowMs) + " " + w
     ChangeKind.OTHER_SIDE -> "el viento pasa a ${side(ahead.twaDeg!!).label?.lowercase()}"
     ChangeKind.STRONGER -> "sube a ${ahead.wind!!.knots.roundToInt()} kn"
     ChangeKind.WEAKER -> "baja a ${ahead.wind!!.knots.roundToInt()} kn"
+    ChangeKind.CURRENT_WITH -> "la corriente ya va a favor"
+    ChangeKind.CURRENT_AGAINST -> "la corriente ya va en contra"
 }
 
 internal fun Change.hint(): String = when (kind) {
@@ -38,6 +43,8 @@ internal fun Change.hint(): String = when (kind) {
     ChangeKind.STOPS_BEATING -> "Queda a ${ahead.angle()} de la derrota: ya no hacen falta bordos."
     ChangeKind.OTHER_SIDE -> "Queda a ${ahead.angle()} de la derrota, de ${ahead.pointOfSail!!.label}."
     ChangeKind.STRONGER, ChangeKind.WEAKER -> ahead.wind!!.gustKnots?.let { "Con rachas de ${it.roundToInt()} kn." } ?: "Sin dato de rachas."
+    ChangeKind.CURRENT_WITH, ChangeKind.CURRENT_AGAINST ->
+        (ahead.current?.knots?.let { "Unos ${knots(abs(it))}. " } ?: "") + "Puede adelantarse o atrasarse una hora y media."
 }
 
 private fun Ahead.angle() = sideAngle(twaDeg!!)
@@ -67,5 +74,17 @@ internal fun comparison(measuredKnots: Double, forecast: ForecastWind): String {
         abs(difference) < 2 -> "Como decía el pronóstico"
         difference > 0 -> "$difference kn más que el pronóstico"
         else -> "${-difference} kn menos que el pronóstico"
+    }
+}
+
+/** `0,5 kn a favor`. Sin nudos si solo se sabe por la marea. */
+internal fun RouteCurrent.text(): String {
+    val strength = knots?.let { "${knots(abs(it))} " }.orEmpty()
+    return when (stream) {
+        Stream.WITH -> "${strength}a favor"
+        Stream.AGAINST -> "${strength}en contra"
+        Stream.SLACK -> "casi nada"
+        Stream.TURNING_WITH -> "cambiando a favor"
+        Stream.TURNING_AGAINST -> "cambiando en contra"
     }
 }

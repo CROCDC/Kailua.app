@@ -1,6 +1,7 @@
 package app.kailua.core.domain.routes
 
 import app.kailua.core.domain.logs.AppLog
+import app.kailua.core.domain.river.RiverRepository
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.domain.trips.CurrentTrip
 import app.kailua.core.domain.trips.Sample
@@ -67,6 +68,7 @@ data class Following(
 class RouteWatch(
     private val routes: RouteRepository,
     private val forecasts: RouteForecastRepository,
+    private val river: RiverRepository,
     private val trips: TripRepository,
     private val settings: SettingsRepository,
     private val log: AppLog,
@@ -76,10 +78,11 @@ class RouteWatch(
     constructor(
         routes: RouteRepository,
         forecasts: RouteForecastRepository,
+        river: RiverRepository,
         trips: TripRepository,
         settings: SettingsRepository,
         log: AppLog,
-    ) : this(routes, forecasts, trips, settings, log, System::currentTimeMillis)
+    ) : this(routes, forecasts, river, trips, settings, log, System::currentTimeMillis)
 
     private val _following = MutableStateFlow<Following?>(null)
     val following: StateFlow<Following?> = _following.asStateFlow()
@@ -113,7 +116,7 @@ class RouteWatch(
     }
 
     private suspend fun follow(route: Route) = coroutineScope {
-        launch { forecasts.keepFresh(route, nowMs) }
+        launch { RouteFreshness(forecasts, river).keep(route, nowMs) }
         var progress = RouteProgress()
         var tripId: Long? = null
         var usedByHand: Double? = null
@@ -134,12 +137,13 @@ class RouteWatch(
             val madeGood = progress.madeGoodKnots
             val knots = madeGood ?: byHand
             val basis = if (madeGood != null) SpeedBasis.MADE_GOOD else SpeedBasis.BY_HAND
+            val currents = RouteCurrents(weather.forecast?.currents.orEmpty(), river.state.value.report, last.atMs)
             _following.value = Following(
                 route = route,
                 doneMiles = progress.doneMiles,
                 knots = knots,
                 basis = basis,
-                outlook = RouteOutlook.of(route, progress.doneMiles, last.atMs, knots, basis, weather.forecast),
+                outlook = RouteOutlook.of(route, progress.doneMiles, last.atMs, knots, basis, weather.forecast, currents),
                 weather = weather,
             )
         }

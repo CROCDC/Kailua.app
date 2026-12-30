@@ -133,4 +133,19 @@ class TripMigrationTest {
         }
         database.close()
     }
+
+    @Test
+    fun `un pronostico de la version 4 sigue, sin corriente`() {
+        createDatabase(4).use { db ->
+            db.execSQL("INSERT INTO routes (id, name) VALUES (5, 'Colonia – Riachuelo')")
+            db.execSQL("INSERT INTO route_forecasts VALUES (5, 1000, '[]', '[]')")
+            db.execSQL("INSERT INTO trips (id, startedMs, source, routeId) VALUES (8, 20000, 'LIVE', 5)")
+        }
+        val database = Room.databaseBuilder(app, TripDatabase::class.java, TripDatabase.NAME).allowMainThreadQueries().build()
+        runBlocking {
+            assertEquals(RouteForecastRow(5, 1000, "[]", "[]", null), database.routes().forecast(5))
+            assertEquals(8L, database.trips().current()!!.id)
+        }
+        database.close()
+    }
 }

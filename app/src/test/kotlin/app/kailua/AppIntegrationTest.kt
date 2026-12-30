@@ -466,7 +466,7 @@ class AppIntegrationTest {
             waitForText("Cargada: Colonia – Riachuelo")
             compose.onNodeWithText("Arrancar con la salida").performScrollTo().performClick()
             waitForText("En marcha")
-            assertNotNull(runBlocking { trips.current.first() })
+            waitFor("la salida") { runBlocking { trips.current.first() } != null }
             assertEquals("Colonia – Riachuelo", runBlocking { routes.following.first() }?.name)
 
             // Con la app ya abierta, y en otra sección.
@@ -477,7 +477,7 @@ class AppIntegrationTest {
 
             runBlocking { trips.finish() }
             waitForText("Arrancar con la salida")
-            assertNull("dura lo que la salida", runBlocking { routes.following.first() })
+            waitFor("dura lo que la salida") { runBlocking { routes.following.first() } == null }
         }
     }
 

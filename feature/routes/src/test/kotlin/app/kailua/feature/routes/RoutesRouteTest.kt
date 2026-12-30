@@ -21,7 +21,9 @@ import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.RawLine
 import app.kailua.core.domain.SourceEvent
 import app.kailua.core.domain.DataSource
+import app.kailua.core.domain.routes.CurrentReading
 import app.kailua.core.domain.routes.ForecastWind
+import app.kailua.core.domain.routes.PlaceCurrent
 import app.kailua.core.domain.routes.ImportProblem
 import app.kailua.core.domain.routes.ImportResult
 import app.kailua.core.domain.routes.PlaceForecast
@@ -41,6 +43,7 @@ import app.kailua.core.testing.FIX
 import app.kailua.core.testing.FakeAppLog
 import app.kailua.core.testing.WIND
 import app.kailua.core.testing.FakeBoatRepository
+import app.kailua.core.testing.FakeRiverRepository
 import app.kailua.core.testing.FakeRouteForecastRepository
 import app.kailua.core.testing.FakeRouteRepository
 import app.kailua.core.testing.FakeSettingsRepository
@@ -88,11 +91,12 @@ class RoutesRouteTest {
     private val boat = FakeBoatRepository()
     private val settings = FakeSettingsRepository()
     private val forecasts = FakeRouteForecastRepository()
+    private val river = FakeRiverRepository()
     private val nowMs = 1_798_642_800_000L // en punto
-    private val watch = RouteWatch(routes, forecasts, trips, settings, FakeAppLog()) { nowMs }
+    private val watch = RouteWatch(routes, forecasts, river, trips, settings, FakeAppLog()) { nowMs }
 
     private fun viewModel() =
-        RoutesViewModel(routes, StartRoute(trips, TripGuide(boat, trips, FakeAppLog()), routes), trips, forecasts, watch, settings, boat) { nowMs }
+        RoutesViewModel(routes, StartRoute(trips, TripGuide(boat, trips, FakeAppLog()), routes), trips, forecasts, river, watch, settings, boat) { nowMs }
 
     /** A Juan Lacaze se va al este: primero viene del sur, y después se cierra. */
     private fun forecast(downloadedMs: Long = nowMs) = RouteForecast(
@@ -101,6 +105,10 @@ class RoutesRouteTest {
             PlaceForecast(place, List(48) { hour ->
                 if (hour < 2) ForecastWind(nowMs + hour * HOUR_MS, 10.0, 13.0, 170.0) else ForecastWind(nowMs + hour * HOUR_MS, 16.0, null, 100.0, 11.0, 19.0)
             })
+        },
+        // Tres horas a favor, y después en contra.
+        lacaze.forecastPlaces().map { place ->
+            PlaceCurrent(place, place, List(48) { hour -> CurrentReading(nowMs + hour * HOUR_MS, 0.5, if (hour < 3) 85.0 else 265.0) })
         },
     )
 
@@ -120,6 +128,10 @@ class RoutesRouteTest {
         waitForText("hay que hacer bordos")
         waitForText("11 a 19 kn, según el modelo")
         waitForText("racha 13")
+        waitForText("0,5 kn a favor")
+        waitForText("cambiando en contra")
+        waitForText("la corriente ya va en contra")
+        waitForText("una hora y media")
         compose.onNodeWithContentDescription("Si salís: más").performScrollTo().performClick()
         compose.waitUntil("una hora después", 5_000) {
             compose.onAllNodes(hasContentDescription("Si salís: menos") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
@@ -176,6 +188,7 @@ class RoutesRouteTest {
         viewModel.open(1)
         waitForText("Sin pronóstico")
         waitForText("No hay internet")
+        waitForText("Sin pronóstico de viento para esta hora")
         forecasts.states.value = mapOf(1L to RouteForecastState(forecast(nowMs - 7 * HOUR_MS), failed = true))
         waitForText("Pronóstico de hace 7 h 00 min")
         viewModel.close()

@@ -12,7 +12,7 @@ NMEA 0183 que reparte el gateway WiFi de a bordo. Solo escucha: nunca le escribe
 | 3. Panel flotante | Encima de Navionics | hecha |
 | 4. Salidas | Grabación, eventos, resumen, exportar | hecha |
 | 5. Rendimiento | Tramos estables, polar propia, prueba de ajuste | |
-| 6. Derrotas | Cargar un GPX y arrancarlo con la salida. El viento que viene en cada parte. Falta: la corriente y los avisos | en curso |
+| 6. Derrotas | Cargar un GPX y arrancarlo con la salida. El viento y la corriente que vienen en cada parte. Falta: los avisos | en curso |
 | 7. Río | Marea y viento de la costa, de internet y guardados | hecha |
 
 Qué probar en el barco: [docs/prueba-a-bordo.md](docs/prueba-a-bordo.md).
@@ -87,6 +87,12 @@ Cuánto se avanza sale de la última media hora sobre la derrota (`RouteWatch`);
 una velocidad puesta a mano, con bordos a 45° donde el viento entre más cerrado: no hay una polar propia todavía. El
 pronóstico es el promedio de ECMWF, GFS e ICON, y si no coinciden lo dice. A Open-Meteo se le mandan los lugares de la
 derrota redondeados a un kilómetro. Se baja cada media hora y queda guardado con la derrota.
+
+La **corriente** (`RouteCurrents`) sale de un modelo de 8 km, también por Open-Meteo, que avisa que no sirve para navegar cerca de
+la costa. Contra seis semanas de mareógrafos erra hasta hora y media en cuándo se da vuelta: si en ese rato cambia de lado, la app
+dice que está cambiando. Cerca de San Isidro el modelo no tiene agua que se mueva; ahí, y sin internet, va por la marea
+de Río: en creciente río arriba, en bajante río abajo, sin decir cuántos nudos. Todo eso se mide con
+`tools/corrientes/comparar.py`.
 
 Cada versión nueva de la base necesita su migración y su test: los esquemas están en
 `core/data/schemas`.

@@ -3,18 +3,20 @@ package app.kailua.feature.routes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.kailua.core.domain.BoatSource
+import app.kailua.core.domain.river.RiverRepository
 import app.kailua.core.domain.routes.Following
 import app.kailua.core.domain.routes.ImportProblem
 import app.kailua.core.domain.routes.ImportResult
 import app.kailua.core.domain.routes.Route
+import app.kailua.core.domain.routes.RouteCurrents
 import app.kailua.core.domain.routes.RouteForecastRepository
+import app.kailua.core.domain.routes.RouteFreshness
 import app.kailua.core.domain.routes.RouteForecastState
 import app.kailua.core.domain.routes.RouteOutlook
 import app.kailua.core.domain.routes.RouteRepository
 import app.kailua.core.domain.routes.RouteWatch
 import app.kailua.core.domain.routes.SpeedBasis
 import app.kailua.core.domain.routes.StartRoute
-import app.kailua.core.domain.routes.keepFresh
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.domain.trips.TripRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -66,6 +68,7 @@ class RoutesViewModel(
     private val startRoute: StartRoute,
     trips: TripRepository,
     private val forecasts: RouteForecastRepository,
+    private val river: RiverRepository,
     private val watch: RouteWatch,
     private val settings: SettingsRepository,
     boat: BoatSource,
@@ -78,10 +81,13 @@ class RoutesViewModel(
         startRoute: StartRoute,
         trips: TripRepository,
         forecasts: RouteForecastRepository,
+        river: RiverRepository,
         watch: RouteWatch,
         settings: SettingsRepository,
         boat: BoatSource,
-    ) : this(repository, startRoute, trips, forecasts, watch, settings, boat, System::currentTimeMillis)
+    ) : this(repository, startRoute, trips, forecasts, river, watch, settings, boat, System::currentTimeMillis)
+
+    private val freshness = RouteFreshness(forecasts, river)
 
     /** Null hasta que se lee del disco. */
     val state: StateFlow<RoutesState?> =
@@ -138,7 +144,8 @@ class RoutesViewModel(
                 return@combine OpenedRouteState(route, following.outlook, following.weather, nowMs, following.knots, following.basis, isFollowed = true)
             }
             val startMs = if (open.hoursAhead == 0) nowMs else (nowMs / HOUR_MS + open.hoursAhead) * HOUR_MS
-            val outlook = RouteOutlook.of(route, 0.0, startMs, knots, SpeedBasis.BY_HAND, weather.forecast)
+            val currents = RouteCurrents(weather.forecast?.currents.orEmpty(), river.state.value.report, nowMs)
+            val outlook = RouteOutlook.of(route, 0.0, startMs, knots, SpeedBasis.BY_HAND, weather.forecast, currents)
             OpenedRouteState(route, outlook, weather, nowMs, knots, SpeedBasis.BY_HAND, isFollowed = false, open.hoursAhead)
         }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -158,10 +165,10 @@ class RoutesViewModel(
     }
 
     /** Mientras se la mira. */
-    suspend fun keepFresh(route: Route): Nothing = forecasts.keepFresh(route, clock)
+    suspend fun keepFresh(route: Route): Nothing = freshness.keep(route, clock)
 
     fun refresh(route: Route) {
-        viewModelScope.launch { forecasts.refresh(route) }
+        viewModelScope.launch { freshness.refresh(route) }
     }
 
     fun stopFollowing() {

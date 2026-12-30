@@ -23,13 +23,21 @@ enum class PointOfSail(val upToDeg: Double) {
  * Dónde se va a estar y qué viento hay ahí a esa hora.
  *
  * @property twaDeg el ángulo del viento con la derrota, de −180 a 180, positivo a estribor. Null si es variable.
+ * @property current null si no se sabe.
  * @property isArrival la última: la llegada.
  */
-data class Ahead(val atMs: Long, val place: RoutePlace, val wind: ForecastWind?, val twaDeg: Double?, val isArrival: Boolean = false) {
+data class Ahead(
+    val atMs: Long,
+    val place: RoutePlace,
+    val wind: ForecastWind?,
+    val twaDeg: Double?,
+    val current: RouteCurrent? = null,
+    val isArrival: Boolean = false,
+) {
     val pointOfSail: PointOfSail? get() = twaDeg?.let(PointOfSail::of)
 }
 
-enum class ChangeKind { STARTS_BEATING, STOPS_BEATING, OTHER_SIDE, STRONGER, WEAKER }
+enum class ChangeKind { STARTS_BEATING, STOPS_BEATING, OTHER_SIDE, STRONGER, WEAKER, CURRENT_WITH, CURRENT_AGAINST }
 
 /** Algo que va a cambiar. @property ahead la primera hora en que ya cambió. */
 data class Change(val kind: ChangeKind, val ahead: Ahead)
@@ -56,14 +64,14 @@ data class RouteOutlook(val ahead: List<Ahead>, val changes: List<Change>, val a
 
         /**
          * @param doneMiles lo que ya se hizo de la derrota.
-         * @param knots con [SpeedBasis.BY_HAND], la del barco: si hay que hacer bordos, hacia el destino se avanza menos. Lo
-         *   avanzado de verdad ya los tiene adentro.
+         * @param knots con [SpeedBasis.BY_HAND], la del barco en el agua: si hay que hacer bordos, hacia el destino se avanza
+         *   menos, y la corriente suma o resta. Lo avanzado de verdad ya tiene las dos cosas adentro.
          */
-        fun of(route: Route, doneMiles: Double, startMs: Long, knots: Double, basis: SpeedBasis, forecast: RouteForecast?): RouteOutlook {
+        fun of(route: Route, doneMiles: Double, startMs: Long, knots: Double, basis: SpeedBasis, forecast: RouteForecast?, currents: RouteCurrents? = null): RouteOutlook {
             fun ahead(atMs: Long, miles: Double, isArrival: Boolean = false): Ahead {
                 val place = route.place(miles)
                 val wind = forecast?.at(place.position, atMs)
-                return Ahead(atMs, place, wind, wind?.fromDeg?.let { normalize180(it - place.courseDeg) }, isArrival)
+                return Ahead(atMs, place, wind, wind?.fromDeg?.let { normalize180(it - place.courseDeg) }, currents?.at(place, atMs), isArrival)
             }
 
             val total = route.miles
@@ -73,7 +81,7 @@ data class RouteOutlook(val ahead: List<Ahead>, val changes: List<Change>, val a
             while (miles < total && atMs - startMs < MAX_HOURS * HOUR_MS) {
                 val advance = when (basis) {
                     SpeedBasis.MADE_GOOD -> knots
-                    SpeedBasis.BY_HAND -> knots * beatingFactor(ahead(atMs, miles).twaDeg)
+                    SpeedBasis.BY_HAND -> ahead(atMs, miles).let { knots * beatingFactor(it.twaDeg) + (it.current?.knots ?: 0.0) }.coerceAtLeast(MIN_KNOTS)
                 }
                 val next = (atMs / STEP_MS + 1) * STEP_MS
                 miles += advance * (next - atMs) / HOUR_MS
@@ -98,6 +106,8 @@ data class RouteOutlook(val ahead: List<Ahead>, val changes: List<Change>, val a
             return cos(Math.toRadians(PointOfSail.BEATING.upToDeg)) / cos(Math.toRadians(twaDeg))
         }
 
+        /** Con menos no se llega nunca, y la cuenta no dice nada. */
+        private const val MIN_KNOTS = 0.5
         private const val HOUR_MS = 3_600_000L
         private const val STEP_MS = HOUR_MS / 12
     }
@@ -115,6 +125,13 @@ private fun List<Ahead>.changes(): List<Change> {
         if (found.none { it.kind == kind }) found += Change(kind, ahead)
     }
     val now = firstOrNull()?.wind
+    // Mientras se da vuelta no se dice nada: se avisa cuando ya está del otro lado.
+    var stream: Stream? = null
+    for (it in this) {
+        val next = it.current?.stream?.takeIf { it == Stream.WITH || it == Stream.AGAINST } ?: continue
+        if (stream != null && next != stream) add(if (next == Stream.WITH) ChangeKind.CURRENT_WITH else ChangeKind.CURRENT_AGAINST, it)
+        stream = next
+    }
     zipWithNext { before, after ->
         val (from, to) = before.twaDeg to after.twaDeg
         if (from != null && to != null) {
@@ -130,5 +147,5 @@ private fun List<Ahead>.changes(): List<Change> {
             if (now.knots - wind.knots >= CHANGE_KNOTS) add(ChangeKind.WEAKER, after)
         }
     }
-    return found
+    return found.sortedBy { it.ahead.atMs }
 }

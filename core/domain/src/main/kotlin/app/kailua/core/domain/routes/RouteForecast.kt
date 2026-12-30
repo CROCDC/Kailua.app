@@ -1,12 +1,16 @@
 package app.kailua.core.domain.routes
 
 import app.kailua.core.domain.meanAngle
+import app.kailua.core.domain.river.RiverRepository
 import app.kailua.core.domain.river.WindReading
 import app.kailua.core.domain.trips.milesBetween
 import app.kailua.core.nmea.GeoPoint
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 import kotlin.math.abs
 import kotlin.math.ceil
 
@@ -46,8 +50,12 @@ data class ForecastWind(
 
 data class PlaceForecast(val position: GeoPoint, val hours: List<ForecastWind>)
 
-/** El pronóstico a lo largo de una derrota, tal como estaba al bajarlo. */
-data class RouteForecast(val downloadedMs: Long, val places: List<PlaceForecast>) {
+/**
+ * El pronóstico a lo largo de una derrota, tal como estaba al bajarlo.
+ *
+ * @property currents puede ser de una bajada anterior, si la última vez no se pudo.
+ */
+data class RouteForecast(val downloadedMs: Long, val places: List<PlaceForecast>, val currents: List<PlaceCurrent> = emptyList()) {
 
     /** El del lugar más cercano y la hora más cercana. Null si no llega hasta esa hora: no se estira. */
     fun at(position: GeoPoint, atMs: Long): ForecastWind? = places.minByOrNull { milesBetween(it.position, position) }
@@ -70,17 +78,28 @@ interface RouteForecastRepository {
     suspend fun refresh(route: Route)
 }
 
-/** Hasta que se cancele. Los modelos salen cada seis horas: pedirlo más seguido no trae nada nuevo. */
-suspend fun RouteForecastRepository.keepFresh(route: Route, nowMs: () -> Long): Nothing {
-    while (true) {
-        val ageMs = forecast(route.id).first().forecast?.let { nowMs() - it.downloadedMs }
-        if (ageMs == null || ageMs >= FRESH_MS) refresh(route)
-        delay(RETRY_MS)
+/** Mantiene al día lo que hace falta de internet para una derrota: el pronóstico, y la marea para la corriente. */
+class RouteFreshness @Inject constructor(private val forecasts: RouteForecastRepository, private val river: RiverRepository) {
+
+    suspend fun refresh(route: Route) = coroutineScope {
+        launch { river.refresh() }
+        forecasts.refresh(route)
+    }
+
+    /** Hasta que se cancele. Los modelos salen cada seis horas: pedirlo más seguido no trae nada nuevo. */
+    suspend fun keep(route: Route, nowMs: () -> Long): Nothing {
+        while (true) {
+            val ageMs = forecasts.forecast(route.id).first().forecast?.let { nowMs() - it.downloadedMs }
+            if (ageMs == null || ageMs >= FRESH_MS) refresh(route)
+            delay(RETRY_MS)
+        }
+    }
+
+    private companion object {
+        const val FRESH_MS = 30 * 60_000L
+        const val RETRY_MS = 5 * 60_000L
     }
 }
-
-private const val FRESH_MS = 30 * 60_000L
-private const val RETRY_MS = 5 * 60_000L
 
 /** De qué lugares hace falta el pronóstico: las dos puntas, y uno cada tanto. */
 fun Route.forecastPlaces(): List<GeoPoint> {

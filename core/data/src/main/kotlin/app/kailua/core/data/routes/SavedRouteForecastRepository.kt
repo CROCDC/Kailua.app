@@ -8,7 +8,9 @@ import app.kailua.core.data.WallClock
 import app.kailua.core.data.river.Internet
 import app.kailua.core.domain.logs.AppLog
 import app.kailua.core.domain.river.WindReading
+import app.kailua.core.domain.routes.CurrentReading
 import app.kailua.core.domain.routes.ForecastWind
+import app.kailua.core.domain.routes.PlaceCurrent
 import app.kailua.core.domain.routes.PlaceForecast
 import app.kailua.core.domain.routes.Route
 import app.kailua.core.domain.routes.RouteForecast
@@ -33,12 +35,22 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Lo que contestó Open-Meteo, tal cual, y los lugares que se le pidieron. Se borra con la derrota. */
+/**
+ * Lo que contestó Open-Meteo, tal cual, y los lugares que se le pidieron. Se borra con la derrota.
+ *
+ * @property currentAnswer lo de la corriente, o null si nunca se pudo bajar.
+ */
 @Entity(
     tableName = "route_forecasts",
     foreignKeys = [ForeignKey(RouteRow::class, ["id"], ["routeId"], onDelete = ForeignKey.CASCADE)],
 )
-internal data class RouteForecastRow(@PrimaryKey val routeId: Long, val downloadedMs: Long, val places: String, val answer: String)
+internal data class RouteForecastRow(
+    @PrimaryKey val routeId: Long,
+    val downloadedMs: Long,
+    val places: String,
+    val answer: String,
+    val currentAnswer: String? = null,
+)
 
 @Singleton
 internal class SavedRouteForecastRepository @Inject constructor(
@@ -83,9 +95,14 @@ internal class SavedRouteForecastRepository @Inject constructor(
     private suspend fun download(route: Route): Boolean {
         val cause = try {
             val places = route.forecastPlaces().map { it.rounded() }
-            val row = RouteForecastRow(route.id, clock.instant().toEpochMilli(), JSONArray(places.flatMap { listOf(it.latitude, it.longitude) }).toString(), internet.read(address(places)))
-            row.read()
-            dao.save(row)
+            val wind = RouteForecastRow(
+                routeId = route.id,
+                downloadedMs = clock.instant().toEpochMilli(),
+                places = JSONArray(places.flatMap { listOf(it.latitude, it.longitude) }).toString(),
+                answer = internet.read(windAddress(places)),
+            )
+            wind.read()
+            dao.save(wind.copy(currentAnswer = downloadCurrent(wind, places) ?: dao.forecast(route.id)?.currentAnswer))
             return true
         } catch (e: IOException) {
             e
@@ -97,6 +114,19 @@ internal class SavedRouteForecastRepository @Inject constructor(
         log.event("No se pudo bajar el pronóstico de la derrota: $cause")
         return false
     }
+
+    /** Sin ella el viento sirve igual: se anota y queda la que había. */
+    private suspend fun downloadCurrent(wind: RouteForecastRow, places: List<GeoPoint>): String? {
+        val cause = try {
+            return internet.read(currentAddress(places)).also { wind.copy(currentAnswer = it).read() }
+        } catch (e: IOException) {
+            e
+        } catch (e: JSONException) {
+            e
+        }
+        log.event("No se pudo bajar la corriente de la derrota: $cause")
+        return null
+    }
 }
 
 /** A un kilómetro alcanza para un modelo de diez, y no hace falta contarle a nadie más que eso. */
@@ -107,11 +137,14 @@ private fun GeoPoint.rounded(): GeoPoint {
 
 private val MODELS = listOf("ecmwf_ifs025", "gfs_seamless", "icon_seamless")
 
-private fun address(places: List<GeoPoint>) = "https://api.open-meteo.com/v1/forecast" +
-    "?latitude=${places.joinToString(",") { it.latitude.toString() }}" +
-    "&longitude=${places.joinToString(",") { it.longitude.toString() }}" +
+private fun List<GeoPoint>.query() = "?latitude=${joinToString(",") { it.latitude.toString() }}&longitude=${joinToString(",") { it.longitude.toString() }}"
+
+private fun windAddress(places: List<GeoPoint>) = "https://api.open-meteo.com/v1/forecast${places.query()}" +
     "&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m&models=${MODELS.joinToString(",")}" +
     "&wind_speed_unit=kn&timeformat=unixtime&forecast_days=3"
+
+private fun currentAddress(places: List<GeoPoint>) = "https://marine-api.open-meteo.com/v1/marine${places.query()}" +
+    "&hourly=ocean_current_velocity,ocean_current_direction&wind_speed_unit=kn&timeformat=unixtime&forecast_days=3"
 
 @Throws(JSONException::class)
 private fun RouteForecastRow.read(): RouteForecast {
@@ -122,7 +155,26 @@ private fun RouteForecastRow.read(): RouteForecast {
         PlaceForecast(GeoPoint(asked.getDouble(it * 2), asked.getDouble(it * 2 + 1)), hours(answers.getJSONObject(it).getJSONObject("hourly")))
     }
     if (read.any { it.hours.isEmpty() }) throw JSONException("Un lugar vino sin viento")
-    return RouteForecast(downloadedMs, read)
+    return RouteForecast(downloadedMs, read, currentAnswer?.let { readCurrents(asked, JSONArray(it)) }.orEmpty())
+}
+
+/** Cada respuesta dice de qué punto del modelo salió. */
+@Throws(JSONException::class)
+private fun readCurrents(asked: JSONArray, answers: JSONArray): List<PlaceCurrent> {
+    if (answers.length() * 2 != asked.length()) throw JSONException("Se pidieron ${asked.length() / 2} lugares y llegaron ${answers.length()}")
+    return (0 until answers.length()).map { index ->
+        val place = answers.getJSONObject(index)
+        val hourly = place.getJSONObject("hourly")
+        val times = hourly.getJSONArray("time")
+        val speed = hourly.getJSONArray("ocean_current_velocity")
+        val toward = hourly.getJSONArray("ocean_current_direction")
+        PlaceCurrent(
+            position = GeoPoint(asked.getDouble(index * 2), asked.getDouble(index * 2 + 1)),
+            grid = GeoPoint(place.getDouble("latitude"), place.getDouble("longitude")),
+            hours = (0 until times.length()).filterNot { speed.isNull(it) || toward.isNull(it) }
+                .map { CurrentReading(times.getLong(it) * 1000, speed.getDouble(it), toward.getDouble(it)) },
+        )
+    }
 }
 
 /** Con varios modelos, cada serie lleva el nombre del suyo al final. El que no tiene dato en una hora no cuenta en esa. */

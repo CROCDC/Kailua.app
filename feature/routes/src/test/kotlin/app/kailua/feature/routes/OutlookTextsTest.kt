@@ -5,9 +5,11 @@ import app.kailua.core.domain.routes.Change
 import app.kailua.core.domain.routes.ChangeKind
 import app.kailua.core.domain.routes.ForecastWind
 import app.kailua.core.domain.routes.PointOfSail
+import app.kailua.core.domain.routes.RouteCurrent
 import app.kailua.core.domain.routes.RouteForecast
 import app.kailua.core.domain.routes.RouteForecastState
 import app.kailua.core.domain.routes.RoutePlace
+import app.kailua.core.domain.routes.Stream
 import app.kailua.core.nmea.GeoPoint
 import app.kailua.core.ui.clockText
 import org.junit.Assert.assertEquals
@@ -37,6 +39,20 @@ class OutlookTextsTest {
         assertEquals("Sin dato de rachas.", change(ChangeKind.WEAKER, 90.0, gust = null).hint())
         assertEquals("mañana", "Mañana", change(ChangeKind.WEAKER, 90.0, hours = 24).title(nowMs).take(6))
         assertEquals(listOf("bordos", "ceñida", "través", "largo", "popa"), PointOfSail.entries.map { it.label })
+    }
+
+    @Test
+    fun `la corriente dice cuanto solo si se sabe`() {
+        assertEquals("0,5 kn a favor", RouteCurrent(Stream.WITH, 0.5).text())
+        assertEquals("0,3 kn en contra", RouteCurrent(Stream.AGAINST, -0.3).text())
+        assertEquals("en contra", RouteCurrent(Stream.AGAINST, null).text())
+        assertEquals("casi nada", RouteCurrent(Stream.SLACK, 0.1).text())
+        assertEquals("cambiando a favor", RouteCurrent(Stream.TURNING_WITH, -0.2).text())
+        assertEquals("cambiando en contra", RouteCurrent(Stream.TURNING_AGAINST, null).text())
+        val turned = change(ChangeKind.CURRENT_WITH, 90.0).let { it.copy(ahead = it.ahead.copy(current = RouteCurrent(Stream.WITH, 0.4))) }
+        assertEquals("Unos 0,4 kn. Puede adelantarse o atrasarse una hora y media.", turned.hint())
+        assertEquals("Puede adelantarse o atrasarse una hora y media.", change(ChangeKind.CURRENT_AGAINST, 90.0).hint())
+        assertEquals("la corriente ya va a favor", turned.title(nowMs).takeLast(26))
     }
 
     @Test
