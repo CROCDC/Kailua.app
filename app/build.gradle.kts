@@ -1,0 +1,65 @@
+plugins {
+    id("com.android.application")
+    id("kailua.compose")
+    id("kailua.hilt")
+    id("org.jetbrains.kotlinx.kover")
+}
+
+android {
+    namespace = "app.kailua"
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
+
+    defaultConfig {
+        applicationId = "app.kailua"
+        minSdk = 29 // desde acá se guarda en Descargas sin pedir permisos
+        // No subir a 37 sin pedir ACCESS_LOCAL_NETWORK: desde ahí Android bloquea el TCP a la
+        // red local, que es donde está el gateway.
+        targetSdk = 36
+        versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 1
+        versionName = "0.1"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "GIT_SHA", "\"${providers.gradleProperty("gitSha").orNull?.take(7) ?: "local"}\"")
+    }
+
+    // Una sola clave, en el repo: sin ella cada máquina firma distinto y Android no deja
+    // instalar una versión encima de la otra.
+    val shared = signingConfigs.getByName("debug") {
+        storeFile = file("kailua.keystore")
+        storePassword = "kailua-app"
+        keyAlias = "kailua"
+        keyPassword = "kailua-app"
+    }
+    buildTypes.getByName("release") { signingConfig = shared }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures.buildConfig = true
+    testOptions.unitTests.isIncludeAndroidResources = true
+}
+
+dependencies {
+    implementation(project(":core:data"))
+    implementation(project(":core:ui"))
+    implementation(project(":feature:status"))
+    implementation(project(":feature:logs"))
+    implementation(project(":feature:settings"))
+    implementation(libs.activity.compose)
+    implementation(libs.androidx.core)
+    implementation(libs.lifecycle.runtime.compose)
+
+    testImplementation(project(":core:testing"))
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.hilt.android.testing)
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    kspTest(libs.hilt.compiler)
+
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.uiautomator)
+}

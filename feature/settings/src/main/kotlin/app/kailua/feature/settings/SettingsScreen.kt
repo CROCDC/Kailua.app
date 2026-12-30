@@ -1,0 +1,157 @@
+package app.kailua.feature.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.kailua.core.data.settings.Settings
+import app.kailua.core.data.update.InstalledVersion
+import app.kailua.core.data.update.UpdateStatus
+import app.kailua.core.ui.sideAngle
+
+/** Lo que se puede cambiar en los ajustes. */
+data class SettingsActions(
+    val setGateway: (host: String, port: Int) -> Unit = { _, _ -> },
+    val setSimulator: (Boolean) -> Unit = {},
+    val setAlignment: (Double) -> Unit = {},
+    val setNight: (Boolean) -> Unit = {},
+    val checkForUpdate: () -> Unit = {},
+)
+
+@Composable
+fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val update by viewModel.update.collectAsStateWithLifecycle()
+    settings?.let {
+        SettingsScreen(
+            settings = it,
+            installed = viewModel.installed,
+            update = update,
+            actions = SettingsActions(
+                viewModel::setGateway,
+                viewModel::setSimulator,
+                viewModel::setAlignment,
+                viewModel::setNight,
+                viewModel::checkForUpdate,
+            ),
+        )
+    }
+}
+
+/** @param update null mientras se está preguntando. */
+@Composable
+fun SettingsScreen(settings: Settings, installed: InstalledVersion, update: UpdateStatus?, actions: SettingsActions) =
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).widthIn(max = 600.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Toggle("Tema nocturno", "Rojo sobre negro.", settings.night, actions.setNight)
+        HorizontalDivider()
+        GatewaySection(settings, actions.setGateway)
+        HorizontalDivider()
+        AlignmentSection(settings.alignmentDeg, actions.setAlignment)
+        HorizontalDivider()
+        Toggle("Simulador", "Una navegación inventada, para probar la app en casa.", settings.simulator, actions.setSimulator)
+        HorizontalDivider()
+        VersionSection(installed, update, actions.checkForUpdate)
+    }
+
+@Composable
+private fun GatewaySection(settings: Settings, onSave: (String, Int) -> Unit) = Section("Gateway") {
+    var host by rememberSaveable(settings.host) { mutableStateOf(settings.host) }
+    var port by rememberSaveable(settings.port) { mutableStateOf(settings.port.toString()) }
+    val validPort = port.toIntOrNull()?.takeIf { it in 1..65535 }
+    val changed = host != settings.host || validPort != settings.port
+
+    OutlinedTextField(host, { host = it.trim() }, Modifier.fillMaxWidth(), label = { Text("Dirección") }, singleLine = true)
+    OutlinedTextField(
+        value = port,
+        onValueChange = { port = it.trim() },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text("Puerto") },
+        isError = validPort == null,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+    )
+    Button(
+        onClick = { validPort?.let { onSave(host, it) } },
+        enabled = changed && host.isNotEmpty() && validPort != null,
+    ) { Text("Guardar gateway") }
+}
+
+@Composable
+private fun AlignmentSection(alignmentDeg: Double, onChange: (Double) -> Unit) = Section("Alineación del anemómetro") {
+    Text("Si apuntando al viento la app no marca 0°, corregila acá. Se suma al ángulo medido.")
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        OutlinedButton(onClick = { onChange((alignmentDeg - 1).coerceAtLeast(-180.0)) }) { Text("1° a babor") }
+        Text(sideAngle(alignmentDeg), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        OutlinedButton(onClick = { onChange((alignmentDeg + 1).coerceAtMost(180.0)) }) { Text("1° a estribor") }
+    }
+}
+
+@Composable
+private fun VersionSection(installed: InstalledVersion, update: UpdateStatus?, onCheck: () -> Unit) = Section("Versión") {
+    val browser = LocalUriHandler.current
+    Text("${installed.name} · build ${installed.build} (${installed.commit})")
+    when (update) {
+        null -> Text("Buscando actualización…")
+        is UpdateStatus.Available -> {
+            Text("Hay una versión nueva: build ${update.build}. Se instala encima, sin perder datos.")
+            Button(onClick = { browser.openUri(update.url) }) { Text("Descargar build ${update.build}") }
+        }
+        UpdateStatus.UpToDate -> Text("Estás al día.")
+        UpdateStatus.Unknown -> {
+            Text("No se pudo averiguar si hay una versión nueva. ¿Hay internet?")
+            OutlinedButton(onClick = { browser.openUri(installed.releasePage) }) { Text("Abrir la página de descargas") }
+        }
+    }
+    if (update != null) OutlinedButton(onClick = onCheck) { Text("Buscar de nuevo") }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) =
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        content()
+    }
+
+@Composable
+private fun Toggle(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) = Row(
+    modifier = Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange),
+    horizontalArrangement = Arrangement.SpaceBetween,
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f)) {
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(hint)
+    }
+    Switch(checked, onCheckedChange = null)
+}

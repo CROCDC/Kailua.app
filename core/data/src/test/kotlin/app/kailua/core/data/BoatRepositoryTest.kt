@@ -1,0 +1,177 @@
+package app.kailua.core.data
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import app.kailua.core.data.logs.LogStore
+import app.kailua.core.data.settings.SettingsRepository
+import app.kailua.core.data.source.CloseCause
+import app.kailua.core.data.source.SourceFactory
+import app.kailua.core.domain.AnemometerStatus
+import app.kailua.core.domain.BoatState
+import app.kailua.core.domain.DataSource
+import app.kailua.core.testing.FIX
+import app.kailua.core.testing.FakeGateway
+import app.kailua.core.testing.WIND
+import app.kailua.core.testing.sendLines
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.time.Instant
+import java.util.concurrent.atomic.AtomicLong
+import javax.net.SocketFactory
+
+/** El repositorio entero contra un gateway falso, con sockets de verdad. */
+class BoatRepositoryTest {
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val gateway = FakeGateway()
+    private val wifi = MutableStateFlow<SocketFactory?>(SocketFactory.getDefault())
+
+    /** Adelantarlo hace envejecer los datos sin esperar. */
+    private val skippedMs = AtomicLong()
+    private val monotonic = MonotonicClock { System.nanoTime() / 1_000_000 + skippedMs.get() }
+    private val wall = WallClock { Instant.parse("2026-12-26T15:00:00Z") }
+    private val settings by lazy {
+        SettingsRepository(PreferenceDataStoreFactory.create(scope = scope) { File(folder.root, "a.preferences_pb") })
+    }
+    private val logs by lazy { LogStore(File(folder.root, "registros"), wall) }
+    private val repository by lazy {
+        BoatRepository(settings, SourceFactory({ wifi }, wall), logs, monotonic, wall, scope)
+    }
+
+    @Before
+    fun setUp() = runBlocking { settings.setGateway(gateway.host, gateway.port) }
+
+    @After
+    fun tearDown() {
+        scope.cancel()
+        gateway.close()
+    }
+
+    private fun await(what: String, condition: (BoatSession) -> Boolean): BoatSession = runBlocking {
+        try {
+            withTimeout(10_000) { repository.session.first(condition) }
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+            throw AssertionError("No llegó: $what. Quedó en ${repository.session.value}", e)
+        }
+    }
+
+    private fun connected() = repository.connect().let { gateway.awaitClient() }
+
+    @Test
+    fun `del socket al estado del barco y al registro`() {
+        assertEquals(LinkStatus.DISCONNECTED, repository.session.value.link)
+        connected().sendLines(WIND, FIX)
+        val session = await("viento real") { it.boat.twd != null }
+        assertEquals(157.5, session.boat.twd!!.value, 0.1)
+        assertEquals(DataSource.LIVE, session.boat.sog!!.source)
+        assertEquals(LinkStatus.CONNECTED, session.link)
+        assertEquals(AnemometerStatus.STEADY, session.diagnostics.anemometer.status(session.connectedMs, session.nowMs))
+        assertEquals(listOf("# Conectando", "# Conectado", WIND, FIX), session.lines.map { it.text })
+        assertEquals(4, session.recording!!.readLines().size)
+
+        repository.disconnect()
+        val after = await("desconectado") { it.link == LinkStatus.DISCONNECTED }
+        assertEquals("cortado no quedan datos", BoatState(nowMs = after.nowMs), after.boat)
+        assertNull(after.recording)
+        assertEquals("las líneas quedan para leerlas", 4, after.lines.size)
+    }
+
+    @Test
+    fun `los datos vencen aunque no llegue nada mas`() {
+        connected().sendLines(WIND)
+        await("viento") { it.boat.aws != null }
+        skippedMs.set(6_000)
+        assertNull(await("vencido") { it.boat.aws == null }.boat.awa)
+        assertEquals(LinkStatus.CONNECTED, repository.session.value.link)
+    }
+
+    @Test
+    fun `un corte se cuenta, se anota y se reconecta`() {
+        connected().close()
+        val dropped = await("corte") { it.link == LinkStatus.RETRYING }
+        assertEquals(CloseCause.CLOSED_BY_GATEWAY, dropped.lastDrop)
+        gateway.awaitClient()
+        val again = await("reconectado") { it.link == LinkStatus.CONNECTED && it.lastDrop != null }
+        assertEquals(1, again.diagnostics.drops[CloseCause.CLOSED_BY_GATEWAY])
+        assertTrue(again.recording!!.readText().contains("# Corte: la cerró el gateway"))
+    }
+
+    @Test
+    fun `sin wifi espera`() {
+        wifi.value = null
+        repository.connect()
+        await("espera") { it.link == LinkStatus.WAITING_WIFI }
+    }
+
+    @Test
+    fun `la alineacion se aplica sin reconectar`() {
+        connected().sendLines(WIND)
+        await("viento") { it.boat.awa?.value == 45.0 }
+        runBlocking { settings.setAlignment(-5.0) }
+        assertEquals(LinkStatus.CONNECTED, await("corregido") { it.boat.awa?.value == 40.0 }.link)
+    }
+
+    @Test
+    fun `pasar al simulador suelta el gateway, y lo simulado no se graba`() {
+        val client = connected()
+        val recorded = await("conectado") { it.link == LinkStatus.CONNECTED }.recording
+        runBlocking { settings.setSimulator(true) }
+        val session = await("simulado") { it.boat.tws != null }
+        assertEquals(DataSource.SIMULATOR, session.source)
+        assertEquals(DataSource.SIMULATOR, session.boat.tws!!.source)
+        assertNull(session.recording)
+        assertEquals("el gateway ve el cierre", -1, client.getInputStream().read())
+        assertEquals(listOf(recorded), logs.list().map { it.file })
+    }
+
+    @Test
+    fun `reproduce un registro y al terminar vuelve al gateway`() {
+        val file = logs.import("viejo", "12:00:00.000 $WIND\n12:00:00.300 $FIX\n".byteInputStream())
+        repository.replay(file)
+        val replayed = await("reproducido") { it.source == DataSource.REPLAY && it.boat.tws != null }
+        assertEquals(DataSource.REPLAY, replayed.boat.aws!!.source)
+        assertNull(replayed.recording)
+        gateway.awaitClient()
+        assertNotNull(await("en vivo") { it.source == DataSource.LIVE && it.link == LinkStatus.CONNECTED }.recording)
+    }
+
+    @Test
+    fun `cortar la reproduccion vuelve al gateway`() {
+        val file = logs.import("largo", "12:00:00 $WIND\n12:00:10 $WIND\n".byteInputStream())
+        repository.replay(file)
+        await("reproduciendo") { it.source == DataSource.REPLAY && it.boat.aws != null }
+        repository.stopReplay()
+        assertNull(await("en vivo") { it.source == DataSource.LIVE && it.link == LinkStatus.CONNECTED }.boat.aws)
+    }
+
+    @Test
+    fun `conectar dos veces no abre dos conexiones, y se puede volver a conectar`() {
+        val first = connected()
+        repository.connect()
+        await("conectado") { it.link == LinkStatus.CONNECTED }
+        repository.disconnect()
+        repository.connect()
+        assertNotSame(first, gateway.awaitClient())
+        assertEquals(-1, first.getInputStream().read())
+        await("reconectado") { it.link == LinkStatus.CONNECTED }
+    }
+}
