@@ -8,13 +8,17 @@ import app.kailua.core.domain.update.UpdateProgress
 import app.kailua.core.domain.update.UpdateStatus
 import app.kailua.core.domain.update.Updater
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** Pregunta una vez por arranque si hay una versión nueva. */
+/**
+ * Pregunta al arrancar si hay una versión nueva. Si no hay respuesta insiste, porque la red puede
+ * estar levantando, pero solo el primer minuto: navegando, el diálogo taparía los instrumentos.
+ */
 @HiltViewModel
 class UpdateViewModel @Inject constructor(
     checkForUpdate: CheckForUpdate,
@@ -29,7 +33,12 @@ class UpdateViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            val status = checkForUpdate()
+            var status = checkForUpdate()
+            for (waitMs in RETRIES_MS) {
+                if (status != UpdateStatus.Unknown) break
+                delay(waitMs)
+                status = checkForUpdate()
+            }
             if (status is UpdateStatus.Available && progress.value == UpdateProgress.Idle) _offer.value = status.release
         }
     }
@@ -41,5 +50,9 @@ class UpdateViewModel @Inject constructor(
 
     fun notNow() {
         _offer.value = null
+    }
+
+    private companion object {
+        val RETRIES_MS = listOf(5_000L, 15_000L, 30_000L)
     }
 }

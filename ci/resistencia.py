@@ -265,6 +265,7 @@ def prepare(apk):
     shell(f"appops set {APP} SYSTEM_ALERT_WINDOW allow")
     shell(f"dumpsys deviceidle whitelist +{APP}")
     shell("settings put global stay_on_while_plugged_in 0")
+    shell("settings put global hide_error_dialogs 1")  # el emulador a veces se cuelga, y su cartel tapa la app
     adb("logcat", "-c")
 
 
@@ -376,6 +377,8 @@ def sail(gateway, minutes):
     expect(gateway.received == b"", "la app nunca le escribió al gateway")
     crashes = [l for l in adb("logcat", "-d", "-b", "crash").splitlines() if APP in l]
     expect(not crashes, f"ningún error en el log {crashes[:3]}")
+    hangs = [l for l in adb("logcat", "-d", "-b", "events").splitlines() if "am_anr" in l and APP in l]
+    expect(not hangs, f"la app nunca se colgó {hangs[:3]}")
 
 
 def report(title, error, gateway):
