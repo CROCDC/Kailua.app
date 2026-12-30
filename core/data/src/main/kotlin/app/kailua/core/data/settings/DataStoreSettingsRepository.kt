@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import app.kailua.core.domain.river.TideStation
 import app.kailua.core.domain.settings.Settings
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.domain.trips.Mainsail
@@ -35,6 +36,7 @@ internal class DataStoreSettingsRepository @Inject constructor(
                 mainsail = saved[USUAL_MAINSAIL]?.let(Mainsail::valueOf) ?: default.usualSails.mainsail,
                 headsail = saved[USUAL_HEADSAIL]?.takeIf { it in headsails }, // si ya no está a bordo, ninguna
             ),
+            tideStation = saved[TIDE_STATION]?.let(TideStation::valueOf) ?: default.tideStation,
         )
     }.distinctUntilChanged()
 
@@ -72,6 +74,10 @@ internal class DataStoreSettingsRepository @Inject constructor(
         }
     }
 
+    override suspend fun setTideStation(station: TideStation) {
+        store.edit { it[TIDE_STATION] = station.name }
+    }
+
     private companion object {
         val HOST = stringPreferencesKey("host")
         val PORT = intPreferencesKey("port")
@@ -82,5 +88,6 @@ internal class DataStoreSettingsRepository @Inject constructor(
         val HEADSAILS = stringPreferencesKey("headsails")
         val USUAL_MAINSAIL = stringPreferencesKey("usual_mainsail")
         val USUAL_HEADSAIL = stringPreferencesKey("usual_headsail")
+        val TIDE_STATION = stringPreferencesKey("tide_station")
     }
 }

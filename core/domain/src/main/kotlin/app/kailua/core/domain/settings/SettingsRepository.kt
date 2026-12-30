@@ -1,5 +1,6 @@
 package app.kailua.core.domain.settings
 
+import app.kailua.core.domain.river.TideStation
 import app.kailua.core.domain.trips.Sails
 import kotlinx.coroutines.flow.Flow
 
@@ -16,6 +17,8 @@ data class Settings(
     val headsails: List<String> = listOf("Génova 1", "Génova 2", "Spinnaker"),
     /** Las que van puestas siempre: con ellas empieza cada salida, y ahí se cambian. */
     val usualSails: Sails = Sails(),
+    /** El lugar del que se mira la marea. */
+    val tideStation: TideStation = TideStation.SAN_FERNANDO,
 ) {
     val forceBrightness: Boolean get() = fullBrightness && !night
 }
@@ -30,4 +33,5 @@ interface SettingsRepository {
     suspend fun setFullBrightness(on: Boolean)
     suspend fun setHeadsails(names: List<String>)
     suspend fun setUsualSails(sails: Sails)
+    suspend fun setTideStation(station: TideStation)
 }

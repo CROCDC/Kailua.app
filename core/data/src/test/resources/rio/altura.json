@@ -1,0 +1,41 @@
+[
+ {
+  "id": 30218269730,
+  "tipo": "puntual",
+  "series_id": 52,
+  "timestart": "2026-12-30T15:39:00.000Z",
+  "timeend": "2026-12-30T15:39:00.000Z",
+  "nombre": "upsertObservacionesPuntual",
+  "descripcion": null,
+  "unit_id": null,
+  "timeupdate": "2026-12-30T15:52:54.251Z",
+  "valor": 2.36,
+  "stats": null
+ },
+ {
+  "id": 30218269731,
+  "tipo": "puntual",
+  "series_id": 52,
+  "timestart": "2026-12-30T15:45:00.000Z",
+  "timeend": "2026-12-30T15:45:00.000Z",
+  "nombre": "upsertObservacionesPuntual",
+  "descripcion": null,
+  "unit_id": null,
+  "timeupdate": "2026-12-30T15:52:54.251Z",
+  "valor": 2.37105,
+  "stats": null
+ },
+ {
+  "id": 30218269732,
+  "tipo": "puntual",
+  "series_id": 52,
+  "timestart": "2026-12-30T15:50:00.000Z",
+  "timeend": "2026-12-30T15:50:00.000Z",
+  "nombre": "upsertObservacionesPuntual",
+  "descripcion": null,
+  "unit_id": null,
+  "timeupdate": "2026-12-30T15:52:54.251Z",
+  "valor": 2.38,
+  "stats": null
+ }
+]

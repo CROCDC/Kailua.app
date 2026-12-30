@@ -11,6 +11,9 @@ import app.kailua.core.domain.panel.PanelPlace
 import app.kailua.core.domain.panel.PanelRepository
 import app.kailua.core.domain.panel.PanelSettings
 import app.kailua.core.domain.panel.PanelSize
+import app.kailua.core.domain.river.RiverRepository
+import app.kailua.core.domain.river.RiverState
+import app.kailua.core.domain.river.TideStation
 import app.kailua.core.domain.settings.Settings
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.domain.trips.Engine
@@ -60,6 +63,19 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun setFullBrightness(on: Boolean) = settings.update { it.copy(fullBrightness = on) }
     override suspend fun setHeadsails(names: List<String>) = settings.update { it.copy(headsails = names) }
     override suspend fun setUsualSails(sails: Sails) = settings.update { it.copy(usualSails = sails) }
+    override suspend fun setTideStation(station: TideStation) = settings.update { it.copy(tideStation = station) }
+}
+
+/** Contesta con lo que le pongan, y cuenta las veces que le piden. */
+class FakeRiverRepository : RiverRepository {
+    override val state = MutableStateFlow(RiverState())
+
+    @Volatile
+    var refreshes = 0
+
+    override suspend fun refresh() {
+        refreshes++
+    }
 }
 
 class FakeUpdater : Updater {

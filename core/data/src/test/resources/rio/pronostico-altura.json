@@ -1,0 +1,76 @@
+{
+ "id": 1268502,
+ "forecast_date": "2026-12-30T06:00:00.000Z",
+ "series": [
+  {
+   "series_table": "series",
+   "series_id": 26202,
+   "cor_id": 1268502,
+   "pronosticos": [
+    {
+     "timestart": "2026-12-30T03:00:00.000Z",
+     "timeend": "2026-12-30T03:00:00.000Z",
+     "valor": 1.24491,
+     "qualifier": "main"
+    },
+    {
+     "timestart": "2026-12-30T03:00:00.000Z",
+     "timeend": "2026-12-30T03:00:00.000Z",
+     "valor": 0.814499,
+     "qualifier": "p05"
+    },
+    {
+     "timestart": "2026-12-30T03:00:00.000Z",
+     "timeend": "2026-12-30T03:00:00.000Z",
+     "valor": 1.05396,
+     "qualifier": "p25"
+    },
+    {
+     "timestart": "2026-12-30T03:00:00.000Z",
+     "timeend": "2026-12-30T03:00:00.000Z",
+     "valor": 1.42835,
+     "qualifier": "p75"
+    },
+    {
+     "timestart": "2026-12-30T03:00:00.000Z",
+     "timeend": "2026-12-30T03:00:00.000Z",
+     "valor": 1.59489,
+     "qualifier": "p95"
+    },
+    {
+     "timestart": "2026-12-30T04:00:00.000Z",
+     "timeend": "2026-12-30T04:00:00.000Z",
+     "valor": 1.38282,
+     "qualifier": "main"
+    },
+    {
+     "timestart": "2026-12-30T04:00:00.000Z",
+     "timeend": "2026-12-30T04:00:00.000Z",
+     "valor": 0.952409,
+     "qualifier": "p05"
+    },
+    {
+     "timestart": "2026-12-30T04:00:00.000Z",
+     "timeend": "2026-12-30T04:00:00.000Z",
+     "valor": 1.19187,
+     "qualifier": "p25"
+    },
+    {
+     "timestart": "2026-12-30T04:00:00.000Z",
+     "timeend": "2026-12-30T04:00:00.000Z",
+     "valor": 1.56626,
+     "qualifier": "p75"
+    },
+    {
+     "timestart": "2026-12-30T04:00:00.000Z",
+     "timeend": "2026-12-30T04:00:00.000Z",
+     "valor": 1.7328,
+     "qualifier": "p95"
+    }
+   ],
+   "tipo": "puntual",
+   "metadata": null
+  }
+ ],
+ "cal_id": 432
+}

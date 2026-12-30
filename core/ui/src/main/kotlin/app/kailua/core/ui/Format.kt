@@ -12,6 +12,9 @@ const val NO_DATA = "--"
 
 fun decimal(value: Double): String = "%.1f".format(SPANISH, value).let { if (it == "-0,0") "0,0" else it }
 
+/** La altura del agua: `2,38 m`. */
+fun meters(value: Double): String = "%.2f m".format(SPANISH, value)
+
 fun knots(value: Double): String = "${decimal(value)} kn"
 
 /** Rumbo o dirección, siempre con tres cifras: `007°`. */

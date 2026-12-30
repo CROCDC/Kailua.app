@@ -34,3 +34,10 @@ Navionics después, y al revés (con **Desconectar** y **Conectar**).
 
 A pleno sol y desde donde se timonea, en la app y en el panel sobre Navionics. Si no alcanza, en
 **Ajustes** está **Brillo al máximo de día**, y en **Ajustes → Panel flotante** el tamaño.
+
+## Río, con la WiFi del barco
+
+Con los datos móviles prendidos y la tablet o el teléfono en la WiFi del gateway:
+
+- En **Río**, **Actualizar** trae la altura y el viento, y los instrumentos no se cortan mientras tanto.
+- Al lado de la escala de San Fernando, la altura de **Ahora** coincide con lo que marca, con 10 o 20 cm de diferencia.
