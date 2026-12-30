@@ -16,6 +16,8 @@ data class Trip(val id: Long, val startedMs: Long, val endedMs: Long?, val sourc
  *
  * @property awaDeg como lo mandó el anemómetro, de −180 a 180. La alineación se aplica al analizar:
  *   así corregirla arregla también las salidas viejas.
+ * @property aisHeard los barcos escuchados en los últimos 10 minutos. Null si el AIS no mandó nada.
+ * @property aisSent dónde dijo el AIS que estabas, si en ese segundo salió por radio.
  */
 data class Sample(
     val atMs: Long,
@@ -24,6 +26,8 @@ data class Sample(
     val cogDeg: Double? = null,
     val awaDeg: Double? = null,
     val awsKnots: Double? = null,
+    val aisHeard: Int? = null,
+    val aisSent: GeoPoint? = null,
 )
 
 enum class Mainsail(val label: String) {

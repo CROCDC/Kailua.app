@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.trips.SteadyLeg
+import app.kailua.core.domain.trips.TripAis
 import app.kailua.core.domain.trips.TripAnalysis
 import app.kailua.core.domain.trips.TripEvent
 import app.kailua.core.domain.trips.TripExport
@@ -72,6 +73,7 @@ internal fun TripDetail(
     Section("Llevármela") { Exports(message, onExport) }
     if (record.trip.endedMs != null) Section("Velas") { SailCorrection(record.events, headsails, onCorrectSails) }
     if (record.events.isNotEmpty()) Section("Lo que pasó") { record.events.forEach { Text("${hour(it.atMs)}  ${it.text()}") } }
+    Section("AIS") { Ais(analysis.ais) }
     Section("Tramos estables") {
         if (analysis.legs.isEmpty()) {
             Text("Ninguno: hace falta un minuto a vela sin cambiar de rumbo ni de velocidad.")
@@ -122,6 +124,19 @@ private fun Summary(analysis: TripAnalysis) = Column {
     Line("Máxima en 10 s", summary.maxSogKnots?.let(::knots) ?: NO_DATA)
     val (min, max) = summary.minTwsKnots to summary.maxTwsKnots
     Line("Viento real (est.)", if (min != null && max != null) "${decimal(min)} a ${knots(max)}" else NO_DATA)
+}
+
+@Composable
+private fun Ais(ais: TripAis?) {
+    if (ais == null) {
+        Text("Sin datos del AIS en esta salida.")
+        return
+    }
+    Line("Barcos a la vez", "hasta ${ais.maxHeard}")
+    Line("Emisiones propias", ais.sent.toString())
+    ais.lastSentMs?.let { Line("Última emisión", hour(it)) }
+    ais.silence?.let { Line("Más tiempo sin emitir", "${duration(it.toMs - it.fromMs)}, desde las ${hour(it.fromMs)}") }
+    if (ais.sent == 0) Text("No emitió, o el multiplexor no pasa las emisiones propias.")
 }
 
 @Composable

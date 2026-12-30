@@ -1,5 +1,6 @@
 package app.kailua.core.data.trips
 
+import androidx.room.AutoMigration
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
@@ -19,7 +20,11 @@ import kotlinx.coroutines.flow.Flow
  * Las salidas. Se guarda lo que midieron los equipos y lo que marcó el usuario; todo lo demás se
  * calcula. Cada cambio de versión necesita su migración y su prueba: acá hay años de navegación.
  */
-@Database(entities = [TripRow::class, SampleRow::class, EventRow::class], version = 1)
+@Database(
+    entities = [TripRow::class, SampleRow::class, EventRow::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)], // 2: el AIS en cada muestra
+)
 internal abstract class TripDatabase : RoomDatabase() {
     abstract fun trips(): TripDao
 
@@ -64,6 +69,9 @@ internal data class SampleRow(
     val cogDeg: Double?,
     val awaDeg: Double?,
     val awsKnots: Double?,
+    val aisHeard: Int? = null,
+    val aisSentLatitude: Double? = null,
+    val aisSentLongitude: Double? = null,
 )
 
 /** Un solo tipo de fila para todos los eventos: [kind] dice qué columnas valen. */

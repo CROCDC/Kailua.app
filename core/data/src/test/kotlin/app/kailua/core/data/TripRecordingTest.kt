@@ -24,6 +24,7 @@ import app.kailua.core.domain.trips.TripEvent
 import app.kailua.core.domain.trips.TripExport
 import app.kailua.core.domain.trips.milesBetween
 import app.kailua.core.nmea.GeoPoint
+import app.kailua.core.nmea.NmeaParser
 import app.kailua.core.nmea.NmeaWriter
 import app.kailua.core.testing.FakeAppLog
 import app.kailua.core.testing.FakeBoatRepository
@@ -357,6 +358,56 @@ class TripRecordingTest {
         assertEquals(0, trips.berths.first().size)
     }
 
+    // --- el AIS ---
+
+    private fun ais(type: String): String {
+        val body = "AI$type,1,1,,B,177KQJ5000G?tO`K>RA1wUbN0TKH,0"
+        return "!$body*%02X".format(NmeaParser.checksum(body))
+    }
+
+    /** Con la conexión abierta todo el tiempo, y una emisión propia cada 30 segundos. */
+    private fun TestScope.sailWithAis(seconds: Int) {
+        var session = BoatSession().on(SourceEvent.Connected, currentTime, RawLine(Instant.EPOCH, ""))
+        repeat(seconds) { second ->
+            val lines = listOfNotNull(
+                NmeaWriter.rmc(LocalDateTime.of(2026, 1, 1, 0, 0), GeoPoint(-34.675, -57.92), 6.0, 90.0),
+                ais("VDM"),
+                ais("VDO").takeIf { second % 30 == 10 },
+            )
+            session = lines.fold(session.tick(currentTime, 0.0)) { s, line -> s.on(SourceEvent.Line(line), currentTime, RawLine(Instant.EPOCH, line)) }
+            boat.session.value = session
+            advanceTimeBy(1000)
+        }
+    }
+
+    @Test
+    fun `cada emision propia queda una vez, con su lugar y los barcos escuchados`() = runTest {
+        val trips = Process(this).trips
+        sailWithAis(20)
+        trips.start()
+        sailWithAis(120)
+        loseBoat(60)
+        val samples = trips.load(1)!!.samples
+        assertEquals("sin conexión no se agregan muestras", 120.0, samples.size.toDouble(), 1.0)
+        assertEquals("la de antes de empezar no cuenta", 4, samples.count { it.aisSent != null })
+        assertTrue(samples.first { it.aisSent != null }.aisSent!!.latitude != 0.0)
+        assertEquals(1, samples.last().aisHeard)
+
+        val (_, gpx) = trips.exported(TripExport.GPX)
+        assertEquals(4, gpx.count { "<k:ais_emitio>si</k:ais_emitio>" in it })
+        val (_, rows) = trips.exported(TripExport.SAMPLES)
+        assertEquals(rows[0].split(',').size, rows[1].split(',').size)
+        assertEquals(4, rows.drop(1).count { it.substringAfterLast(',').isNotEmpty() })
+    }
+
+    @Test
+    fun `sin nada del AIS no dice que escucho cero`() = runTest {
+        val trips = Process(this).trips
+        trips.start()
+        sail(5)
+        assertTrue(trips.load(1)!!.samples.all { it.aisHeard == null && it.aisSent == null })
+    }
+
     // --- exportar ---
 
     private suspend fun RoomTripRepository.exported(format: TripExport, id: Long = 1): Pair<String, List<String>> {
@@ -389,12 +440,16 @@ class TripRecordingTest {
             .parse(gpx.joinToString("\n").byteInputStream())
         assertEquals("el hueco parte la traza", 2, xml.getElementsByTagName("trkseg").length)
         assertEquals(trips.load(1)!!.samples.size, xml.getElementsByTagName("trkpt").length)
+        val point = xml.getElementsByTagName("trkpt").item(100)
+        assertEquals("extensions va al final", "extensions", point.lastChild.nodeName)
+        assertTrue(gpx.toString(), "<tp:speed>3.09</tp:speed><tp:course>90.0</tp:course>" in gpx.toString())
+        assertTrue("<k:aws_kn>11.7</k:aws_kn><k:awa_crudo_grados>40</k:awa_crudo_grados><k:tws_est_kn>" in gpx.toString())
         val names = xml.getElementsByTagName("wpt").let { n -> (0 until n.length).map { n.item(it).lastChild.textContent } }
         assertEquals(listOf("Mayor y Génova \"liviana\", 1", "Motor apagado", "delfines <3 & sol"), names)
 
         val (_, samples) = trips.exported(TripExport.SAMPLES)
         assertEquals(trips.load(1)!!.samples.size + 1, samples.size)
-        assertTrue(samples[2], samples[2].endsWith("\"Mayor y Génova \"\"liviana\"\", 1\",no"))
+        assertTrue(samples[2], samples[2].endsWith("\"Mayor y Génova \"\"liviana\"\", 1\",no,,,"))
         assertTrue(samples[2], samples[2].contains(",-34.675000,-57.920000,6.0,90.0,40,11.7,"))
 
         val (polarName, polar) = trips.exported(TripExport.POLAR)
