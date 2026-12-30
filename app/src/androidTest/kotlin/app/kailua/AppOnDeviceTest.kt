@@ -141,11 +141,12 @@ class AppOnDeviceTest {
         setSimulator(true)
         find("Salidas").click()
         find("Empezar salida").click()
-        find("Terminar salida")
+        find("Duración")
         Thread.sleep(5_000)
-        scrollTo("Terminar salida").click()
-        find("SIMULADA")
-        find("Ver").click()
+        scrollTo("Terminar salida").click() // en una pantalla chica queda más abajo
+        find("Empezar salida")
+        scrollTo("SIMULADA")
+        scrollTo("Ver").click()
         find("Volver")
         scrollTo("Traza GPX").click()
         checkNotNull(device.wait(Until.findObject(By.pkg(Pattern.compile("android|.*intentresolver"))), 15_000)) { "No ofrece compartir" }
