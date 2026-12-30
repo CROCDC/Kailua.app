@@ -331,6 +331,10 @@ def sail(gateway, minutes):
     data = rows(track)
     expect_no_gaps(track, (data[-1][0] - data[0][0]).total_seconds())
 
+    _, _, samples = trip_tables()
+    calm = [round((b - a) / 1000, 1) for (a, *_), (b, *_) in zip(samples, samples[1:]) if b - a > 1500]
+    expect(len(samples) > minutes * 60 and not calm, f"la salida tampoco perdió un segundo en {len(samples)} muestras {calm}")
+
     step("El gateway se apaga 40 segundos")
     gateway.cut()
     time.sleep(40)
@@ -367,7 +371,9 @@ def sail(gateway, minutes):
     expect([on for kind, on in events if kind == "motor"] == [0], f"lo que se marcó está {events}")
     gaps = [(b - a) / 1000 for (a, *_), (b, *_) in zip(samples, samples[1:])]
     long_gaps = [round(gap) for gap in gaps if gap > 1.5]
-    step(f"  {len(samples)} muestras en {elapsed:.0f} s, huecos de {long_gaps} s")
+    first_ms = samples[0][0]
+    where = [f"{(a - first_ms) / 1000:.0f} s" for (a, *_), (b, *_) in zip(samples, samples[1:]) if b - a > 1500]
+    step(f"  {len(samples)} muestras en {elapsed:.0f} s, huecos de {long_gaps} s, a los {where}")
     expect(2 <= len(long_gaps) <= 5, "solo faltan los cortes y la muerte de la app")
     expect(all(gap > 0 for gap in gaps), "en orden")
     expect(abs(len(samples) + sum(long_gaps) - elapsed) < 15, "entre muestras y huecos está todo el tiempo")

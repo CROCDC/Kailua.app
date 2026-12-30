@@ -20,6 +20,7 @@ import app.kailua.core.domain.trips.TripGuide
 import app.kailua.core.domain.trips.TripRecorder
 import app.kailua.feature.panel.FloatingPanel
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.map
@@ -57,7 +58,8 @@ class BoatService : Service() {
         super.onCreate()
         val appVisible = ProcessLifecycleOwner.get().lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.STARTED) }
         scope.launch { panel.run(appVisible) }
-        scope.launch { tripRecorder.run() }
+        // En otro hilo: la pantalla trabada no puede costar una muestra.
+        scope.launch(Dispatchers.Default) { tripRecorder.run() }
         scope.launch { tripGuide.run() }
         scope.launch { tripPrompts.run(appVisible) }
     }
