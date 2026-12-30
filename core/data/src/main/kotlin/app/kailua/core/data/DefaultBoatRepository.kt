@@ -1,6 +1,7 @@
 package app.kailua.core.data
 
 import app.kailua.core.data.logs.LogStore
+import app.kailua.core.data.logs.Recording
 import app.kailua.core.data.source.SourceConfig
 import app.kailua.core.data.source.SourceFactory
 import app.kailua.core.domain.BoatRepository
@@ -72,20 +73,22 @@ internal class DefaultBoatRepository @Inject constructor(
     }
 
     private suspend fun run(config: SourceConfig) {
-        val log = if (config.dataSource == DataSource.LIVE) logs.create() else null
-        _session.value = BoatSession(source = config.dataSource, nowMs = monotonic.nowMs(), recording = log?.file?.name)
+        val recording = if (config.dataSource == DataSource.LIVE) logs.record() else null
+        _session.value = BoatSession(source = config.dataSource, nowMs = monotonic.nowMs(), recording = recording?.files.orEmpty())
         try {
             coroutineScope {
                 val clock = launch { keepTime() }
+                val track = launch { recording?.let { keepTrack(it) } }
                 sources.open(config).collect { event ->
                     val line = RawLine(wall.instant(), event.logText())
-                    log?.append(line)
+                    recording?.append(line)
                     _session.update { it.on(event, monotonic.nowMs(), line) }
                 }
                 clock.cancel()
+                track.cancel()
             }
         } finally {
-            log?.close()
+            recording?.close()
             _session.update { it.disconnected() }
         }
         stopReplay() // solo una reproducción termina sola
@@ -96,6 +99,13 @@ internal class DefaultBoatRepository @Inject constructor(
         while (true) {
             _session.update { it.tick(monotonic.nowMs(), current.alignmentDeg) }
             delay(TICK_MS)
+        }
+    }
+
+    private suspend fun keepTrack(recording: Recording) {
+        while (true) {
+            delay(TRACK_MS)
+            recording.append(wall.instant(), _session.value.boat)
         }
     }
 
@@ -111,5 +121,6 @@ internal class DefaultBoatRepository @Inject constructor(
 
     private companion object {
         const val TICK_MS = 500L
+        const val TRACK_MS = 1_000L
     }
 }

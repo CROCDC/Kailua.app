@@ -44,6 +44,7 @@ class SettingsViewModel @Inject constructor(
     fun setSimulator(on: Boolean) = save { setSimulator(on) }
     fun setAlignment(degrees: Double) = save { setAlignment(degrees) }
     fun setNight(on: Boolean) = save { setNight(on) }
+    fun setFullBrightness(on: Boolean) = save { setFullBrightness(on) }
 
     private fun save(change: suspend SettingsRepository.() -> Unit) {
         viewModelScope.launch { repository.change() }

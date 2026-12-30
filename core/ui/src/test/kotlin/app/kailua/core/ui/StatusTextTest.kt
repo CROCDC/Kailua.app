@@ -23,7 +23,7 @@ class StatusTextTest {
         val simulated = session(SourceEvent.Connected, source = DataSource.SIMULATOR)
         assertEquals("simular no es estar conectado", "Sin conexión al barco", simulated.linkTitle())
         assertEquals(null, simulated.linkHint())
-        assertEquals("Grabando el registro.", session(SourceEvent.Connected).copy(recording = "a").linkHint())
+        assertEquals("Grabando todo, segundo a segundo.", session(SourceEvent.Connected).copy(recording = setOf("a")).linkHint())
     }
 
     @Test

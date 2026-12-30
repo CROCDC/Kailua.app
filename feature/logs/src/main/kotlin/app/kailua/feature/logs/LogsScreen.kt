@@ -70,7 +70,7 @@ fun LogsRoute(viewModel: LogsViewModel = hiltViewModel()) {
         logs = state,
         actions = LogsActions(
             download = viewModel::download,
-            share = { context.shareLog(viewModel.shareUri(it)) },
+            share = { context.shareLog(viewModel.shareUri(it), if (it.isTrack) "text/csv" else "text/plain") },
             delete = viewModel::delete,
             replay = viewModel::replay,
             stopReplay = viewModel::stopReplay,
@@ -79,9 +79,9 @@ fun LogsRoute(viewModel: LogsViewModel = hiltViewModel()) {
     )
 }
 
-private fun Context.shareLog(uri: String) {
+private fun Context.shareLog(uri: String, type: String) {
     val send = Intent(Intent.ACTION_SEND)
-        .setType("text/plain")
+        .setType(type)
         .putExtra(Intent.EXTRA_STREAM, uri.toUri())
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     startActivity(Intent.createChooser(send, "Compartir el registro"))
@@ -137,14 +137,14 @@ private fun SavedLogs(session: BoatSession, logs: LogsState, actions: LogsAction
         item {
             Text("Guardados en el equipo", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             logs.message?.let { Text(it) }
-            if (logs.files.isEmpty()) Text("Todavía no hay registros. Se graba uno por cada conexión al gateway.")
+            if (logs.files.isEmpty()) Text("Todavía no hay registros. En cada conexión al gateway se graba una planilla (datos) y todo lo que llegó (nmea).")
             OutlinedButton(onClick = actions.import) { Text("Importar un registro") }
             if (session.source == DataSource.REPLAY && session.link != LinkStatus.DISCONNECTED) {
                 Button(onClick = actions.stopReplay) { Text("Cortar la reproducción") }
             }
         }
         items(logs.files, key = { it.name }) { log ->
-            SavedLog(log, isRecording = log.name == session.recording, actions, onDelete = { deleting = log })
+            SavedLog(log, isRecording = log.name in session.recording, actions, onDelete = { deleting = log })
         }
     }
     deleting?.let { log ->
@@ -174,7 +174,7 @@ private fun SavedLog(log: LogFile, isRecording: Boolean, actions: LogsActions, o
         Button(onClick = { actions.download(log) }) { Text("Descargar") }
         OutlinedButton(onClick = { actions.share(log) }) { Text("Compartir") }
         if (!isRecording) {
-            OutlinedButton(onClick = { actions.replay(log) }) { Text("Reproducir") }
+            if (!log.isTrack) OutlinedButton(onClick = { actions.replay(log) }) { Text("Reproducir") }
             OutlinedButton(onClick = onDelete) { Text("Borrar") }
         }
     }

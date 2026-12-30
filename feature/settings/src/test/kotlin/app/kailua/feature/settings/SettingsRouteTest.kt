@@ -43,11 +43,12 @@ class SettingsRouteTest {
         waitForText("Descargar build 8")
 
         tap("Tema nocturno")
+        tap("Brillo al máximo de día")
         tap("Simulador")
         tap("1° a estribor")
         compose.onNodeWithText("10110").performScrollTo().performTextReplacement("2000")
         tap("Guardar gateway")
         compose.waitForIdle()
-        assertEquals(Settings(port = 2000, simulator = true, alignmentDeg = 1.0, night = true), repository.settings.value)
+        assertEquals(Settings(port = 2000, simulator = true, alignmentDeg = 1.0, night = true, fullBrightness = false), repository.settings.value)
     }
 }

@@ -35,7 +35,7 @@ fun BoatSession.linkTitle(): String = when (link) {
 fun BoatSession.linkHint(): String? = when {
     link == LinkStatus.WAITING_WIFI -> "Conectá el equipo a la WiFi del KC-2W."
     link == LinkStatus.RETRYING || link == LinkStatus.CONNECTING -> lastDrop?.let { "Último corte: ${it.label}." }
-    recording != null -> "Grabando el registro."
+    isRecording -> "Grabando todo, segundo a segundo."
     else -> null
 }
 

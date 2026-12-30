@@ -1,6 +1,6 @@
-# Prueba a bordo: etapas 1 y 2
+# Prueba a bordo: etapas 1 a 3
 
-Unos 20 minutos, con los instrumentos encendidos y la tablet en la WiFi del KC-2W. Si Android
+Unos 30 minutos, con los instrumentos encendidos y la tablet en la WiFi del KC-2W. Si Android
 avisa que esa red no tiene internet, elegir seguir conectado.
 
 ## 1. Datos
@@ -39,17 +39,35 @@ uno: Kailua primero y Navionics después, y al revés (con **Desconectar** y **C
 
 ## 4. Registro
 
-**Registro**, **Descargar**: el archivo queda en Descargas de la tablet. El de una navegación con
-viento sirve para probar en tierra todo lo que sigue.
+Se graba solo desde que se abre la app hasta que se toca **Desconectar**. En cada conexión quedan dos
+archivos en **Registro**; con **Descargar** pasan a Descargas de la tablet:
+
+- `datos-….csv`: un renglón por segundo con posición, SOG, COG y viento. Se abre con cualquier
+  planilla. Una celda vacía es que en ese segundo el dato no era válido.
+- `nmea-….txt`: todo lo que mandó el gateway. El de una navegación con viento sirve para probar en
+  tierra todo lo que sigue.
 
 ## 5. Instrumentos
 
 En **Viento**, a pleno sol y desde donde se timonea:
 
 - Se leen de lejos el viento aparente y el SOG, y lo de abajo alcanza de cerca.
-- La flecha llena entra por la banda de la que sopla. La hueca es el viento real estimado: ciñendo
-  queda más abierta que la aparente.
+- La flecha llena entra por la banda de la que sopla. La marca hueca sobre el aro es el viento real
+  estimado: ciñendo queda más abierta que la flecha.
+- La pantalla sube sola al brillo máximo. Se apaga en **Ajustes** si calienta o gasta demasiado.
 - Tablet parada, acostada y con la pantalla dividida con Navionics: no se corta nada.
 - De noche, con el tema nocturno: no encandila. La banda de babor es la línea llena; la de estribor,
   la punteada.
 - La pantalla no se apaga sola mientras está a la vista.
+
+## 6. Panel sobre Navionics
+
+La primera vez, en **Panel**, **Dar el permiso**. Después aparece solo al salir de Kailua.
+
+- Con Navionics adelante, los números siguen vivos y se leen al sol. Elegir ahí el tamaño.
+- Se arrastra con el dedo, y tocar y mover la carta fuera del panel anda como siempre.
+- Al girar la tablet no queda fuera de la pantalla, y vuelve al lugar elegido para cada posición.
+- La rayita de arriba lo minimiza. Un doble toque abre Kailua.
+- El brillo se mantiene al máximo con Navionics adelante. Es lo que más depende del equipo.
+- Si a la hora desaparece, buscar en los ajustes de batería del equipo y sacarle la restricción a
+  Kailua.

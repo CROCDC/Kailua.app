@@ -1,5 +1,6 @@
 package app.kailua.feature.instruments
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -23,16 +25,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.BoatState
 import app.kailua.core.domain.LinkStatus
+import app.kailua.core.ui.LargeAngle
 import app.kailua.core.ui.LargeReading
 import app.kailua.core.ui.Level
 import app.kailua.core.ui.WindRose
 import app.kailua.core.ui.anemometerText
 import app.kailua.core.ui.bearing
-import app.kailua.core.ui.color
 import app.kailua.core.ui.decimal
-import app.kailua.core.ui.knots
 import app.kailua.core.ui.linkTitle
-import app.kailua.core.ui.sideAngle
 
 @Composable
 fun InstrumentsRoute(viewModel: InstrumentsViewModel = hiltViewModel()) {
@@ -63,7 +63,7 @@ fun InstrumentsScreen(session: BoatSession) = Column(
                 WindRose(boat, Modifier.weight(5f).fillMaxHeight())
                 Column(Modifier.weight(6f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     MainReadings(boat, Modifier.weight(1f))
-                    HorizontalDivider()
+                    HorizontalDivider(thickness = 2.dp, color = MaterialTheme.colorScheme.outline)
                     OtherReadings(boat, columns = 2, Modifier.weight(1.4f))
                 }
             }
@@ -72,36 +72,44 @@ fun InstrumentsScreen(session: BoatSession) = Column(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     MainReadings(boat, Modifier.weight(2f))
                     WindRose(boat, Modifier.weight(4f).fillMaxWidth())
-                    HorizontalDivider()
-                    OtherReadings(boat, columns, Modifier.weight(if (columns == 2) 3f else 1.6f))
+                    HorizontalDivider(thickness = 2.dp, color = MaterialTheme.colorScheme.outline)
+                    OtherReadings(boat, columns, Modifier.weight(if (columns == 2) 4f else 2.2f))
                 }
             }
         }
     }
 }
 
-/** Conexión y grabación, siempre a la vista. Si falta el viento, dice qué revisar. */
+/** Conexión y grabación, siempre a la vista. Lo que anda mal va en un bloque lleno. */
 @Composable
 private fun StatusLine(session: BoatSession) = Column {
-    val recording = if (session.recording != null) " · Grabando" else " · Sin grabar"
-    val linked = session.link == LinkStatus.CONNECTED
-    Text(
-        text = session.linkTitle() + recording,
-        color = if (linked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
-    )
+    val colors = MaterialTheme.colorScheme
+    val recording = if (session.isRecording) " · Grabando" else " · Sin grabar"
+    if (session.link == LinkStatus.CONNECTED) {
+        Notice(session.linkTitle() + recording, colors.surface, colors.onSurface)
+    } else {
+        Notice(session.linkTitle() + recording, colors.error, colors.onError)
+    }
     val anemometer = session.anemometerText()
     if (anemometer.level == Level.BAD) {
-        Text("${anemometer.title}. ${anemometer.hint}", color = Level.BAD.color(), fontWeight = FontWeight.Bold)
+        Notice("${anemometer.title}. ${anemometer.hint}", colors.error, colors.onError)
     }
 }
+
+@Composable
+private fun Notice(text: String, background: Color, color: Color) = Text(
+    text = text,
+    modifier = Modifier.fillMaxWidth().background(background).padding(horizontal = 8.dp, vertical = 4.dp),
+    color = color,
+    style = MaterialTheme.typography.titleMedium,
+    fontWeight = FontWeight.Black,
+)
 
 @Composable
 private fun MainReadings(boat: BoatState, modifier: Modifier) =
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         ApparentSpeed(boat, Modifier.weight(1f).fillMaxHeight())
-        VerticalDivider(thickness = 2.dp) // sin ella, los dos números se leen como uno
+        VerticalDivider(thickness = 2.dp, color = MaterialTheme.colorScheme.outline) // sin ella, los dos números se leen como uno
         BoatSpeed(boat, Modifier.weight(1f).fillMaxHeight())
     }
 
@@ -113,20 +121,19 @@ private fun ApparentSpeed(boat: BoatState, modifier: Modifier) =
 private fun BoatSpeed(boat: BoatState, modifier: Modifier) = LargeReading("SOG, kn", boat.sog, boat, modifier, ::decimal)
 
 @Composable
-private fun ApparentAngle(boat: BoatState, modifier: Modifier) =
-    LargeReading("Ángulo aparente", boat.awa, boat, modifier, ::sideAngle)
+private fun ApparentAngle(boat: BoatState, modifier: Modifier) = LargeAngle("Ángulo aparente", boat.awa, boat, modifier)
 
 @Composable
 private fun OtherReadings(boat: BoatState, columns: Int, modifier: Modifier) {
     val cells = listOf<@Composable (Modifier) -> Unit>(
         { ApparentAngle(boat, it) },
         { LargeReading("COG", boat.cog, boat, it, ::bearing) },
-        { LargeReading("Racha 2 min", boat.awsGust, boat, it, ::knots) },
-        { LargeReading("Promedio 1 min", boat.awsMean, boat, it, ::knots) },
-        { LargeReading("Viento real", boat.tws, boat, it, ::knots) },
-        { LargeReading("Ángulo real", boat.twa, boat, it, ::sideAngle) },
+        { LargeReading("Racha 2 min, kn", boat.awsGust, boat, it, ::decimal) },
+        { LargeReading("Promedio 1 min, kn", boat.awsMean, boat, it, ::decimal) },
+        { LargeAngle("Ángulo real", boat.twa, boat, it) },
         { LargeReading("Dirección real", boat.twd, boat, it, ::bearing) },
-        { LargeReading("VMG", boat.vmg, boat, it, ::knots) },
+        { LargeReading("Viento real, kn", boat.tws, boat, it, ::decimal) },
+        { LargeReading("VMG, kn", boat.vmg, boat, it, ::decimal) },
     )
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         cells.chunked(columns).forEach { row ->

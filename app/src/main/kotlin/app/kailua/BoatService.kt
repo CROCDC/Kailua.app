@@ -13,22 +13,40 @@ import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import app.kailua.core.domain.BoatRepository
+import app.kailua.feature.panel.FloatingPanel
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** Mantiene la conexión y la grabación con la app atrás o la pantalla apagada. */
+/** Mantiene la conexión, la grabación y el panel con la app atrás o la pantalla apagada. */
 @AndroidEntryPoint
 class BoatService : Service() {
 
     @Inject
     lateinit var repository: BoatRepository
 
+    @Inject
+    lateinit var panel: FloatingPanel
+
+    private val scope = MainScope()
+
     private val wakeLock by lazy {
         getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kailua:grabacion")
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        val appVisible = ProcessLifecycleOwner.get().lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.STARTED) }
+        scope.launch { panel.run(appVisible) }
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         try {
@@ -49,6 +67,7 @@ class BoatService : Service() {
     }
 
     override fun onDestroy() {
+        scope.cancel()
         repository.disconnect()
         if (wakeLock.isHeld) wakeLock.release()
         super.onDestroy()

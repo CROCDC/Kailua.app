@@ -9,7 +9,11 @@ data class Settings(
     /** Lo que hay que sumarle al ángulo del anemómetro si quedó girado respecto de la proa. */
     val alignmentDeg: Double = 0.0,
     val night: Boolean = false,
-)
+    /** De día, la pantalla al máximo sin importar el brillo del equipo. */
+    val fullBrightness: Boolean = true,
+) {
+    val forceBrightness: Boolean get() = fullBrightness && !night
+}
 
 interface SettingsRepository {
     val settings: Flow<Settings>
@@ -18,4 +22,5 @@ interface SettingsRepository {
     suspend fun setSimulator(on: Boolean)
     suspend fun setAlignment(degrees: Double)
     suspend fun setNight(on: Boolean)
+    suspend fun setFullBrightness(on: Boolean)
 }

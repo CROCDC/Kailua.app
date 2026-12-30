@@ -71,7 +71,7 @@ class WindRoseTest {
             boat = wind(angle)
             val image = shot()
             assertEquals("$angle", Color.Black, image.at(angle, 0.6))
-            assertEquals("del otro lado no hay nada", Color.White, image.at(-angle, 0.6))
+            assertEquals("del otro lado no hay nada", Color.White, image.at(-angle, 0.5))
         }
         compose.onNodeWithContentDescription("Viento aparente a 175° estribor").assertExists()
     }
@@ -79,7 +79,7 @@ class WindRoseTest {
     @Test
     fun `la del viento real es hueca, y sin angulo no hay ninguna`() {
         boat = wind(awa = null, twa = 45.0)
-        assertEquals(Color.White, shot().at(45.0, 0.7))
+        assertEquals(Color.White, shot().at(45.0, 0.95))
         compose.onNodeWithContentDescription("real estimado a 45° estribor").assertExists()
         boat = wind(null)
         assertEquals(Color.White, shot().at(45.0, 0.6))

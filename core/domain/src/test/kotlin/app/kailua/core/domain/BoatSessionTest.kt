@@ -3,6 +3,7 @@ package app.kailua.core.domain
 import app.kailua.core.testing.FIX
 import app.kailua.core.testing.WIND
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.Instant
@@ -37,9 +38,9 @@ class BoatSessionTest {
 
     @Test
     fun `desconectada no deja datos, pero si lo que llego`() {
-        val session = connected.copy(recording = "a.txt").then(SourceEvent.Line(WIND), 1_000).disconnected()
+        val session = connected.copy(recording = setOf("a.txt")).then(SourceEvent.Line(WIND), 1_000).disconnected()
         assertEquals(BoatState(nowMs = 1_000), session.boat)
-        assertNull(session.recording)
+        assertFalse(session.isRecording)
         assertEquals(2, session.lines.size)
     }
 

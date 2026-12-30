@@ -2,8 +2,11 @@ package app.kailua.core.domain.logs
 
 import java.io.IOException
 
-/** Un registro de NMEA crudo guardado en el equipo. El nombre lo identifica. */
-data class LogFile(val name: String, val bytes: Long, val modifiedMs: Long)
+/** Un registro guardado en el equipo. El nombre lo identifica. */
+data class LogFile(val name: String, val bytes: Long, val modifiedMs: Long) {
+    /** La planilla ya está calculada: solo se reproduce el NMEA crudo. */
+    val isTrack: Boolean get() = name.endsWith(".csv")
+}
 
 /** Los registros guardados. Bloquea: llamar fuera del hilo de la pantalla. */
 interface LogRepository {

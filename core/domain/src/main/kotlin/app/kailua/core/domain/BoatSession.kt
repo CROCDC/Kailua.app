@@ -19,10 +19,11 @@ data class BoatSession(
     val alignmentDeg: Double = 0.0,
     val diagnostics: Diagnostics = Diagnostics(startedMs = nowMs),
     val lines: List<RawLine> = emptyList(),
-    /** Nombre del registro que se está grabando. Lo simulado y lo reproducido no se graba. */
-    val recording: String? = null,
+    /** Los archivos que se están grabando. Lo simulado y lo reproducido no se graba. */
+    val recording: Set<String> = emptySet(),
     private val computer: BoatComputer = BoatComputer(source),
 ) {
+    val isRecording: Boolean get() = recording.isNotEmpty()
     val boat: BoatState = computer.stateAt(nowMs, alignmentDeg)
 
     fun tick(nowMs: Long, alignmentDeg: Double): BoatSession = copy(nowMs = nowMs, alignmentDeg = alignmentDeg)
@@ -53,7 +54,7 @@ data class BoatSession(
     fun disconnected(): BoatSession = copy(
         link = LinkStatus.DISCONNECTED,
         connectedMs = null,
-        recording = null,
+        recording = emptySet(),
         computer = BoatComputer(source),
     )
 

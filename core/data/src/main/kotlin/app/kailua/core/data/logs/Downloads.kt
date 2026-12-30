@@ -17,7 +17,7 @@ internal class Downloads @Inject constructor(private val resolver: ContentResolv
     fun save(file: File) {
         val details = ContentValues().apply {
             put(MediaColumns.DISPLAY_NAME, file.name)
-            put(MediaColumns.MIME_TYPE, "text/plain")
+            put(MediaColumns.MIME_TYPE, if (file.extension == "csv") "text/csv" else "text/plain")
             put(MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
             put(MediaColumns.IS_PENDING, 1)
         }
