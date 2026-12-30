@@ -7,22 +7,22 @@ cortes, que el panel siga vivo y que se actualice lo prueban los tests en cada c
 Unos 15 minutos, con los instrumentos encendidos y la tablet en la WiFi del KC-2W. Si Android avisa
 que esa red no tiene internet, elegir seguir conectado.
 
-La primera vez la app pide avisar, no tener límite de batería y, en **Panel**, mostrarse sobre otras
+La primera vez la app pide avisar, no tener límite de batería y, en **Ajustes → Panel flotante**, mostrarse sobre otras
 apps. Hacen falta los tres.
 
 ## 1. Los datos son los del barco
 
 - La posición, el SOG y el COG coinciden con los de Navionics.
 - El viento aparente coincide con lo que se ve en el tope del palo, incluida la banda.
-- En **Estado**, el anemómetro dice «Funciona» cuando hubo viento y cambió de dirección.
-- Motoreando derecho contra el viento el ángulo da 0°. Si no, se corrige en **Ajustes**.
+- En **Barco**, el anemómetro dice «Funciona» cuando hubo viento y cambió de dirección.
+- Motoreando derecho contra el viento el ángulo da 0°. Si no, se corrige en **Ajustes → Alineación del anemómetro**.
 
 ## 2. Navionics y Kailua a la vez
 
 Si el gateway acepta a los dos juntos. Probar los dos órdenes, 2 minutos cada uno: Kailua primero y
 Navionics después, y al revés (con **Desconectar** y **Conectar**).
 
-| Lo que se ve en Estado | Qué significa |
+| Lo que se ve en Barco → Gateway | Qué significa |
 |---|---|
 | Las mismas frases por segundo, «Sin cortes», y Navionics con datos | Acepta dos |
 | «conexión rechazada» o «el gateway no contesta» | Acepta uno solo |
@@ -33,4 +33,4 @@ Navionics después, y al revés (con **Desconectar** y **Conectar**).
 ## 3. Se lee
 
 A pleno sol y desde donde se timonea, en la app y en el panel sobre Navionics. Si no alcanza, en
-**Ajustes** está **Brillo al máximo de día**, y en **Panel** el tamaño.
+**Ajustes** está **Brillo al máximo de día**, y en **Ajustes → Panel flotante** el tamaño.

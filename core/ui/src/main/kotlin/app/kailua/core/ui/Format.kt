@@ -45,6 +45,12 @@ fun duration(ms: Long): String {
     }
 }
 
+/** Lo mismo, para poner en grande: `2 h 05`. */
+fun shortDuration(ms: Long): String {
+    val minutes = ms.coerceAtLeast(0) / 60_000
+    return if (minutes >= 60) "${minutes / 60} h ${"%02d".format(minutes % 60)}" else duration(ms)
+}
+
 fun coordinates(point: GeoPoint): String =
     "${coordinate(point.latitude, 'N', 'S')}  ${coordinate(point.longitude, 'E', 'O')}"
 

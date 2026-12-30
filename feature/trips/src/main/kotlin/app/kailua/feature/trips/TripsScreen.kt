@@ -1,45 +1,44 @@
 package app.kailua.feature.trips
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.trips.CurrentTrip
-import app.kailua.core.domain.trips.GAP_MS
-import app.kailua.core.domain.trips.Rig
 import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.trips.TripAdvice
 import app.kailua.core.domain.trips.TripSummary
+import app.kailua.core.ui.AlertBox
 import app.kailua.core.ui.BigButton
-import app.kailua.core.ui.SailChoice
+import app.kailua.core.ui.Figure
+import app.kailua.core.ui.KailuaDialog
+import app.kailua.core.ui.KailuaIcons
+import app.kailua.core.ui.QuietButton
 import app.kailua.core.ui.decimal
-import app.kailua.core.ui.duration
+import app.kailua.core.ui.shortDuration
 
 data class TripsActions(
     val start: () -> Unit = {},
@@ -55,147 +54,120 @@ data class TripsActions(
     val delete: (tripId: Long) -> Unit = {},
 )
 
-/** Mientras se puede haber terminado sin querer. */
-private const val RESUMABLE_MS = 30 * 60_000L
-
+/**
+ * Las salidas: la que está en curso y las terminadas. Lo que se toca navegando está también en Navegar.
+ *
+ * @param openId la que se está mirando al lado, en una pantalla ancha.
+ */
 @Composable
 fun TripsScreen(
     state: TripsState,
     advice: TripAdvice?,
     actions: TripsActions,
+    modifier: Modifier = Modifier,
     exporting: TripExporting? = null,
+    openId: Long? = null,
 ) = LazyColumn(
-    modifier = Modifier.padding(horizontal = 16.dp).testTag("salidas"),
+    modifier = modifier.testTag("salidas"),
+    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
 ) {
     advice?.let { item { Advice(it, actions) } }
     val current = state.current
     if (current == null) {
-        item { BigButton("Empezar salida", selected = true, Modifier.fillMaxWidth(), actions.start) }
-        val lastEndedMs = state.finished.maxOfOrNull { it.trip.endedMs ?: 0 }
-        if (lastEndedMs != null && state.nowMs - lastEndedMs < RESUMABLE_MS) {
-            item { OutlinedButton(onClick = actions.resumeLast) { Text("Seguir la que terminó recién") } }
-        }
+        item { StartTrip(state, actions) }
         if (state.finished.isEmpty()) item { Text("Acá quedan tus salidas: la traza, las velas, el viento y los tiempos.") }
     } else {
-        item { CurrentTripControls(current, state, actions, exporting) }
+        item { CurrentCard(current, state, actions, exporting, selected = current.trip.id == openId) }
     }
-    items(state.finished, key = { it.trip.id }) { TripCard(it, actions, exporting) }
+    items(state.finished, key = { it.trip.id }) { TripCard(it, actions, exporting, selected = it.trip.id == openId) }
 }
 
 @Composable
-private fun Advice(advice: TripAdvice, actions: TripsActions) = Column(
-    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-) {
-    Text(advice.question, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        BigButton(advice.accept, selected = true, Modifier.weight(1f)) { actions.accept(advice) }
-        BigButton(advice.reject, selected = false, Modifier.weight(1f)) { actions.reject(advice) }
-    }
-}
-
-@Composable
-private fun CurrentTripControls(current: CurrentTrip, state: TripsState, actions: TripsActions, exporting: TripExporting?) =
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        val rig = current.rig
-        val lastMs = current.last?.atMs ?: current.trip.startedMs
-        val nowMs = maxOf(state.nowMs, lastMs)
-        if (current.trip.source != DataSource.LIVE) Text("Salida simulada: no cuenta para tu barco.", fontWeight = FontWeight.Bold)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Figure("Duración", duration(nowMs - current.trip.startedMs), Modifier.weight(1f))
-            Figure("Distancia", "${decimal(current.miles)} mn", Modifier.weight(1f))
+private fun CurrentCard(current: CurrentTrip, state: TripsState, actions: TripsActions, exporting: TripExporting?, selected: Boolean) =
+    Card(selected, live = true, onClick = { actions.open(current.trip.id) }) {
+        Heading("En curso", hoursText(current.trip.startedMs, null), simulated = current.trip.source != DataSource.LIVE)
+        current.gapText(state.nowMs)?.let { AlertBox("Sin grabar", it) }
+        Row(Modifier.fillMaxWidth()) {
+            Figure("Duración", shortDuration(current.elapsedMs(state.nowMs)), Modifier.weight(1f))
+            Figure("Distancia", decimal(current.miles), Modifier.weight(1f), unit = "mn")
         }
-        if (nowMs - lastMs > GAP_MS) {
-            Text(
-                "Sin grabar desde hace ${duration(nowMs - lastMs)}: no llegan datos. Queda marcado como hueco.",
-                color = MaterialTheme.colorScheme.error,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        EngineChoice(rig, actions.setEngine)
-        SailChoice(rig.sails, state.headsails, actions.setSails)
-        NoteEditor(actions.addNote)
-        FinishButton(actions.finish)
-        TripButtons(current.trip.id, actions, exporting)
-        HorizontalDivider()
-    }
-
-@Composable
-private fun Figure(label: String, value: String, modifier: Modifier) = Column(modifier.semantics(mergeDescendants = true) {}) {
-    Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-    Text(
-        text = value,
-        style = MaterialTheme.typography.displaySmall,
-        autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = 40.sp, stepSize = 1.sp),
-        fontWeight = FontWeight.Black,
-        maxLines = 1,
-    )
-}
-
-@Composable
-private fun EngineChoice(rig: Rig, onChange: (Boolean) -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    BigButton("A motor", selected = rig.engineOn, Modifier.weight(1f)) { if (!rig.engineOn) onChange(true) }
-    BigButton("Sin motor", selected = !rig.engineOn, Modifier.weight(1f)) { if (rig.engineOn) onChange(false) }
-}
-
-/** Se escribe ahí mismo, sin tapar lo demás. */
-@Composable
-private fun NoteEditor(onNote: (String) -> Unit) {
-    var note by rememberSaveable { mutableStateOf<String?>(null) }
-    val text = note
-    if (text == null) {
-        BigButton("Anotar algo", selected = false, Modifier.fillMaxWidth()) { note = "" }
-        return
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(text, { note = it }, Modifier.fillMaxWidth(), label = { Text("Nota") })
+        // Lo mismo que al pie de los instrumentos: con la pantalla dividida, ahí no entra.
+        BriefControls(current, state, actions)
+        var asking by remember { mutableStateOf(false) }
+        // Sin preguntar: si fue sin querer, se puede seguir.
+        BigButton("Terminar salida", selected = false, Modifier.fillMaxWidth(), KailuaIcons.Flag, onClick = actions.finish)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                enabled = text.isNotBlank(),
-                onClick = {
-                    note = null
-                    onNote(text.trim())
-                },
-            ) { Text("Guardar") }
-            OutlinedButton(onClick = { note = null }) { Text("Cancelar") }
+            QuietButton("GPX", Modifier.weight(1f), KailuaIcons.Share) { actions.exportGpx(current.trip.id) }
+            QuietButton("Borrar", Modifier.weight(1f), KailuaIcons.Trash) { asking = true }
         }
+        if (exporting?.tripId == current.trip.id) Text(exporting.message)
+        if (asking) DeleteTripDialog(onDelete = { actions.delete(current.trip.id) }, onDismiss = { asking = false })
     }
-}
-
-/** Sin preguntar: si fue sin querer, se puede seguir. */
-@Composable
-private fun FinishButton(onFinish: () -> Unit) =
-    BigButton("Terminar salida", selected = false, Modifier.fillMaxWidth(), onFinish)
 
 @Composable
-private fun TripCard(summary: TripSummary, actions: TripsActions, exporting: TripExporting?) = OutlinedCard(
-    onClick = { actions.open(summary.trip.id) },
-    modifier = Modifier.fillMaxWidth(),
-    border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
-) {
-    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(startText(summary.trip.startedMs), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(listOfNotNull(
-            "${decimal(summary.miles)} mn",
-            duration(summary.durationMs),
-            "a vela ${duration(summary.sailingMs)}".takeIf { summary.sailingMs > 0 },
-            "SIMULADA".takeIf { summary.trip.source != DataSource.LIVE },
-        ).joinToString(" · "))
-        TripButtons(summary.trip.id, actions, exporting)
-    }
-}
-
-/** Lo que se puede hacer con una salida, en curso o terminada. */
-@Composable
-private fun TripButtons(tripId: Long, actions: TripsActions, exporting: TripExporting?) =
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun TripCard(summary: TripSummary, actions: TripsActions, exporting: TripExporting?, selected: Boolean) =
+    Card(selected, live = false, onClick = { actions.open(summary.trip.id) }) {
+        val id = summary.trip.id
+        Heading(dayText(summary.trip.startedMs), hoursText(summary.trip.startedMs, summary.trip.endedMs), simulated = summary.trip.source != DataSource.LIVE)
+        Row(Modifier.fillMaxWidth()) {
+            Figure("Distancia", decimal(summary.miles), Modifier.weight(1f), unit = "mn")
+            Figure("Duración", shortDuration(summary.durationMs), Modifier.weight(1f))
+            Figure("A vela", shortDuration(summary.sailingMs), Modifier.weight(1f))
+        }
         var asking by remember { mutableStateOf(false) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BigButton("Ver", selected = true, Modifier.weight(1f)) { actions.open(tripId) }
-            BigButton("GPX", selected = false, Modifier.weight(1f)) { actions.exportGpx(tripId) }
-            BigButton("Borrar", selected = false, Modifier.weight(1f)) { asking = true }
+            QuietButton("GPX", Modifier.weight(1f), KailuaIcons.Share) { actions.exportGpx(id) }
+            QuietButton("Borrar", Modifier.weight(1f), KailuaIcons.Trash) { asking = true }
         }
-        if (exporting?.tripId == tripId) Text(exporting.message)
-        if (asking) DeleteTripDialog(onDelete = { actions.delete(tripId) }, onDismiss = { asking = false })
+        if (exporting?.tripId == id) Text(exporting.message)
+        if (asking) DeleteTripDialog(onDelete = { actions.delete(id) }, onDismiss = { asking = false })
     }
+
+/** Toda la tarjeta abre la salida: no hace falta acertarle a un botón. */
+@Composable
+private fun Card(selected: Boolean, live: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().semantics { this.selected = selected },
+        shape = RoundedCornerShape(16.dp),
+        color = if (selected) colors.secondaryContainer else colors.surface,
+        border = if (live || selected) BorderStroke(3.dp, colors.primary) else BorderStroke(2.dp, colors.outlineVariant),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+    }
+}
+
+@Composable
+private fun Heading(title: String, subtitle: String, simulated: Boolean) = Row(verticalAlignment = Alignment.CenterVertically) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.weight(1f)) {
+        Text(title, style = MaterialTheme.typography.titleLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(subtitle, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            if (simulated) {
+                Text(
+                    text = "SIMULADA",
+                    modifier = Modifier.border(2.dp, colors.onSurfaceVariant, RoundedCornerShape(6.dp)).padding(horizontal = 5.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+    }
+    Icon(KailuaIcons.ChevronRight, contentDescription = "Ver")
+}
+
+@Composable
+internal fun DeleteTripDialog(onDelete: () -> Unit, onDismiss: () -> Unit) = KailuaDialog(
+    title = "¿Borrar esta salida?",
+    text = "No se puede recuperar.",
+    confirm = "Borrarla",
+    dismiss = "Cancelar",
+    onConfirm = {
+        onDismiss()
+        onDelete()
+    },
+    onDismiss = onDismiss,
+    confirmIcon = KailuaIcons.Trash,
+)

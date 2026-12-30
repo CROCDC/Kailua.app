@@ -47,7 +47,7 @@ lo que mandó el gateway. El NMEA de conexiones anteriores se comprime solo (`.t
 lo reproducido no se graba.
 
 Lo que le pasa a la app va aparte, en `AppLog`: cortes de WiFi y del gateway, memoria, errores con su
-detalle y por qué Android la cerró la vez anterior. Se ve y se comparte en **Registro → App**. Un
+detalle y por qué Android la cerró la vez anterior. Se ve y se comparte en **Barco → App**. Un
 error que se atrapa y no se muestra en pantalla se anota ahí.
 
 Una salida guarda en Room, cada segundo, lo que midieron los equipos, y con su hora lo que se marcó:
@@ -60,14 +60,14 @@ terminar. De una conocida, la salida empieza sola al alejarse más de media mill
 desde que se soltó; termina sola a los diez minutos de volver y quedarse quieto. De un lugar que no
 conoce, pregunta. No hay ninguna posición escrita en el código.
 
-Cada salida empieza con las velas de siempre, elegidas en Ajustes, y se cambian ahí con un toque. Si se
+Cada salida empieza con las velas de siempre, elegidas en Ajustes, y se cambian navegando con un toque. Si se
 marcaron mal, se corrigen después desde el detalle.
 
 El aviso fijo del servicio (`BoatNotification`) muestra los datos del barco con cualquier app y con la
 pantalla bloqueada. Un dato vencido tampoco se muestra ahí. No usa recursos de la app: lo dibuja Android en otro
 proceso, que recién actualizada puede tener los de la versión anterior, y si no los encuentra la cierra.
 
-Del AIS solo se mira si anda, en Estado: cuántos barcos escuchó y cuántas veces emitió. Un `VDO` cuenta
+Del AIS solo se mira si anda, en Barco: cuántos barcos escuchó y cuántas veces emitió. Un `VDO` cuenta
 como emisión si trae canal de radio; sin canal es solo la posición que el equipo informa por el cable.
 
 Cada versión nueva de la base necesita su migración y su test: los esquemas están en
@@ -81,6 +81,33 @@ Un caso de uso existe si tiene algo que decidir o coordinar; si no, el ViewModel
 Sumar un módulo: crear `feature/x` con el plugin `kailua.feature`, incluirlo en
 `settings.gradle.kts` y agregarlo a `Destination` en `Home.kt`. Si tiene un dato para el
 panel, publicarlo como en `InstrumentsIndicators`.
+
+## Diseño
+
+Se usa a pleno sol y con el barco moviéndose. De ahí salen las reglas, que viven en `core:ui`:
+
+- **Cuatro secciones.** Navegar (los instrumentos y lo de la salida en curso), Salidas, Barco (los
+  equipos, los registros y lo que le pasó a la app) y Ajustes. La barra va abajo con la pantalla
+  parada y al costado acostada. Arriba, en todas, la conexión y la grabación: si algo anda mal se
+  pone amarilla, y tocarla lleva a Barco.
+- **Cada color dice una sola cosa.** Tinta casi negra sobre blanco para los datos; azul lo que se
+  toca o está elegido; rojo y verde, solo babor y estribor; amarillo, un problema. Lo que anda bien
+  no lleva color. `SIMULADO` va rayado como cinta de obra. De noche todo es rojo sobre negro, y
+  babor va lleno y estribor hueco.
+- **El aro del viento** (`WindDial`) se llena desde la proa hasta el viento aparente, con el color de
+  la banda. La flecha del aparente va sobre el aro y la marca del real por dentro: nunca se tapan.
+  Es el mismo en la app y en el panel flotante.
+- **Los números** van en Barlow angosta, con cifras del mismo ancho, tan grandes como entren
+  (`LargeReading`). Un dato viejo se atenúa y dice hace cuánto no llega; a los 6 s es `--`. Lo
+  estimado lleva la marca `est.`.
+- **Lo que se toca navegando mide 60 dp o más**, y se resuelve con un toque: `BigButton`,
+  `Segmented`. Nada de listas desplegables. En el teléfono las velas van en una hoja que se abre
+  desde la tira de la salida; en la tablet están siempre a la vista.
+- **Nada por debajo de 15 sp.**
+
+La letra es [Barlow](https://github.com/jpt/barlow) (SIL OFL) y los íconos son de
+[Lucide](https://lucide.dev) (ISC), pasados a código en `Icons.kt`. Las licencias están en
+`core/ui/licenses`.
 
 ## Compilar
 

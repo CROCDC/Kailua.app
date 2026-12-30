@@ -332,7 +332,7 @@ def sail(gateway, minutes):
     step("Empezar una salida")
     tap("Salidas")
     tap("Empezar salida")
-    tap("Sin motor")
+    tap("A vela")
     wait_for("la salida empezó", lambda: on_screen("Duración"), 30)
     started = time.monotonic()
 
