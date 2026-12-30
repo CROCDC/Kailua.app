@@ -2,4 +2,6 @@
 <paths>
     <!-- La carpeta de DataModule.LOGS_DIR. -->
     <files-path name="registros" path="registros/" />
+    <!-- La de TripFiles.DIR. -->
+    <cache-path name="salidas" path="salidas/" />
 </paths>

@@ -27,6 +27,9 @@ class DataStoreSettingsRepositoryTest {
         repository.setAlignment(-4.0)
         repository.setNight(true)
         repository.setFullBrightness(true)
-        assertEquals(Settings("10.0.0.2", 2000, simulator = true, alignmentDeg = -4.0, night = true, fullBrightness = true), repository.settings.first())
+        repository.setHeadsails(listOf("Génova 3", "Tormentín"))
+        assertEquals(Settings("10.0.0.2", 2000, simulator = true, alignmentDeg = -4.0, night = true, fullBrightness = true, headsails = listOf("Génova 3", "Tormentín")), repository.settings.first())
+        repository.setHeadsails(emptyList())
+        assertEquals(emptyList<String>(), repository.settings.first().headsails)
     }
 }

@@ -35,6 +35,10 @@
         </activity>
 
         <receiver
+            android:name=".TripAnswerReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".UpdatedReceiver"
             android:exported="false">
             <intent-filter>

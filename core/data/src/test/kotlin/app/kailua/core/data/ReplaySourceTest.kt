@@ -19,6 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.time.LocalDateTime
+import java.util.zip.GZIPOutputStream
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReplaySourceTest {
@@ -32,6 +33,14 @@ class ReplaySourceTest {
         return replaySource(file, StandardTestDispatcher(testScheduler))
             .map { currentTime to it }.toList()
             .mapNotNull { (at, event) -> (event as? SourceEvent.Line)?.let { at to it.text } }
+    }
+
+    @Test
+    fun `tambien lee los comprimidos, y uno vacio termina enseguida`() = runTest {
+        val file = folder.newFile()
+        GZIPOutputStream(file.outputStream()).use { it.write("12:00:00 $WIND\n".toByteArray()) }
+        assertTrue(SourceEvent.Line(WIND) in replaySource(file, StandardTestDispatcher(testScheduler)).toList())
+        assertEquals(emptyList<Any>(), replay())
     }
 
     @Test

@@ -13,6 +13,7 @@ import app.kailua.core.domain.logs.LogFile
 import app.kailua.core.domain.settings.Settings
 import app.kailua.core.domain.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -79,6 +80,7 @@ internal class DefaultBoatRepository @Inject constructor(
             coroutineScope {
                 val clock = launch { keepTime() }
                 val track = launch { recording?.let { keepTrack(it) } }
+                recording?.let { launch(Dispatchers.IO) { logs.compressFinished(it.files) } }
                 sources.open(config).collect { event ->
                     val line = RawLine(wall.instant(), event.logText())
                     recording?.append(line)
@@ -102,18 +104,9 @@ internal class DefaultBoatRepository @Inject constructor(
         }
     }
 
-    /**
-     * Un renglón por segundo del reloj: esperar un segundo después de cada uno se atrasaría de a
-     * poco hasta saltearse alguno. Si el equipo estuvo dormido, el hueco queda a la vista.
-     */
-    private suspend fun keepTrack(recording: Recording) {
-        var next = monotonic.nowMs()
-        while (true) {
-            do next += TRACK_MS while (next <= monotonic.nowMs())
-            while (monotonic.nowMs() < next) delay(next - monotonic.nowMs())
-            recording.append(wall.instant(), _session.value.boat)
-            _session.update { it.copy(recording = recording.saved) }
-        }
+    private suspend fun keepTrack(recording: Recording): Nothing = monotonic.everySecond {
+        recording.append(wall.instant(), _session.value.boat)
+        _session.update { it.copy(recording = recording.saved) }
     }
 
     private fun Settings.sourceConfig() = if (simulator) SourceConfig.Simulator else SourceConfig.Tcp(host, port)
@@ -128,6 +121,5 @@ internal class DefaultBoatRepository @Inject constructor(
 
     private companion object {
         const val TICK_MS = 500L
-        const val TRACK_MS = 1_000L
     }
 }

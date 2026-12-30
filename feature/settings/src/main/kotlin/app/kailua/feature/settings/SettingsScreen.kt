@@ -48,6 +48,7 @@ data class SettingsActions(
     val setFullBrightness: (Boolean) -> Unit = {},
     val checkForUpdate: () -> Unit = {},
     val update: (Release) -> Unit = {},
+    val setHeadsails: (List<String>) -> Unit = {},
 )
 
 @Composable
@@ -69,6 +70,7 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
                 viewModel::setFullBrightness,
                 viewModel::checkForUpdate,
                 rememberUpdateAction(viewModel::update),
+                viewModel::setHeadsails,
             ),
         )
     }
@@ -98,6 +100,8 @@ fun SettingsScreen(
         GatewaySection(settings, actions.setGateway)
         HorizontalDivider()
         AlignmentSection(settings.alignmentDeg, actions.setAlignment)
+        HorizontalDivider()
+        SailsSection(settings.headsails, actions.setHeadsails)
         HorizontalDivider()
         Toggle("Simulador", "Una navegación inventada, para probar la app en casa.", settings.simulator, actions.setSimulator)
         HorizontalDivider()
@@ -135,6 +139,15 @@ private fun AlignmentSection(alignmentDeg: Double, onChange: (Double) -> Unit) =
         Text(sideAngle(alignmentDeg), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         OutlinedButton(onClick = { onChange((alignmentDeg + 1).coerceAtMost(180.0)) }) { Text("1° a estribor") }
     }
+}
+
+@Composable
+private fun SailsSection(headsails: List<String>, onSave: (List<String>) -> Unit) = Section("Velas de proa") {
+    var text by rememberSaveable(headsails) { mutableStateOf(headsails.joinToString("\n")) }
+    val names = text.lines().map(String::trim).filter(String::isNotEmpty).distinct()
+    Text("Una por renglón. Son las que se eligen en Salidas.")
+    OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("Velas") })
+    Button(onClick = { onSave(names) }, enabled = names != headsails) { Text("Guardar velas") }
 }
 
 @Composable

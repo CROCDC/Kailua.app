@@ -18,7 +18,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
+      - uses: gradle/actions/setup-gradle@v6 # un caché por job
       - name: Aceptar licencias del SDK
         run: yes | "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
       - name: Tests y piso de cobertura del 90 % por módulo
@@ -46,7 +46,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
+      - uses: gradle/actions/setup-gradle@v6 # un caché por job
       - name: Aceptar licencias del SDK
         run: yes | "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
       - name: Habilitar KVM
@@ -84,7 +84,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
+      - uses: gradle/actions/setup-gradle@v6 # un caché por job
       - name: Aceptar licencias del SDK
         run: yes | "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
       - name: Habilitar KVM
@@ -127,7 +127,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
+      - uses: gradle/actions/setup-gradle@v6 # un caché por job
       - name: Aceptar licencias del SDK
         run: yes | "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
       - run: ./gradlew :app:assembleRelease -PgitSha=${{ github.sha }} -PversionCode=${{ github.run_number }}

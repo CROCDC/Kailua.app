@@ -27,11 +27,13 @@ import app.kailua.feature.logs.LogsRoute
 import app.kailua.feature.panel.PanelRoute
 import app.kailua.feature.settings.SettingsRoute
 import app.kailua.feature.status.StatusRoute
+import app.kailua.feature.trips.TripsRoute
 import app.kailua.feature.update.UpdateHost
 
 /** Los módulos de la app. Sumar uno es agregar su entrada acá. */
 private enum class Destination(val title: String, val content: @Composable () -> Unit) {
     INSTRUMENTS("Viento", { InstrumentsRoute() }),
+    TRIPS("Salidas", { TripsRoute() }),
     PANEL("Panel", { PanelRoute() }),
     STATUS("Estado", { StatusRoute() }),
     LOGS("Registro", { LogsRoute() }),

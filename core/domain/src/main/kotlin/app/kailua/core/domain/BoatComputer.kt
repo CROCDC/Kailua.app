@@ -68,13 +68,12 @@ data class BoatComputer(
     private fun estimateTrueWind(nowMs: Long, alignmentDeg: Double): TrueWind {
         val recentWinds = winds.within(SMOOTHING_MS, nowMs).map { it.value }
         val recentFixes = fixes.within(SMOOTHING_MS, nowMs).map { it.value }
-        // Sin ángulo solo si no hay viento aparente, y entonces el ángulo no pesa en la cuenta.
-        val awa = meanAngle(recentWinds.mapNotNull { it.angleDeg }) ?: 0.0
-        return trueWind(
-            awaDeg = normalize180(awa + alignmentDeg),
-            awsKnots = recentWinds.map { it.speedKnots }.average(),
-            sogKnots = recentFixes.mapNotNull { it.sogKnots }.average(),
-            cogDeg = meanAngle(recentFixes.mapNotNull { it.cogDeg }),
+        return averageTrueWind(
+            awaDeg = recentWinds.mapNotNull { it.angleDeg },
+            awsKnots = recentWinds.map { it.speedKnots },
+            sogKnots = recentFixes.mapNotNull { it.sogKnots },
+            cogDeg = recentFixes.mapNotNull { it.cogDeg },
+            alignmentDeg = alignmentDeg,
         )
     }
 

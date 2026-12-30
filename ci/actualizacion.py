@@ -8,7 +8,6 @@ Uso: actualizacion.py <carpeta con kailua-1.apk, kailua-2.apk y kailua-3.apk>
 Esos APK se compilan con -PreleaseApi=http://10.0.2.2:8080/release
 """
 import hashlib
-import html
 import http.server
 import json
 import re
@@ -17,7 +16,7 @@ import threading
 import time
 from pathlib import Path
 
-from resistencia import APP, Gateway, adb, expect, files, prepare, report, shell, step, wait_for
+from resistencia import APP, Gateway, expect, files, on_screen, prepare, report, shell, step, tap, wait_for
 
 PORT = 8080
 
@@ -52,22 +51,6 @@ class GitHub:
         digest = self.digest or hashlib.sha256(apk.read_bytes()).hexdigest()
         asset = {"name": name, "browser_download_url": f"http://10.0.2.2:{PORT}/{name}", "digest": f"sha256:{digest}"}
         return json.dumps({"assets": [asset]}).encode()
-
-
-def on_screen(text):
-    """El centro del primer elemento con ese texto, o None."""
-    shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml", check=False)
-    screen = html.unescape(shell("cat /sdcard/ui.xml", check=False))
-    found = re.search(rf'text="[^"]*{re.escape(text)}[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', screen)
-    if not found:
-        return None
-    left, top, right, bottom = map(int, found.groups())
-    return (left + right) // 2, (top + bottom) // 2
-
-
-def tap(text):
-    x, y = wait_for(f"aparece «{text}»", lambda: on_screen(text), 60)
-    shell(f"input tap {x} {y}")
 
 
 def installed():
@@ -110,6 +93,7 @@ def updates(gateway, github):
     expect(gateway.connections == connections, "si estaba desconectada, queda desconectada")
 
     step("Sin barco a la vista se instala enseguida, y sigue buscándolo")
+    time.sleep(30)  # Android no actualiza en silencio dos veces seguidas la misma app
     gateway.cut()
     github.publish(3)
     open_app()
@@ -135,7 +119,7 @@ def main():
         updates(gateway, github)
     except Exception as error:
         report("Prueba de actualización", error, gateway)
-        print(f"build instalado: {installed()}\n{shell('cat /sdcard/ui.xml', check=False)[:6000]}")
+        print(f"build instalado: {installed()}")
         sys.exit(1)
     step("Todo bien")
 

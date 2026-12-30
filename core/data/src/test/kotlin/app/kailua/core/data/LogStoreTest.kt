@@ -19,6 +19,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.time.Instant
 import java.time.ZoneId
+import java.util.zip.GZIPInputStream
 
 class LogStoreTest {
 
@@ -71,6 +72,37 @@ class LogStoreTest {
             """.trimIndent(),
             text("datos-2026-12-26_12-00-00.csv"),
         )
+    }
+
+    @Test
+    fun `lo terminado se comprime sin perder una linea, lo que se graba no`() {
+        val finished = store.record()
+        repeat(500) { finished.append(RawLine(now, WIND)) }
+        finished.close()
+        val name = "nmea-2026-12-26_12-00-00.txt"
+        val content = text(name)
+        File(dir, name).setLastModified(1_000_000)
+        val current = store.record()
+        store.compressFinished(current.files)
+        store.compressFinished(current.files)
+        val names = dir.list()!!.toSet()
+        assertEquals(
+            setOf("$name.gz", "datos-2026-12-26_12-00-00.csv", "nmea-2026-12-26_12-00-00-2.txt", "datos-2026-12-26_12-00-00-2.csv"),
+            names,
+        )
+        val compressed = store.list().single { it.name.endsWith(".gz") }
+        assertEquals(content, GZIPInputStream(store.file(compressed).inputStream()).bufferedReader().readText())
+        assertEquals(1_000_000, compressed.modifiedMs)
+        assertEquals("application/gzip", compressed.mimeType)
+        assertTrue(compressed.bytes * 5 < content.length)
+    }
+
+    @Test
+    fun `si no se puede comprimir queda el original`() {
+        store.record().close()
+        File(dir, "nmea-2026-12-26_12-00-00.txt.partial").mkdirs() // como si no se pudiera escribir
+        store.compressFinished(emptySet())
+        assertTrue(File(dir, "nmea-2026-12-26_12-00-00.txt").exists())
     }
 
     @Test

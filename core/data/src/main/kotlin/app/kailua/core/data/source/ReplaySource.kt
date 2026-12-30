@@ -6,7 +6,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import java.io.BufferedReader
 import java.io.File
+import java.util.zip.GZIPInputStream
 
 /**
  * Reproduce un registro con el ritmo original. Entiende los de la app y los que exportan otras,
@@ -15,7 +17,7 @@ import java.io.File
 internal fun replaySource(file: File, io: CoroutineDispatcher): Flow<SourceEvent> = flow {
     emit(SourceEvent.Connected)
     var previousMs: Long? = null
-    file.bufferedReader().use { reader ->
+    file.openText().use { reader ->
         while (true) {
             val line = reader.readLine() ?: break
             val start = line.indexOfFirst { it == '$' || it == '!' }
@@ -27,6 +29,15 @@ internal fun replaySource(file: File, io: CoroutineDispatcher): Flow<SourceEvent
         }
     }
 }.flowOn(io)
+
+/** Comprimido o no: se fija en el contenido, porque uno importado puede llamarse de cualquier forma. */
+private fun File.openText(): BufferedReader {
+    val input = inputStream().buffered()
+    input.mark(2)
+    val compressed = input.read() == 0x1f && input.read() == 0x8b
+    input.reset()
+    return (if (compressed) GZIPInputStream(input) else input).bufferedReader()
+}
 
 private fun pause(previousMs: Long?, atMs: Long?): Long = when {
     atMs == null -> UNTIMED_PAUSE_MS

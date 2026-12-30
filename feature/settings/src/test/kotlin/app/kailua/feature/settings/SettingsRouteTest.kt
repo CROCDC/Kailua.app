@@ -55,7 +55,9 @@ class SettingsRouteTest {
         tap("1° a estribor")
         compose.onNodeWithText("10110").performScrollTo().performTextReplacement("2000")
         tap("Guardar gateway")
+        compose.onNodeWithText("Génova 1", substring = true).performScrollTo().performTextReplacement(" Génova 1 \n\nTormentín\nTormentín")
+        tap("Guardar velas")
         compose.waitForIdle()
-        assertEquals(Settings(port = 2000, simulator = true, alignmentDeg = 1.0, night = true, fullBrightness = true), repository.settings.value)
+        assertEquals(Settings(port = 2000, simulator = true, alignmentDeg = 1.0, night = true, fullBrightness = true, headsails = listOf("Génova 1", "Tormentín")), repository.settings.value)
     }
 }

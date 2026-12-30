@@ -8,14 +8,19 @@ con cortes y al final matando el proceso, compara lo que mandó el gateway con l
 Uso: resistencia.py <apk> --minutes 60     (necesita un emulador con `adb root`)
 """
 import argparse
+import contextlib
 import datetime
+import html
 import re
 import socket
+import sqlite3
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
+from pathlib import Path
 
 APP = "app.kailua"
 LOGS = f"/data/data/{APP}/files/registros"
@@ -145,13 +150,13 @@ class Gateway:
 
 
 def files():
-    """Los registros, del más viejo al más nuevo."""
-    names = shell(f"ls {LOGS}", check=False).split()
+    """Los registros, del más viejo al más nuevo. Los terminados se comprimen: mismo nombre y `.gz`."""
+    names = [name.removesuffix(".gz") for name in shell(f"ls {LOGS}", check=False).split()]
     return sorted(n for n in names if n.startswith("nmea")), sorted(n for n in names if n.startswith("datos"))
 
 
 def read(name):
-    return adb("exec-out", f"cat {LOGS}/{name}", binary=True).decode()
+    return adb("exec-out", f"cat {LOGS}/{name} 2>/dev/null || gzip -dc {LOGS}/{name}.gz", binary=True).decode()
 
 
 def rows(name):
@@ -162,6 +167,22 @@ def rows(name):
 
 def raw_lines(name):
     return [line[24:] for line in read(name).split("\n")[:-1] if line[24:25] != "#"]
+
+
+def on_screen(text):
+    """El centro del primer elemento con ese texto, o None."""
+    shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml", check=False)
+    screen = html.unescape(shell("cat /sdcard/ui.xml", check=False))
+    found = re.search(rf'text="[^"]*{re.escape(text)}[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', screen)
+    if not found:
+        return None
+    left, top, right, bottom = map(int, found.groups())
+    return (left + right) // 2, (top + bottom) // 2
+
+
+def tap(text):
+    x, y = wait_for(f"aparece «{text}»", lambda: on_screen(text), 60)
+    shell(f"input tap {x} {y}")
 
 
 def screen():
@@ -184,6 +205,20 @@ def panel_pixels(frame):
     pixels = raw[len(raw) - width * height * 4:]
     left, top, right, bottom = frame
     return b"".join(pixels[(y * width + left) * 4:(y * width + right) * 4] for y in range(top, bottom))
+
+
+def trip_tables():
+    """Lee la base de la app con lo último que escribió."""
+    with tempfile.TemporaryDirectory() as folder:
+        for suffix in ("", "-wal"):
+            data = adb("exec-out", f"cat /data/data/{APP}/databases/salidas.db{suffix} 2>/dev/null", binary=True, check=False)
+            Path(folder, f"salidas.db{suffix}").write_bytes(data)
+        with contextlib.closing(sqlite3.connect(Path(folder, "salidas.db"))) as db:
+            return (
+                db.execute("SELECT startedMs, endedMs FROM trips").fetchall(),
+                db.execute("SELECT kind, engineOn FROM events ORDER BY id").fetchall(),
+                db.execute("SELECT atMs, latitude, longitude, sogKnots, awaDeg, awsKnots FROM samples ORDER BY atMs").fetchall(),
+            )
 
 
 def expect_live_panel(when):
@@ -238,6 +273,13 @@ def sail(gateway, minutes):
     shell(f"am start -W -n {APP}/.MainActivity")
     wait_for("se conectó", lambda: gateway.connections == 1, 60)
     wait_for("está grabando", lambda: files()[1] and len(rows(files()[1][0])) > 5, 30)
+
+    step("Empezar una salida")
+    tap("Salidas")
+    tap("Empezar salida")
+    tap("Sin motor")
+    wait_for("la salida empezó", lambda: on_screen("Terminar salida"), 30)
+    started = time.monotonic()
 
     step("Con otra app adelante")
     shell("input keyevent HOME")
@@ -316,6 +358,21 @@ def sail(gateway, minutes):
     wait_for("con datos", lambda: rows(files()[1][-1])[-1:] and rows(files()[1][-1])[-1][1][3], 15)
     expect_live_panel("después de que Android la mató")
 
+    step("La salida sigue, y está entera")
+    time.sleep(10)
+    trips, events, samples = trip_tables()
+    elapsed = time.monotonic() - started
+    expect(len(trips) == 1 and trips[0][1] is None, f"es la misma salida, y sigue en curso {trips}")
+    expect([on for kind, on in events if kind == "motor"] == [0], f"lo que se marcó está {events}")
+    gaps = [(b - a) / 1000 for (a, *_), (b, *_) in zip(samples, samples[1:])]
+    long_gaps = [round(gap) for gap in gaps if gap > 1.5]
+    step(f"  {len(samples)} muestras en {elapsed:.0f} s, huecos de {long_gaps} s")
+    expect(2 <= len(long_gaps) <= 5, "solo faltan los cortes y la muerte de la app")
+    expect(all(gap > 0 for gap in gaps), "en orden")
+    expect(abs(len(samples) + sum(long_gaps) - elapsed) < 15, "entre muestras y huecos está todo el tiempo")
+    complete = [row for row in samples if None not in row]
+    expect(len(complete) > 0.95 * len(samples), "con posición, velocidad y viento")
+
     expect(gateway.received == b"", "la app nunca le escribió al gateway")
     crashes = [l for l in adb("logcat", "-d", "-b", "crash").splitlines() if APP in l]
     expect(not crashes, f"ningún error en el log {crashes[:3]}")
@@ -327,6 +384,8 @@ def report(title, error, gateway):
     print(f"conexiones: {gateway.connections}, archivos: {files()}")
     for name in sum(files(), []):
         print(f"--- {name}\n{shell(f'tail -n 8 {LOGS}/{name}', check=False)}")
+    on_screen("")
+    print("en pantalla:", re.findall(r'text="([^"]+)"', shell("cat /sdcard/ui.xml", check=False)))
     print(shell(f"dumpsys activity services {APP}", check=False)[:3000])
     log = adb("logcat", "-d", check=False).splitlines()
     print("\n".join(line for line in log if APP in line or "AndroidRuntime" in line)[-6000:])

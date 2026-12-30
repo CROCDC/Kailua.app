@@ -27,6 +27,7 @@ internal class DataStoreSettingsRepository @Inject constructor(
             alignmentDeg = saved[ALIGNMENT] ?: default.alignmentDeg,
             night = saved[NIGHT] ?: default.night,
             fullBrightness = saved[FULL_BRIGHTNESS] ?: default.fullBrightness,
+            headsails = saved[HEADSAILS]?.lines()?.filter(String::isNotEmpty) ?: default.headsails,
         )
     }.distinctUntilChanged()
 
@@ -53,6 +54,10 @@ internal class DataStoreSettingsRepository @Inject constructor(
         store.edit { it[FULL_BRIGHTNESS] = on }
     }
 
+    override suspend fun setHeadsails(names: List<String>) {
+        store.edit { it[HEADSAILS] = names.joinToString("\n") }
+    }
+
     private companion object {
         val HOST = stringPreferencesKey("host")
         val PORT = intPreferencesKey("port")
@@ -60,5 +65,6 @@ internal class DataStoreSettingsRepository @Inject constructor(
         val ALIGNMENT = doublePreferencesKey("alignment")
         val NIGHT = booleanPreferencesKey("night")
         val FULL_BRIGHTNESS = booleanPreferencesKey("full_brightness")
+        val HEADSAILS = stringPreferencesKey("headsails")
     }
 }

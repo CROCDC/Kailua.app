@@ -10,7 +10,7 @@ NMEA 0183 que reparte el gateway WiFi de a bordo. Solo escucha: nunca le escribe
 | 1. Base | Conexión, estado del barco, simulador, registro descargable, actualización | hecha |
 | 2. Instrumentos | Rosa de viento y números grandes | hecha |
 | 3. Panel flotante | Encima de Navionics | hecha |
-| 4. Salidas | Grabación, eventos, resumen, exportar | |
+| 4. Salidas | Grabación, eventos, resumen, exportar | hecha |
 | 5. Rendimiento | Tramos estables, polar propia, prueba de ajuste | |
 | 6. ETA | Lugares, llegada y planificación | |
 
@@ -43,7 +43,16 @@ interpreta frases. Un dato vencido no existe en ese estado, así que no se puede
 
 Con datos del barco se graban siempre dos archivos por conexión, sin que haya que pedirlo:
 `datos-….csv`, un renglón por segundo con posición, velocidad, rumbo y viento, y `nmea-….txt`, todo
-lo que mandó el gateway. Lo simulado y lo reproducido no se graba.
+lo que mandó el gateway. El NMEA de conexiones anteriores se comprime solo (`.txt.gz`). Lo simulado y
+lo reproducido no se graba.
+
+Una salida guarda en Room, cada segundo, lo que midieron los equipos, y con su hora lo que se marcó:
+velas, motor y notas. El viento real, las distancias y los tramos estables se calculan siempre de ahí,
+así que corregir un cálculo corrige también las salidas viejas. Un rato sin datos queda como hueco: no
+se inventa. Las del simulador se marcan y no cuentan.
+
+Cada versión nueva de la base necesita su migración y su test: los esquemas están en
+`core/data/schemas`.
 
 El panel flotante corre en el mismo servicio que graba. Muestra lo fijo más los `Indicator` que
 publica cada módulo con Hilt: no conoce a ninguno.
@@ -68,7 +77,7 @@ En CI, además, corren sobre el APK que se publica, en Android 13 y 15, contra u
 
 - `ci/resistencia.py`: una navegación con otra app adelante, la pantalla apagada y Android en su
   ahorro más agresivo; después un corte del gateway, uno de la WiFi, y la app muerta. Compara lo
-  que se mandó con lo que se grabó. Dura 3 minutos; en `main`, una hora.
+  que se mandó con lo que se grabó, y que la salida empezada al principio siga entera. Dura 3 minutos; en `main`, una hora.
 - `ci/actualizacion.py`: la app se actualiza a sí misma.
 
 ## Publicar

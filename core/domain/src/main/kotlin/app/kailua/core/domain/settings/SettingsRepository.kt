@@ -11,6 +11,8 @@ data class Settings(
     val night: Boolean = false,
     /** De día, la pantalla al máximo sin importar el brillo del equipo. */
     val fullBrightness: Boolean = false,
+    /** Las velas de proa de a bordo, para marcar cuál va. */
+    val headsails: List<String> = listOf("Génova 1", "Génova 2", "Spinnaker"),
 ) {
     val forceBrightness: Boolean get() = fullBrightness && !night
 }
@@ -23,4 +25,5 @@ interface SettingsRepository {
     suspend fun setAlignment(degrees: Double)
     suspend fun setNight(on: Boolean)
     suspend fun setFullBrightness(on: Boolean)
+    suspend fun setHeadsails(names: List<String>)
 }

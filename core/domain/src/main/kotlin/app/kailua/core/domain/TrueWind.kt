@@ -40,3 +40,18 @@ fun trueWind(awaDeg: Double, awsKnots: Double, sogKnots: Double, cogDeg: Double?
         vmgKnots = sogKnots * cos(Math.toRadians(angle)),
     )
 }
+
+/** El de varios segundos juntos: con una sola muestra, cada ola lo haría saltar. */
+fun averageTrueWind(
+    awaDeg: List<Double>,
+    awsKnots: List<Double>,
+    sogKnots: List<Double>,
+    cogDeg: List<Double>,
+    alignmentDeg: Double,
+): TrueWind = trueWind(
+    // Sin ángulo solo si no hay viento aparente, y entonces el ángulo no pesa en la cuenta.
+    awaDeg = normalize180((meanAngle(awaDeg) ?: 0.0) + alignmentDeg),
+    awsKnots = awsKnots.average(),
+    sogKnots = sogKnots.average(),
+    cogDeg = meanAngle(cogDeg),
+)

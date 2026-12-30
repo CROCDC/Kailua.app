@@ -1,0 +1,124 @@
+package app.kailua.core.data.trips
+
+import androidx.room.ColumnInfo
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Embedded
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.RoomDatabase
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Las salidas. Se guarda lo que midieron los equipos y lo que marcó el usuario; todo lo demás se
+ * calcula. Cada cambio de versión necesita su migración y su prueba: acá hay años de navegación.
+ */
+@Database(entities = [TripRow::class, SampleRow::class, EventRow::class], version = 1)
+internal abstract class TripDatabase : RoomDatabase() {
+    abstract fun trips(): TripDao
+
+    companion object {
+        const val NAME = "salidas.db"
+    }
+}
+
+/** @property summary guardado al terminar, para listar las salidas sin leer todas sus muestras. */
+@Entity(tableName = "trips")
+internal data class TripRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val startedMs: Long,
+    val endedMs: Long? = null,
+    val source: String,
+    @Embedded val summary: SummaryColumns? = null,
+)
+
+internal data class SummaryColumns(
+    val miles: Double,
+    val sailingMs: Long,
+    val engineMs: Long,
+    val gapMs: Long,
+    val averageSogKnots: Double?,
+    val maxSogKnots: Double?,
+    val minTwsKnots: Double?,
+    val maxTwsKnots: Double?,
+    val steadyMs: Long,
+)
+
+@Entity(
+    tableName = "samples",
+    primaryKeys = ["tripId", "atMs"],
+    foreignKeys = [ForeignKey(TripRow::class, ["id"], ["tripId"], onDelete = ForeignKey.CASCADE)],
+)
+internal data class SampleRow(
+    val tripId: Long,
+    val atMs: Long,
+    val latitude: Double?,
+    val longitude: Double?,
+    val sogKnots: Double?,
+    val cogDeg: Double?,
+    val awaDeg: Double?,
+    val awsKnots: Double?,
+)
+
+/** Un solo tipo de fila para todos los eventos: [kind] dice qué columnas valen. */
+@Entity(
+    tableName = "events",
+    foreignKeys = [ForeignKey(TripRow::class, ["id"], ["tripId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("tripId")],
+)
+internal data class EventRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val tripId: Long,
+    val atMs: Long,
+    val kind: String,
+    val mainsail: String? = null,
+    val headsail: String? = null,
+    val engineOn: Boolean? = null,
+    @ColumnInfo(name = "note") val text: String? = null,
+)
+
+@Dao
+internal interface TripDao {
+    @Insert suspend fun insert(trip: TripRow): Long
+    @Update suspend fun update(trip: TripRow)
+    @Insert suspend fun insert(sample: SampleRow)
+    @Insert suspend fun insert(event: EventRow)
+
+    @Query("SELECT * FROM trips WHERE endedMs IS NULL ORDER BY id DESC LIMIT 1")
+    fun observeCurrent(): Flow<TripRow?>
+
+    @Query("SELECT * FROM trips WHERE endedMs IS NULL ORDER BY id DESC LIMIT 1")
+    suspend fun current(): TripRow?
+
+    @Query("SELECT * FROM trips WHERE endedMs IS NOT NULL ORDER BY startedMs DESC, id DESC")
+    fun observeFinished(): Flow<List<TripRow>>
+
+    @Query("SELECT * FROM trips WHERE endedMs IS NOT NULL ORDER BY endedMs DESC, id DESC LIMIT 1")
+    suspend fun lastFinished(): TripRow?
+
+    @Query("SELECT * FROM trips WHERE id = :tripId")
+    suspend fun trip(tripId: Long): TripRow?
+
+    @Query("SELECT * FROM samples WHERE tripId = :tripId ORDER BY atMs")
+    suspend fun samples(tripId: Long): List<SampleRow>
+
+    @Query("SELECT * FROM samples WHERE tripId = :tripId ORDER BY atMs DESC LIMIT 1")
+    suspend fun lastSample(tripId: Long): SampleRow?
+
+    @Query("SELECT * FROM samples WHERE tripId = :tripId ORDER BY atMs DESC LIMIT 1")
+    fun observeLastSample(tripId: Long): Flow<SampleRow?>
+
+    @Query("SELECT * FROM events WHERE tripId = :tripId ORDER BY id")
+    suspend fun events(tripId: Long): List<EventRow>
+
+    @Query("SELECT * FROM events WHERE tripId = :tripId ORDER BY id")
+    fun observeEvents(tripId: Long): Flow<List<EventRow>>
+
+    @Query("DELETE FROM trips WHERE id = :tripId")
+    suspend fun delete(tripId: Long)
+}
