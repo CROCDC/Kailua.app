@@ -6,4 +6,5 @@ plugins {
 
 dependencies {
     api(project(":core:domain"))
+    implementation(libs.activity.compose)
 }

@@ -1,0 +1,38 @@
+package app.kailua.core.ui
+
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import app.kailua.core.domain.update.Release
+
+/**
+ * Lo que hace el botón de actualizar. La primera vez Android exige permitir que la app instale: se
+ * pide antes de descargar, con el usuario mirando, porque después se instala en segundo plano.
+ */
+@Composable
+fun rememberUpdateAction(update: (Release) -> Unit): (Release) -> Unit {
+    val context = LocalContext.current
+    fun allowed() = context.packageManager.canRequestPackageInstalls()
+    var asked by remember { mutableStateOf<Release?>(null) }
+    val ask = rememberLauncherForActivityResult(StartActivityForResult()) {
+        val release = asked
+        asked = null
+        if (release != null && allowed()) update(release)
+    }
+    return { release ->
+        if (allowed()) {
+            update(release)
+        } else {
+            asked = release
+            ask.launch(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
+        }
+    }
+}

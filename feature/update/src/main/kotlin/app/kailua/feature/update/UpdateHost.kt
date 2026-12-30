@@ -20,6 +20,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kailua.core.domain.update.Release
 import app.kailua.core.domain.update.UpdateProgress
+import app.kailua.core.ui.rememberUpdateAction
 import app.kailua.core.ui.updateText
 
 /** Va arriba de todo: ofrece la versión nueva al arrancar y después cuenta cómo viene. */
@@ -27,8 +28,9 @@ import app.kailua.core.ui.updateText
 fun UpdateHost(viewModel: UpdateViewModel = hiltViewModel()) {
     val offer by viewModel.offer.collectAsStateWithLifecycle()
     val progress by viewModel.progress.collectAsStateWithLifecycle()
-    offer?.let { UpdateDialog(it, onUpdate = { viewModel.update(it) }, onDismiss = viewModel::notNow) }
-    UpdateBanner(progress, onRetry = viewModel::update)
+    val update = rememberUpdateAction(viewModel::update)
+    offer?.let { UpdateDialog(it, onUpdate = { update(it) }, onDismiss = viewModel::notNow) }
+    UpdateBanner(progress, onRetry = update)
 }
 
 @Composable
@@ -37,8 +39,8 @@ private fun UpdateDialog(release: Release, onUpdate: () -> Unit, onDismiss: () -
     title = { Text("Hay una versión nueva") },
     text = {
         Text(
-            "Build ${release.build}. Se descarga y se instala sola, sin perder datos ni ajustes. " +
-                "Si estás conectado al barco, espera a que te desconectes para no cortar la grabación.",
+            "Build ${release.build}. Se descarga e instala sola, sin perder datos ni ajustes. Al instalarse, " +
+                "la app se cierra: por eso, conectada al barco, espera a que te desconectes.",
         )
     },
     confirmButton = { Button(onClick = onUpdate) { Text("Actualizar") } },

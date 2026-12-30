@@ -17,6 +17,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
 class SettingsRouteTest {
@@ -36,6 +38,7 @@ class SettingsRouteTest {
         val installed = InstalledVersion("0.1", 7, "abc1234", "https://pagina")
         var latest: Release? = null
         val updater = FakeUpdater()
+        shadowOf(RuntimeEnvironment.getApplication().packageManager).setCanRequestPackageInstalls(true)
         val viewModel = SettingsViewModel(repository, CheckForUpdate(installed) { latest }, installed, updater)
         compose.setContent { SettingsRoute(viewModel) }
 

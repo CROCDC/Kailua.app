@@ -84,9 +84,21 @@ def updates(gateway, github):
     open_app()
     wait_for("se conectó al barco", lambda: gateway.connections == 1, 60)
     tap("Actualizar")
+    wait_for("pide permiso para instalar", lambda: "ManageExternalSources" in shell("dumpsys activity activities"), 30)
+    before = shell(f"pidof {APP}")
+    shell(f"appops set {APP} REQUEST_INSTALL_PACKAGES allow")  # «Permitir de esta fuente»
+    shell("input keyevent BACK")
+    time.sleep(5)
+    survived = shell(f"pidof {APP}", check=False) == before
+    print(f"  el permiso {'no reinicia' if survived else 'REINICIA'} la app", flush=True)
+    if not survived:
+        open_app()
+        wait_for("volvió a conectarse", lambda: gateway.connections == 2, 60)
+        tap("Actualizar")
+    connections = gateway.connections
     wait_for("descargó y espera", lambda: on_screen("cuando te desconectes del barco"), 60)
     time.sleep(20)
-    expect(installed() == 1 and gateway.connections == 1, "sigue la misma versión, sin cortar la conexión")
+    expect(installed() == 1 and gateway.connections == connections, "sigue la misma versión, sin cortar la conexión")
 
     step("Al desconectar se instala sola")
     recorded = set(sum(files(), []))
@@ -95,7 +107,7 @@ def updates(gateway, github):
     wait_for("quedó el build 2, sin preguntar nada", lambda: installed() == 2, 90)
     expect(recorded <= set(sum(files(), [])), "los registros siguen ahí")
     time.sleep(10)
-    expect(gateway.connections == 1, "si estaba desconectada, queda desconectada")
+    expect(gateway.connections == connections, "si estaba desconectada, queda desconectada")
 
     step("Sin barco a la vista se instala enseguida, y sigue buscándolo")
     gateway.cut()
@@ -104,7 +116,7 @@ def updates(gateway, github):
     tap("Actualizar")
     wait_for("quedó el build 3", lambda: installed() == 3, 90)
     gateway.restore()
-    wait_for("se conectó sin abrir la app", lambda: gateway.connections == 2, 60)
+    wait_for("se conectó sin abrir la app", lambda: gateway.connections == connections + 1, 60)
 
     step("Un APK dañado no se instala")
     (github.folder / "kailua-4.apk").write_bytes((github.folder / "kailua-3.apk").read_bytes()[:-1000] + bytes(1000))
@@ -119,8 +131,6 @@ def updates(gateway, github):
 def main():
     gateway, github = Gateway(), GitHub(sys.argv[1])
     prepare(str(github.folder / "kailua-1.apk"))
-    # Lo que el usuario acepta la primera vez: «Permitir de esta fuente».
-    shell(f"appops set {APP} REQUEST_INSTALL_PACKAGES allow")
     try:
         updates(gateway, github)
     except Exception as error:
