@@ -1,4 +1,5 @@
 pluginManagement {
+    includeBuild("build-logic")
     repositories {
         google {
             content {
@@ -28,4 +29,11 @@ dependencyResolutionManagement {
 
 rootProject.name = "Kailua"
 include(":core:nmea")
-include(":sonda")
+include(":core:domain")
+include(":core:data")
+include(":core:testing")
+include(":core:ui")
+include(":feature:status")
+include(":feature:logs")
+include(":feature:settings")
+include(":app")

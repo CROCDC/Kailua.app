@@ -1,0 +1,255 @@
+package app.kailua
+
+import android.Manifest
+import android.app.Application
+import android.app.Service
+import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Uri
+import android.os.Looper
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import app.kailua.core.data.BoatRepository
+import app.kailua.core.data.LinkStatus
+import app.kailua.core.data.NetworkModule
+import app.kailua.core.data.logs.LogStore
+import app.kailua.core.data.settings.SettingsRepository
+import app.kailua.core.data.source.BoatNetwork
+import app.kailua.core.data.update.InstalledVersion
+import app.kailua.core.domain.DataSource
+import app.kailua.core.testing.FIX
+import app.kailua.core.testing.FakeGateway
+import app.kailua.core.testing.WIND
+import app.kailua.core.testing.sendLines
+import dagger.hilt.android.testing.BindValue
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.HiltTestApplication
+import dagger.hilt.android.testing.UninstallModules
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ServiceController
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowNetwork
+import org.robolectric.shadows.ShadowPowerManager
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.io.InputStream
+import javax.inject.Inject
+import javax.net.SocketFactory
+
+/** La app entera contra un gateway falso: pantallas, servicio, conexión y registro. */
+@HiltAndroidTest
+@UninstallModules(NetworkModule::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(application = HiltTestApplication::class, qualifiers = "w1000dp-h1600dp")
+class AppIntegrationTest {
+
+    private val hilt = HiltAndroidRule(this)
+    private val compose = createEmptyComposeRule()
+
+    @get:Rule
+    val rules: RuleChain = RuleChain.outerRule(hilt).around(compose)
+
+    @BindValue
+    val network = BoatNetwork { flowOf(SocketFactory.getDefault()) }
+
+    @Inject lateinit var repository: BoatRepository
+    @Inject lateinit var settings: SettingsRepository
+    @Inject lateinit var logs: LogStore
+    @Inject lateinit var installed: InstalledVersion
+
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val gateway = FakeGateway()
+    private var service: ServiceController<BoatService>? = null
+
+    @Before
+    fun setUp() {
+        hilt.inject()
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        runBlocking { settings.setGateway(gateway.host, gateway.port) }
+    }
+
+    @After
+    fun tearDown() {
+        repository.disconnect()
+        gateway.close()
+    }
+
+    /** Robolectric no lanza los servicios que pide la app: esto hace de sistema. */
+    private fun runRequestedService(): ServiceController<BoatService> {
+        val intent = checkNotNull(shadowOf(app).nextStartedService) { "La app no pidió el servicio" }
+        return Robolectric.buildService(BoatService::class.java, intent).create().startCommand(0, 1).also { service = it }
+    }
+
+    private fun waitFor(what: String, condition: () -> Boolean) = compose.waitUntil(what, 10_000) {
+        shadowOf(Looper.getMainLooper()).idle()
+        condition()
+    }
+
+    private fun waitForText(text: String) = waitFor("texto: $text") {
+        compose.onAllNodesWithText(text, substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun launchApp(test: (ActivityScenario<MainActivity>) -> Unit) =
+        ActivityScenario.launch(MainActivity::class.java).use(test)
+
+    @Test
+    fun `abrir la app alcanza para ver los datos, y desconectar suelta el gateway`() = launchApp {
+        val running = runRequestedService()
+        val client = gateway.awaitClient()
+        client.sendLines(WIND, FIX)
+        waitForText("12,1 kn")
+        waitForText("Grabando el registro.")
+        assertNotNull(shadowOf(running.get()).lastForegroundNotification)
+        assertTrue("sigue con la pantalla apagada", ShadowPowerManager.getLatestWakeLock().isHeld)
+        assertEquals("si el sistema lo mata, vuelve", Service.START_STICKY, running.get().onStartCommand(null, 0, 2))
+
+        compose.onNodeWithText("Desconectar").performClick()
+        assertNotNull(shadowOf(app).nextStoppedService)
+        running.destroy()
+        waitForText("Desconectado")
+        assertFalse(ShadowPowerManager.getLatestWakeLock().isHeld)
+        assertEquals(-1, client.getInputStream().read())
+        compose.onNodeWithText("Conectar").performClick()
+        assertNotNull(shadowOf(app).nextStartedService)
+    }
+
+    @Test
+    fun `el registro se comparte, se borra y se reproduce como SIMULADO`() = launchApp { scenario ->
+        val running = runRequestedService()
+        gateway.awaitClient().sendLines(WIND, FIX)
+        waitForText("12,1 kn")
+        repository.disconnect()
+        running.destroy()
+        waitForText("Desconectado")
+
+        compose.onNodeWithText("Registro").performClick()
+        waitForText("Reproducir")
+        val log = logs.list().single()
+        compose.onNodeWithText("Compartir").performClick()
+        scenario.onActivity { activity ->
+            @Suppress("DEPRECATION")
+            val send = shadowOf(activity).nextStartedActivity.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
+            @Suppress("DEPRECATION")
+            assertEquals(log.name, send.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)!!.lastPathSegment)
+        }
+
+        log.file.writeText("12:00:00 $WIND\n12:00:10 $WIND\n") // que dure lo suficiente para verlo
+        compose.onNodeWithText("Reproducir").performClick()
+        waitForText("SIMULADO · reproduciendo un registro")
+        compose.onNodeWithText("Cortar la reproducción").performClick()
+        waitFor("en vivo") { repository.session.value.source == DataSource.LIVE }
+        repository.disconnect()
+        waitFor("desconectado") { repository.session.value.link == LinkStatus.DISCONNECTED }
+
+        compose.onAllNodesWithText("Borrar")[0].performClick()
+        compose.onNodeWithText("Borrarlo").performClick()
+        waitForText("Borrado: ")
+    }
+
+    @Test
+    fun `importa un registro de otra app y lo descarga`() = launchApp { scenario ->
+        compose.onNodeWithText("Registro").performClick()
+        waitForText("Todavía no hay registros")
+        val uri = Uri.parse("content://otra/registro.log")
+        shadowOf(app.contentResolver).registerInputStream(uri, ByteArrayInputStream("12:00:00 $WIND\n".toByteArray()))
+        pickFile(scenario, uri)
+        waitForText("Importado: importado-registro.txt")
+        val broken = Uri.parse("content://otra/roto")
+        shadowOf(app.contentResolver).registerInputStream(broken, object : InputStream() {
+            override fun read(): Int = throw IOException("se cortó")
+        })
+        pickFile(scenario, broken)
+        waitForText("No se pudo leer ese archivo.")
+        compose.onNodeWithText("Descargar").performClick()
+        waitForText("Guardado en Descargas: importado-registro.txt")
+    }
+
+    private fun pickFile(scenario: ActivityScenario<MainActivity>, uri: Uri) {
+        compose.onNodeWithText("Importar un registro").performClick()
+        scenario.onActivity {
+            val request = shadowOf(it).nextStartedActivityForResult
+            shadowOf(it).receiveResult(request.intent, android.app.Activity.RESULT_OK, Intent().setData(uri))
+        }
+    }
+
+    @Test
+    fun `el simulador se ve en todas las pantallas y no graba`() = launchApp {
+        runRequestedService()
+        compose.onNodeWithText("Ajustes").performClick()
+        waitForText("Simulador")
+        compose.onNodeWithText("Simulador").performScrollTo().performClick()
+        listOf("Ajustes", "Registro", "Estado").forEach {
+            compose.onNodeWithText(it).performClick()
+            waitForText("SIMULADO")
+        }
+        waitForText("Velocidad (est.)")
+        assertEquals(null, repository.session.value.recording)
+    }
+
+    @Test
+    fun `los ajustes se guardan de verdad`() = launchApp {
+        compose.onNodeWithText("Ajustes").performClick()
+        waitForText("Tema nocturno")
+        compose.onNodeWithText("Tema nocturno").performClick()
+        compose.onNodeWithText("1° a estribor").performScrollTo().performClick()
+        waitForText("1° estribor")
+        assertEquals(1.0, runBlocking { settings.settings.first() }.alignmentDeg, 0.0)
+        assertTrue(runBlocking { settings.settings.first() }.night)
+        assertTrue(compose.onAllNodes(hasSetTextAction() and hasText(gateway.host)).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(installed.releaseApi.endsWith("CROCDC/Kailua.app/releases/tags/ultima"))
+    }
+
+    @Test
+    fun `si Android no lo deja arrancar atras, se apaga sin romperse`() {
+        val controller = Robolectric.buildService(BoatService::class.java, null).create()
+        shadowOf(controller.get()).setThrowInStartForeground(IllegalStateException("app atrás"))
+        assertEquals(Service.START_NOT_STICKY, controller.get().onStartCommand(null, 0, 1))
+        assertTrue(shadowOf(controller.get()).isStoppedBySelf)
+        assertEquals(LinkStatus.DISCONNECTED, repository.session.value.link)
+        controller.destroy()
+    }
+
+    @Test
+    fun `los sockets siguen a la wifi`() = runBlocking {
+        val manager = shadowOf(app.getSystemService(ConnectivityManager::class.java))
+        val before = manager.networkCallbacks.toSet()
+        val seen = mutableListOf<SocketFactory?>()
+        val job = launch { NetworkModule.boatNetwork(app).sockets().take(3).toList(seen) }
+        while (manager.networkCallbacks.size == before.size) kotlinx.coroutines.yield()
+        val network = ShadowNetwork.newInstance(7)
+        (manager.networkCallbacks - before).single().run {
+            onAvailable(network)
+            onLost(ShadowNetwork.newInstance(8)) // otra red: no es la nuestra
+            onLost(network)
+        }
+        job.join()
+        assertEquals(listOf(false, true, false), seen.map { it != null })
+        assertEquals("queda desregistrado", before, manager.networkCallbacks)
+    }
+}

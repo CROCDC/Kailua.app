@@ -1,0 +1,76 @@
+package app.kailua.core.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import app.kailua.core.domain.BoatState
+import app.kailua.core.domain.DataSource
+import app.kailua.core.domain.Measurement
+import app.kailua.core.domain.Quality
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class ComponentsTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private fun colorOf(text: String): Color {
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(text, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        return results.single().layoutInput.style.color
+    }
+
+    @Test
+    fun `sin dato, viejo y estimado se distinguen`() {
+        val boat = BoatState(nowMs = 5_000)
+        compose.setContent {
+            KailuaTheme(night = false) {
+                Column {
+                    ReadingRow("COG", null, boat, format = ::bearing)
+                    ReadingRow("SOG", Measurement(5.0, 1_000, DataSource.LIVE), boat, format = ::knots)
+                    ReadingRow("TWS", Measurement(9.2, 4_000, DataSource.LIVE, Quality.ESTIMATED), boat, format = ::knots)
+                }
+            }
+        }
+        compose.onNodeWithText("--", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("TWS (est.)", useUnmergedTree = true).assertIsDisplayed()
+        assertNotEquals("4 s sin llegar: atenuado", colorOf("9,2 kn"), colorOf("5,0 kn"))
+    }
+
+    @Test
+    fun `el cartel solo falta con datos en vivo`() {
+        compose.setContent {
+            Column { DataSource.entries.forEach { SimulatedBanner(it) } }
+        }
+        compose.onNodeWithText("SIMULADO").assertIsDisplayed()
+        compose.onNodeWithText("SIMULADO · reproduciendo un registro").assertIsDisplayed()
+    }
+
+    @Test
+    fun `de noche todo es rojo sobre negro`() {
+        val night = mutableListOf<Color>()
+        compose.setContent {
+            KailuaTheme(night = true) {
+                val colors = MaterialTheme.colorScheme
+                assertEquals(Color.Black, colors.background)
+                night += listOf(colors.onBackground, colors.good, colors.warning, colors.error, colors.stale, colors.primary)
+            }
+        }
+        compose.waitForIdle()
+        assertTrue(night.isNotEmpty() && night.all { it.red > 0.4f && it.green < 0.3f && it.blue < 0.3f })
+    }
+}

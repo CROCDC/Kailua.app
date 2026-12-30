@@ -1,0 +1,42 @@
+package app.kailua.core.ui
+
+import app.kailua.core.domain.normalize360
+import app.kailua.core.nmea.GeoPoint
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+private val SPANISH = Locale.forLanguageTag("es-AR")
+
+const val NO_DATA = "--"
+
+fun decimal(value: Double): String = "%.1f".format(SPANISH, value).let { if (it == "-0,0") "0,0" else it }
+
+fun knots(value: Double): String = "${decimal(value)} kn"
+
+/** Rumbo o dirección, siempre con tres cifras: `007°`. */
+fun bearing(degrees: Double): String = "%03d°".format(normalize360(degrees).roundToInt() % 360)
+
+/** Ángulo respecto de la proa con su banda, de −180 a 180: `45° babor`. */
+fun sideAngle(degrees: Double): String {
+    val rounded = degrees.roundToInt()
+    return when {
+        rounded == 0 || abs(rounded) == 180 -> "${abs(rounded)}°"
+        rounded > 0 -> "$rounded° estribor"
+        else -> "${-rounded}° babor"
+    }
+}
+
+fun coordinates(point: GeoPoint): String =
+    "${coordinate(point.latitude, 'N', 'S')}  ${coordinate(point.longitude, 'E', 'O')}"
+
+/** Grados y minutos, como en la carta. Redondea antes de separar, para no mostrar 60 minutos. */
+private fun coordinate(value: Double, positive: Char, negative: Char): String {
+    val thousandths = Math.round(abs(value) * 60_000)
+    return "%d° %06.3f' %s".format(
+        SPANISH,
+        thousandths / 60_000,
+        thousandths % 60_000 / 1000.0,
+        if (value < 0) negative else positive,
+    )
+}

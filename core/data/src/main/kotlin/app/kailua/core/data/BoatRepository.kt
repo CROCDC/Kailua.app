@@ -1,0 +1,113 @@
+package app.kailua.core.data
+
+import app.kailua.core.data.logs.LogStore
+import app.kailua.core.data.settings.Settings
+import app.kailua.core.data.settings.SettingsRepository
+import app.kailua.core.data.source.SourceConfig
+import app.kailua.core.data.source.SourceEvent
+import app.kailua.core.data.source.SourceFactory
+import app.kailua.core.domain.DataSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.File
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Dueño de la única conexión y del único estado del barco. */
+@Singleton
+class BoatRepository @Inject constructor(
+    private val settings: SettingsRepository,
+    private val sources: SourceFactory,
+    private val logs: LogStore,
+    private val monotonic: MonotonicClock,
+    private val wall: WallClock,
+    @param:AppScope private val scope: CoroutineScope,
+) {
+    private val _session = MutableStateFlow(BoatSession())
+    val session: StateFlow<BoatSession> = _session.asStateFlow()
+
+    private val replaying = MutableStateFlow<File?>(null)
+    private var job: Job? = null
+
+    /** Se conecta a la fuente elegida, y la cambia si cambian los ajustes. No hace nada si ya está. */
+    @Synchronized
+    fun connect() {
+        if (job?.isActive == true) return
+        val previous = job
+        job = scope.launch {
+            previous?.join() // que la conexión anterior no pise el estado de esta
+            combine(settings.settings.map { it.sourceConfig() }, replaying) { chosen, file ->
+                file?.let(SourceConfig::Replay) ?: chosen
+            }.distinctUntilChanged().collectLatest(::run)
+        }
+    }
+
+    @Synchronized
+    fun disconnect() {
+        job?.cancel()
+        replaying.value = null
+    }
+
+    /** Reproduce un registro y al terminar vuelve a la fuente elegida. */
+    fun replay(file: File) {
+        replaying.value = file
+        connect()
+    }
+
+    fun stopReplay() {
+        replaying.value = null
+    }
+
+    private suspend fun run(config: SourceConfig) {
+        val log = if (config.dataSource == DataSource.LIVE) logs.create() else null
+        _session.value = BoatSession(source = config.dataSource, nowMs = monotonic.nowMs(), recording = log?.file)
+        try {
+            coroutineScope {
+                val clock = launch { keepTime() }
+                sources.open(config).collect { event ->
+                    val line = RawLine(wall.instant(), event.logText())
+                    log?.append(line)
+                    _session.update { it.on(event, monotonic.nowMs(), line) }
+                }
+                clock.cancel()
+            }
+        } finally {
+            log?.close()
+            _session.update { it.disconnected() }
+        }
+        stopReplay() // solo una reproducción termina sola
+    }
+
+    /** Sin esto, un dato quedaría congelado en pantalla cuando deja de llegar todo. */
+    private suspend fun keepTime() = settings.settings.collectLatest { current ->
+        while (true) {
+            _session.update { it.tick(monotonic.nowMs(), current.alignmentDeg) }
+            delay(TICK_MS)
+        }
+    }
+
+    private fun Settings.sourceConfig() = if (simulator) SourceConfig.Simulator else SourceConfig.Tcp(host, port)
+
+    private fun SourceEvent.logText(): String = when (this) {
+        is SourceEvent.Line -> text
+        is SourceEvent.Closed -> "# Corte: ${cause.label}"
+        SourceEvent.WaitingForWifi -> "# Esperando WiFi"
+        SourceEvent.Connecting -> "# Conectando"
+        SourceEvent.Connected -> "# Conectado"
+    }
+
+    private companion object {
+        const val TICK_MS = 500L
+    }
+}
