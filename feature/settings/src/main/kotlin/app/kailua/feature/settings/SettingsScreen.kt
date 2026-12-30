@@ -31,9 +31,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kailua.core.domain.settings.Settings
 import app.kailua.core.domain.update.InstalledVersion
+import app.kailua.core.domain.update.Release
+import app.kailua.core.domain.update.UpdateProgress
 import app.kailua.core.domain.update.UpdateStatus
 import app.kailua.core.ui.Toggle
 import app.kailua.core.ui.sideAngle
+import app.kailua.core.ui.updateText
 
 /** Lo que se puede cambiar en los ajustes. */
 data class SettingsActions(
@@ -43,17 +46,20 @@ data class SettingsActions(
     val setNight: (Boolean) -> Unit = {},
     val setFullBrightness: (Boolean) -> Unit = {},
     val checkForUpdate: () -> Unit = {},
+    val update: (Release) -> Unit = {},
 )
 
 @Composable
 fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val update by viewModel.update.collectAsStateWithLifecycle()
+    val progress by viewModel.progress.collectAsStateWithLifecycle()
     settings?.let {
         SettingsScreen(
             settings = it,
             installed = viewModel.installed,
             update = update,
+            progress = progress,
             actions = SettingsActions(
                 viewModel::setGateway,
                 viewModel::setSimulator,
@@ -61,6 +67,7 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
                 viewModel::setNight,
                 viewModel::setFullBrightness,
                 viewModel::checkForUpdate,
+                viewModel::update,
             ),
         )
     }
@@ -68,7 +75,13 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
 
 /** @param update null mientras se está preguntando. */
 @Composable
-fun SettingsScreen(settings: Settings, installed: InstalledVersion, update: UpdateStatus?, actions: SettingsActions) =
+fun SettingsScreen(
+    settings: Settings,
+    installed: InstalledVersion,
+    update: UpdateStatus?,
+    progress: UpdateProgress,
+    actions: SettingsActions,
+) =
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).widthIn(max = 600.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -87,7 +100,7 @@ fun SettingsScreen(settings: Settings, installed: InstalledVersion, update: Upda
         HorizontalDivider()
         Toggle("Simulador", "Una navegación inventada, para probar la app en casa.", settings.simulator, actions.setSimulator)
         HorizontalDivider()
-        VersionSection(installed, update, actions.checkForUpdate)
+        VersionSection(installed, update, progress, actions)
     }
 
 @Composable
@@ -124,14 +137,23 @@ private fun AlignmentSection(alignmentDeg: Double, onChange: (Double) -> Unit) =
 }
 
 @Composable
-private fun VersionSection(installed: InstalledVersion, update: UpdateStatus?, onCheck: () -> Unit) = Section("Versión") {
+private fun VersionSection(
+    installed: InstalledVersion,
+    update: UpdateStatus?,
+    progress: UpdateProgress,
+    actions: SettingsActions,
+) = Section("Versión") {
     val browser = LocalUriHandler.current
     Text("${installed.name} · build ${installed.build} (${installed.commit})")
     when (update) {
         null -> Text("Buscando actualización…")
         is UpdateStatus.Available -> {
-            Text("Hay una versión nueva: build ${update.release.build}. Se instala encima, sin perder datos.")
-            Button(onClick = { browser.openUri(update.release.url) }) { Text("Descargar build ${update.release.build}") }
+            Text("Hay una versión nueva: build ${update.release.build}. Se instala sola, sin perder datos.")
+            Button(
+                onClick = { actions.update(update.release) },
+                enabled = progress is UpdateProgress.Idle || progress is UpdateProgress.Failed,
+            ) { Text("Actualizar al build ${update.release.build}") }
+            progress.updateText()?.let { Text(it, fontWeight = FontWeight.Bold) }
         }
         UpdateStatus.UpToDate -> Text("Estás al día.")
         UpdateStatus.Unknown -> {
@@ -139,7 +161,7 @@ private fun VersionSection(installed: InstalledVersion, update: UpdateStatus?, o
             OutlinedButton(onClick = { browser.openUri(installed.downloadPage) }) { Text("Abrir la página de descargas") }
         }
     }
-    if (update != null) OutlinedButton(onClick = onCheck) { Text("Buscar de nuevo") }
+    if (update != null) OutlinedButton(onClick = actions.checkForUpdate) { Text("Buscar de nuevo") }
 }
 
 @Composable

@@ -33,6 +33,7 @@ class AppOnDeviceTest {
 
     @Before
     fun setUp() {
+        device.executeShellCommand("dumpsys deviceidle whitelist +${app.packageName}") // aceptar el pedido de batería
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             instrumentation.uiAutomation.grantRuntimePermission(app.packageName, Manifest.permission.POST_NOTIFICATIONS)
         }

@@ -25,7 +25,6 @@ import app.kailua.core.data.NetworkModule
 import app.kailua.core.domain.logs.LogRepository
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.data.source.BoatNetwork
-import app.kailua.core.data.update.ReleaseApi
 import app.kailua.core.domain.DataSource
 import app.kailua.core.testing.FIX
 import app.kailua.core.testing.FakeGateway
@@ -43,6 +42,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -83,7 +83,6 @@ class AppIntegrationTest {
     @Inject lateinit var repository: BoatRepository
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var logs: LogRepository
-    @Inject lateinit var releases: ReleaseApi
 
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val gateway = FakeGateway()
@@ -263,7 +262,6 @@ class AppIntegrationTest {
         assertEquals(1.0, runBlocking { settings.settings.first() }.alignmentDeg, 0.0)
         assertTrue(runBlocking { settings.settings.first() }.night)
         assertTrue(compose.onAllNodes(hasSetTextAction() and hasText(gateway.host)).fetchSemanticsNodes().isNotEmpty())
-        assertTrue(releases.address.endsWith("CROCDC/Kailua.app/releases/tags/ultima"))
     }
 
     @Test
@@ -287,6 +285,20 @@ class AppIntegrationTest {
                 compose.onAllNodesWithContentDescription("Minimizar").fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty()
             }
         }
+    }
+
+    @Test
+    fun `despues de actualizarse sigue conectada solo si lo estaba`() {
+        val updated = Intent(Intent.ACTION_MY_PACKAGE_REPLACED).setPackage(app.packageName)
+        fun startedService(): Intent? {
+            app.sendBroadcast(updated)
+            shadowOf(Looper.getMainLooper()).idle()
+            return shadowOf(app).nextStartedService
+        }
+        assertNull("estaba desconectada", startedService())
+        File(app.noBackupFilesDir, "retomar-conexion").createNewFile()
+        assertNotNull(startedService())
+        assertNull("una sola vez", startedService())
     }
 
     @Test

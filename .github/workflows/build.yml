@@ -92,7 +92,15 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - run: ./gradlew :app:assembleRelease
+      - name: El APK que se publica
+        run: ./gradlew :app:assembleRelease -PversionCode=${{ github.run_number }} && cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/kailua.apk"
+      - name: Tres versiones para probar la actualización
+        run: |
+          mkdir -p "$RUNNER_TEMP/versiones"
+          for build in 1 2 3; do
+            ./gradlew :app:assembleRelease -PversionCode=$build -PreleaseApi=http://10.0.2.2:8080/release
+            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/versiones/kailua-$build.apk"
+          done
       - uses: reactivecircus/android-emulator-runner@v2
         env:
           MINUTES: ${{ github.ref == 'refs/heads/main' && 60 || 3 }}
@@ -101,7 +109,9 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: python3 ci/resistencia.py app/build/outputs/apk/release/app-release.apk --minutes "$MINUTES"
+          script: |
+            python3 ci/actualizacion.py "$RUNNER_TEMP/versiones"
+            python3 ci/resistencia.py "$RUNNER_TEMP/kailua.apk" --minutes "$MINUTES"
 
   apk:
     name: APK
@@ -121,6 +131,8 @@ jobs:
       - name: Aceptar licencias del SDK
         run: yes | "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
       - run: ./gradlew :app:assembleRelease -PgitSha=${{ github.sha }} -PversionCode=${{ github.run_number }}
+      - name: Que busque las actualizaciones donde se publican
+        run: unzip -p app/build/outputs/apk/release/app-release.apk 'classes*.dex' | grep -q api.github.com/repos/CROCDC/Kailua.app/releases/tags/ultima
       - run: mv app/build/outputs/apk/release/app-release.apk "$APK"
       - uses: actions/upload-artifact@v4
         with:

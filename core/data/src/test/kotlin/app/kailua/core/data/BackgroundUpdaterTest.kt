@@ -1,0 +1,136 @@
+package app.kailua.core.data
+
+import app.kailua.core.data.update.ApkDownloader
+import app.kailua.core.data.update.ApkInstaller
+import app.kailua.core.data.update.BackgroundUpdater
+import app.kailua.core.domain.BoatSession
+import app.kailua.core.domain.LinkStatus
+import app.kailua.core.domain.update.Release
+import app.kailua.core.domain.update.UpdateProgress
+import app.kailua.core.testing.FakeBoatRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.io.IOException
+
+/** Cuándo instala: nunca con el barco conectado, ni en un corte en plena navegación. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class BackgroundUpdaterTest {
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val server = MockWebServer()
+    private val boat = FakeBoatRepository()
+    private val installed = mutableListOf<String>()
+    private var installer = ApkInstaller { installed += it.readText() }
+    private val release by lazy { Release(9, server.url("/a.apk").toString()) }
+
+    @Before
+    fun setUp() = server.start()
+
+    @After
+    fun tearDown() = server.close()
+
+    private fun updater(scope: CoroutineScope) = BackgroundUpdater(
+        File(folder.root, "marca"), ApkDownloader(File(folder.root, "apk")), { installer.install(it) }, boat, scope,
+    )
+
+    private fun link(status: LinkStatus) {
+        boat.session.value = BoatSession(link = status)
+    }
+
+    /** La descarga va por la red de verdad: se espera en tiempo real; lo demás es virtual. */
+    private fun TestScope.await(updater: BackgroundUpdater, what: (UpdateProgress) -> Boolean) {
+        val limit = System.nanoTime() + 10_000_000_000
+        while (!what(updater.progress.value)) {
+            check(System.nanoTime() < limit) { "Quedó en ${updater.progress.value}" }
+            Thread.sleep(5)
+            runCurrent()
+        }
+        runCurrent()
+    }
+
+    private fun TestScope.start(updater: BackgroundUpdater) {
+        server.enqueue(MockResponse(body = "apk"))
+        updater.update(release)
+        updater.update(release) // el segundo toque no arranca otra
+        runCurrent()
+        assertTrue(updater.progress.value is UpdateProgress.Downloading)
+    }
+
+    @Test
+    fun `sin haber estado conectado, baja e instala enseguida, y despues retoma`() = runTest {
+        link(LinkStatus.WAITING_WIFI)
+        val updater = updater(backgroundScope)
+        start(updater)
+        await(updater) { it == UpdateProgress.Idle }
+        assertEquals(listOf("apk"), installed)
+        assertEquals(1, server.requestCount)
+        assertTrue("la conexión se retoma", updater.wasInterrupted())
+        assertFalse("una sola vez", updater.wasInterrupted())
+    }
+
+    @Test
+    fun `conectado al barco espera a que se toque Desconectar`() = runTest {
+        link(LinkStatus.CONNECTED)
+        val updater = updater(backgroundScope)
+        start(updater)
+        await(updater) { it == UpdateProgress.WaitingToLeaveBoat(release) }
+        testScheduler.advanceTimeBy(8 * 3_600_000L)
+        assertEquals(emptyList<String>(), installed)
+        link(LinkStatus.DISCONNECTED)
+        await(updater) { it == UpdateProgress.Idle }
+        assertEquals(listOf("apk"), installed)
+        assertFalse("desconectado queda desconectado", updater.wasInterrupted())
+    }
+
+    @Test
+    fun `un corte en plena navegacion no es haberse ido`() = runTest {
+        link(LinkStatus.CONNECTED)
+        val updater = updater(backgroundScope)
+        start(updater)
+        await(updater) { it == UpdateProgress.WaitingToLeaveBoat(release) }
+        repeat(5) {
+            link(LinkStatus.RETRYING)
+            testScheduler.advanceTimeBy(BackgroundUpdater.AWAY_MS - 1)
+            link(LinkStatus.CONNECTED)
+            runCurrent()
+        }
+        assertEquals(emptyList<String>(), installed)
+        link(LinkStatus.WAITING_WIFI)
+        testScheduler.advanceTimeBy(BackgroundUpdater.AWAY_MS + 1)
+        await(updater) { it == UpdateProgress.Idle }
+        assertEquals(listOf("apk"), installed)
+    }
+
+    @Test
+    fun `si falla lo dice, no deja marca y se puede reintentar`() = runTest {
+        link(LinkStatus.WAITING_WIFI)
+        val updater = updater(backgroundScope)
+        installer = ApkInstaller { throw IOException("no hay lugar en el equipo") }
+        start(updater)
+        await(updater) { it == UpdateProgress.Failed(release, "no hay lugar en el equipo") }
+        assertFalse(updater.wasInterrupted())
+        installer = ApkInstaller { throw IOException() }
+        start(updater)
+        await(updater) { it == UpdateProgress.Failed(release, "falló la conexión") }
+        installer = ApkInstaller { installed += it.readText() }
+        start(updater)
+        await(updater) { it == UpdateProgress.Idle }
+        assertEquals(listOf("apk"), installed)
+    }
+}

@@ -11,6 +11,7 @@ import app.kailua.core.domain.update.CheckForUpdate
 import app.kailua.core.domain.update.InstalledVersion
 import app.kailua.core.domain.update.Release
 import app.kailua.core.testing.FakeSettingsRepository
+import app.kailua.core.testing.FakeUpdater
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -34,13 +35,16 @@ class SettingsRouteTest {
         val repository = FakeSettingsRepository()
         val installed = InstalledVersion("0.1", 7, "abc1234", "https://pagina")
         var latest: Release? = null
-        val viewModel = SettingsViewModel(repository, CheckForUpdate(installed) { latest }, installed)
+        val updater = FakeUpdater()
+        val viewModel = SettingsViewModel(repository, CheckForUpdate(installed) { latest }, installed, updater)
         compose.setContent { SettingsRoute(viewModel) }
 
         waitForText("No se pudo averiguar")
         latest = Release(8, "https://apk")
         tap("Buscar de nuevo")
-        waitForText("Descargar build 8")
+        waitForText("Actualizar al build 8")
+        tap("Actualizar al build 8")
+        assertEquals(listOf(latest), updater.calls)
 
         tap("Tema nocturno")
         tap("Brillo al máximo de día")

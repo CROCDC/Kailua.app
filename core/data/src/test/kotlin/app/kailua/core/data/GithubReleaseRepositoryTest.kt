@@ -40,6 +40,12 @@ class GithubReleaseRepositoryTest {
     }
 
     @Test
+    fun `trae la huella del APK si GitHub la da`() {
+        answer("""{"assets":[{"name":"kailua-9.apk","browser_download_url":"https://x","digest":"sha256:ab12"}]}""")
+        assertEquals("ab12", latest()!!.sha256)
+    }
+
+    @Test
     fun `sin publicar, sin APK, con un portal o sin red, no sabe`() {
         answer("{}", code = 404)
         assertNull(latest())

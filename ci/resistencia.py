@@ -164,6 +164,11 @@ def raw_lines(name):
     return [line[24:] for line in read(name).split("\n")[:-1] if line[24:25] != "#"]
 
 
+def screen():
+    """Ancho y alto, como está ahora."""
+    return tuple(map(int, re.search(r"cur=(\d+)x(\d+)", shell("dumpsys window displays")).groups()))
+
+
 def panel_frame():
     """Dónde está el panel, o None si no se ve."""
     for block in re.split(r"\n\s*Window #\d+ ", shell("dumpsys window windows")):
@@ -234,13 +239,16 @@ def sail(gateway, minutes):
     expect_live_panel("con otra app adelante")
 
     step("Al girar la tablet")
+    shell("wm fixed-to-user-rotation enabled")  # si no, la pantalla de inicio se queda parada
     shell("settings put system accelerometer_rotation 0")
-    for rotation in (1, 0):
+    for rotation, name in ((1, "acostada"), (0, "parada")):
         shell(f"settings put system user_rotation {rotation}")
-        time.sleep(3)
-        left, top, right, bottom = expect_live_panel(f"girada ({rotation})")
-        width, height = map(int, re.search(r"cur=(\d+)x(\d+)", shell("dumpsys window displays")).groups())
+        wait_for(f"la pantalla está {name}", lambda: (screen()[0] > screen()[1]) == (rotation == 1), 15)
+        time.sleep(2)
+        left, top, right, bottom = expect_live_panel(name)
+        width, height = screen()
         expect(0 <= left < right <= width and 0 <= top < bottom <= height, f"el panel entra entero en {width}x{height}")
+    shell("wm fixed-to-user-rotation default")
 
     step(f"{minutes} minutos con la pantalla apagada y Android ahorrando")
     before_mb = memory_mb()
@@ -308,6 +316,15 @@ def sail(gateway, minutes):
     expect(not crashes, f"ningún error en el log {crashes[:3]}")
 
 
+def report(title, error, gateway):
+    """Todo lo que hace falta para entender una falla sin tener el emulador a mano."""
+    print(f"### {title}\n{type(error).__name__}: {error}")
+    print(f"conexiones: {gateway.connections}, archivos: {files()}")
+    print(shell(f"dumpsys activity services {APP}", check=False)[:3000])
+    log = adb("logcat", "-d", check=False).splitlines()
+    print("\n".join(line for line in log if APP in line or "AndroidRuntime" in line)[-6000:])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("apk")
@@ -318,11 +335,7 @@ def main():
     try:
         sail(gateway, args.minutes)
     except Exception as error:
-        print(f"### Prueba de resistencia\n{type(error).__name__}: {error}")
-        print(f"conexiones: {gateway.connections}, archivos: {files()}")
-        print(shell(f"dumpsys activity services {APP}", check=False)[:3000])
-        print("\n".join(adb("logcat", "-d", check=False).splitlines()[-4000:][-60:]))
-        print("\n".join(l for l in adb("logcat", "-d", check=False).splitlines() if APP in l or "AndroidRuntime" in l)[-6000:])
+        report("Prueba de resistencia", error, gateway)
         sys.exit(1)
     step("Todo bien")
 
