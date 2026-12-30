@@ -5,8 +5,11 @@ import app.kailua.core.data.update.ApkInstaller
 import app.kailua.core.data.update.BackgroundUpdater
 import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.LinkStatus
+import app.kailua.core.domain.RawLine
+import app.kailua.core.domain.SourceEvent
 import app.kailua.core.domain.update.Release
 import app.kailua.core.domain.update.UpdateProgress
+import app.kailua.core.nmea.NmeaWriter
 import app.kailua.core.testing.FakeBoatRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,6 +28,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
+import java.time.Instant
 
 /** Cuándo instala: nunca con el barco conectado, ni en un corte en plena navegación. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -52,6 +56,12 @@ class BackgroundUpdaterTest {
     private fun link(status: LinkStatus) {
         boat.session.value = BoatSession(link = status)
     }
+
+    private fun receiveData() {
+        boat.session.value = BoatSession().on(SourceEvent.Connected).on(SourceEvent.Line(NmeaWriter.mwv(45, 5.0)))
+    }
+
+    private fun BoatSession.on(event: SourceEvent) = on(event, nowMs = 0, RawLine(Instant.EPOCH, ""))
 
     /** La descarga va por la red de verdad: se espera en tiempo real; lo demás es virtual. */
     private fun TestScope.await(updater: BackgroundUpdater, what: (UpdateProgress) -> Boolean) {
@@ -86,7 +96,7 @@ class BackgroundUpdaterTest {
 
     @Test
     fun `conectado al barco espera a que se toque Desconectar`() = runTest {
-        link(LinkStatus.CONNECTED)
+        receiveData()
         val updater = updater(backgroundScope)
         start(updater)
         await(updater) { it == UpdateProgress.WaitingToLeaveBoat(release) }
@@ -100,19 +110,33 @@ class BackgroundUpdaterTest {
 
     @Test
     fun `un corte en plena navegacion no es haberse ido`() = runTest {
-        link(LinkStatus.CONNECTED)
+        receiveData()
         val updater = updater(backgroundScope)
         start(updater)
         await(updater) { it == UpdateProgress.WaitingToLeaveBoat(release) }
         repeat(5) {
             link(LinkStatus.RETRYING)
             testScheduler.advanceTimeBy(BackgroundUpdater.AWAY_MS - 1)
-            link(LinkStatus.CONNECTED)
+            receiveData()
             runCurrent()
         }
         assertEquals(emptyList<String>(), installed)
-        link(LinkStatus.WAITING_WIFI)
-        testScheduler.advanceTimeBy(BackgroundUpdater.AWAY_MS + 1)
+        // Lejos del barco no para de reintentar, y eso no alarga la espera.
+        repeat((BackgroundUpdater.AWAY_MS / 20_000).toInt() + 1) {
+            link(LinkStatus.CONNECTING)
+            testScheduler.advanceTimeBy(5_000)
+            link(LinkStatus.RETRYING)
+            testScheduler.advanceTimeBy(15_000)
+        }
+        await(updater) { it == UpdateProgress.Idle }
+        assertEquals(listOf("apk"), installed)
+    }
+
+    @Test
+    fun `un gateway que acepta y no manda nada no es estar a bordo`() = runTest {
+        link(LinkStatus.CONNECTED)
+        val updater = updater(backgroundScope)
+        start(updater)
         await(updater) { it == UpdateProgress.Idle }
         assertEquals(listOf("apk"), installed)
     }

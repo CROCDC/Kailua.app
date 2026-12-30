@@ -2,7 +2,9 @@ package app.kailua.core.data.update
 
 import android.content.Context
 import app.kailua.core.data.AppScope
+import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.BoatSource
+import app.kailua.core.domain.BoatState
 import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.LinkStatus
 import app.kailua.core.domain.update.Release
@@ -70,21 +72,30 @@ internal class BackgroundUpdater(
 
     override fun wasInterrupted(): Boolean = marker.delete()
 
+    private enum class Whereabouts { ABOARD, NO_SIGNAL, DISCONNECTED }
+
+    /** A bordo es que lleguen datos: un gateway puede aceptar la conexión y no mandar nada. */
+    private fun BoatSession.whereabouts() = when {
+        source != DataSource.LIVE || link == LinkStatus.DISCONNECTED -> Whereabouts.DISCONNECTED
+        link == LinkStatus.CONNECTED && boat != BoatState(nowMs = boat.nowMs) -> Whereabouts.ABOARD
+        else -> Whereabouts.NO_SIGNAL
+    }
+
     /**
      * Un corte de la WiFi en plena navegación no es haberse ido: recién después de un rato largo
-     * sin el gateway. Si nunca estuvo, o si se tocó Desconectar, es ya mismo.
+     * sin datos. Si nunca hubo, o si se tocó Desconectar, es ya mismo.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun waitToLeaveBoat() {
-        var aboard = false
+        var wasAboard = false
         boat.session
-            .map { (it.source == DataSource.LIVE) to it.link }
-            .distinctUntilChanged()
-            .transformLatest { (live, link) ->
-                if (live && link == LinkStatus.CONNECTED) {
-                    aboard = true
+            .map { it.whereabouts() }
+            .distinctUntilChanged() // cada reintento cambia el estado de la conexión, no esto
+            .transformLatest { now ->
+                if (now == Whereabouts.ABOARD) {
+                    wasAboard = true
                 } else {
-                    if (aboard && link != LinkStatus.DISCONNECTED) delay(AWAY_MS)
+                    if (wasAboard && now == Whereabouts.NO_SIGNAL) delay(AWAY_MS)
                     emit(Unit)
                 }
             }

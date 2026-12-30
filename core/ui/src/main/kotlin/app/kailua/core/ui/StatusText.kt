@@ -13,11 +13,11 @@ enum class Level { GOOD, PARTIAL, BAD, UNKNOWN }
 
 data class AnemometerText(val level: Level, val title: String, val hint: String)
 
-/** El estado del anemómetro ahora mismo, explicado. */
 /** Conectado al barco y sin guardar: el equipo se quedó sin lugar. */
 val BoatSession.failsToRecord: Boolean
     get() = link == LinkStatus.CONNECTED && source == DataSource.LIVE && !isRecording
 
+/** El estado del anemómetro ahora mismo, explicado. */
 fun BoatSession.anemometerText(): AnemometerText = diagnostics.anemometer.status(connectedMs, nowMs).text()
 
 @Composable
