@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * Un lugar del que se sabe la marea.
  *
+ * @property short el nombre para un botón.
+ * @property wind el aeropuerto más cercano, que es donde se mide el viento.
  * @property surgeDelayMs lo que tarda en llegar a San Fernando lo que el viento le hace al agua acá. Medido comparando los
  *   mareógrafos entre sí: la crecida entra por el Norden y sube.
  * @property zero desde dónde se cuentan los metros. No es el mismo en todos: no se comparan entre sí ni con la carta.
@@ -13,6 +15,8 @@ import kotlinx.coroutines.flow.StateFlow
  */
 enum class TideStation(
     val title: String,
+    val short: String,
+    val wind: WindStation,
     val latitude: Double,
     val longitude: Double,
     val surgeDelayMs: Long,
@@ -20,12 +24,12 @@ enum class TideStation(
     val alertMeters: Double? = null,
     val measured: Boolean = true,
 ) {
-    SAN_FERNANDO("San Fernando", -34.43, -58.55, 0, "el cero de la escala de San Fernando", alertMeters = 3.0),
-    BUENOS_AIRES("Buenos Aires", -34.56, -58.40, HOUR_MS, "el cero de la escala de Buenos Aires", alertMeters = 3.3),
-    NORDEN("Pilote Norden", -34.63, -57.93, 2 * HOUR_MS, "el plano de reducción de sondajes"),
+    SAN_FERNANDO("San Fernando", "S. Fernando", WindStation.SAN_FERNANDO, -34.43, -58.55, 0, "el cero de la escala de San Fernando", alertMeters = 3.0),
+    BUENOS_AIRES("Buenos Aires", "Bs. Aires", WindStation.AEROPARQUE, -34.56, -58.40, HOUR_MS, "el cero de la escala de Buenos Aires", alertMeters = 3.3),
+    NORDEN("Pilote Norden", "Norden", WindStation.COLONIA, -34.63, -57.93, 2 * HOUR_MS, "el plano de reducción de sondajes"),
 
     /** Nadie publica su altura en el momento, pero copia a la del Norden media hora después, con 4 cm de diferencia. */
-    COLONIA("Colonia", -34.47, -57.85, 3 * HOUR_MS / 2, "el cero de la CARP en Colonia", measured = false),
+    COLONIA("Colonia", "Colonia", WindStation.COLONIA, -34.47, -57.85, 3 * HOUR_MS / 2, "el cero de la CARP en Colonia", measured = false),
 }
 
 /** La altura del agua, medida o prevista. */
@@ -42,7 +46,6 @@ enum class WindStation(val title: String, val code: String) {
     AEROPARQUE("Aeroparque", "SABE"),
     SAN_FERNANDO("San Fernando", "SADF"),
     COLONIA("Colonia", "SUCA"),
-    LA_PLATA("La Plata", "SADL"),
 }
 
 /** Lo último que se bajó, aunque sea viejo: cada dato dice de cuándo es. */

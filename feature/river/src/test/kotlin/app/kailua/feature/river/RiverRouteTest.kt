@@ -49,8 +49,8 @@ class RiverRouteTest {
             (-24L..90L).map { WaterLevel(now + it * HOUR, if (it <= 9) 1.8 + (it.coerceAtLeast(-5) + 5) * 0.12 else (3.5 - (it - 9) * 0.2).coerceAtLeast(0.6)) },
         ),
         wind = mapOf(
-            WindStation.COLONIA to WindReading(now - 5 * MINUTE, 26.0, 36.0, 190.0),
-            WindStation.LA_PLATA to WindReading(now - 5 * MINUTE, 4.0, null, null),
+            WindStation.SAN_FERNANDO to WindReading(now - 5 * MINUTE, 20.0, 32.0, 200.0),
+            WindStation.COLONIA to WindReading(now - 5 * MINUTE, 4.0, null, null),
             WindStation.AEROPARQUE to WindReading(now - 4 * HOUR, 13.0, 31.0, 160.0),
         ),
         windForecast = mapOf(TideStation.SAN_FERNANDO to (0L..40L).map { WindReading(now + it * HOUR, 15.0 + it, 30.0, 140.0) }),
@@ -72,23 +72,20 @@ class RiverRouteTest {
     private fun assertNone(text: String) = compose.onAllNodesWithText(text, substring = true).assertCountEquals(0)
 
     @Test
-    fun `dice si sube, hasta donde, cuando, y que viene una crecida`() {
+    fun `dice si sube, cuanto hay, hasta donde llega y cuando, y que viene una crecida`() {
         river.state.value = RiverState(stormy, updatedMs = now)
         show()
-        waitFor("Subiendo")
-        waitFor("Crecida: hasta")
-        waitFor("los 3,0 m de alerta")
+        waitFor("Sube 12 cm por hora")
+        waitFor("Crecida: 3,0 m a las")
         waitFor("Pleamar")
-        waitFor("Medido: 2,38 m hace 10 min.")
-        waitFor("Con el pronóstico del INA")
-        waitFor("Colonia · S 190°")
-        waitFor("hace 5 min")
-        waitFor("26 kn, racha 36")
-        waitFor("La Plata · variable")
-        assertNone("Aeroparque ·")
-        waitFor("15 kn, racha 30")
-        waitFor("18 kn, racha 30")
-        assertNone("16 kn, racha 30")
+        waitFor("· ±0,")
+        waitFor("Medido hace 10 min. Con el pronóstico del INA.")
+        waitFor("Aeropuerto de San Fernando, hace 5 min")
+        waitFor("racha 32")
+        waitFor("del S, 200°")
+        waitFor("Lo que viene: viento y racha, en nudos")
+        listOf("14 h", "17 h", "5 h").forEach(::waitFor)
+        assertNone("8 h")
         assertNone("No se pudo bajar")
         assertEquals("recién bajado, no se vuelve a pedir", 0, river.refreshes)
     }
@@ -97,13 +94,13 @@ class RiverRouteTest {
     fun `sin internet queda la luna, y lo dice`() {
         river.state.value = RiverState(failed = setOf(RiverSource.WIND, RiverSource.LEVELS))
         show()
-        waitFor("Solo la luna")
-        waitFor("Sin mediciones de estas horas.")
-        waitFor("Sin pronóstico de viento.")
+        waitFor("Sin mediciones: es solo la luna")
+        waitFor("Sin medición de estas horas en el aeropuerto de San Fernando.")
+        assertNone("Lo que viene")
         waitFor("No se pudo bajar la altura del río ni el viento medido.")
         assertEquals("al abrirla pide", 1, river.refreshes)
         river.state.value = RiverState(failed = RiverSource.entries.toSet())
-        waitFor("Sin internet. Queda lo último que se bajó.")
+        waitFor("Sin internet: es lo último que se bajó.")
         compose.onNodeWithText("Actualizar").performScrollTo().performClick()
         compose.waitUntil(5_000) { river.refreshes == 2 }
         compose.onNodeWithText("Avisos del SHN").performScrollTo().performClick()
@@ -111,10 +108,15 @@ class RiverRouteTest {
     }
 
     @Test
-    fun `el lugar elegido queda para la proxima`() {
+    fun `cada lugar trae su agua y su viento, y queda elegido`() {
+        river.state.value = RiverState(stormy, updatedMs = now)
         show()
         compose.onNodeWithText("Colonia").performClick()
-        waitFor("Acá nadie publica la altura")
+        waitFor("Calculado con el Pilote Norden: acá nadie mide.")
+        waitFor("Aeropuerto de Colonia, hace 5 min")
+        waitFor("variable")
+        waitFor("el cero de la CARP en Colonia")
+        assertNone("Crecida")
         assertEquals(TideStation.COLONIA, settings.settings.value.tideStation)
         compose.onNodeWithText("Colonia").assertIsSelected()
     }
@@ -125,7 +127,7 @@ class RiverRouteTest {
         river.state.value = RiverState(stormy, refreshing = true, failed = setOf(RiverSource.WIND))
         show()
         waitFor("Bajando…")
-        waitFor("Viento medido")
+        waitFor("Viento")
         assertNone("No se pudo bajar")
     }
 

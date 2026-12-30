@@ -108,7 +108,7 @@ panel, publicarlo como en `InstrumentsIndicators`.
 
 Se usa a pleno sol y con el barco moviéndose. De ahí salen las reglas, que viven en `core:ui`:
 
-- **Cinco secciones.** Navegar (los instrumentos y lo de la salida en curso), Río (la marea y el viento de la costa), Salidas, Barco (los
+- **Cinco secciones.** Navegar (los instrumentos y lo de la salida en curso), Río (el agua y el viento de un lugar), Salidas, Barco (los
   equipos, los registros y lo que le pasó a la app) y Ajustes. La barra va abajo con la pantalla
   parada y al costado acostada. Arriba, en todas, la conexión y la grabación: si algo anda mal se
   pone amarilla, y tocarla lleva a Barco.

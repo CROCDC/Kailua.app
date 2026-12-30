@@ -7,7 +7,6 @@ import app.kailua.core.domain.river.RiverSource
 import app.kailua.core.domain.river.TideOutlook
 import app.kailua.core.domain.river.TideStation
 import app.kailua.core.domain.river.WindReading
-import app.kailua.core.domain.river.WindStation
 import app.kailua.core.domain.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -24,12 +23,14 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * @property wind lo último de cada aeropuerto, si es de estas horas.
- * @property windForecast de acá a un día, cada tres horas, en el lugar elegido.
+ * Un lugar: su agua y su viento.
+ *
+ * @property wind lo último del aeropuerto más cercano, si es de estas horas.
+ * @property windForecast lo que viene, cada tres horas.
  */
 data class RiverScreenState(
     val tide: TideOutlook,
-    val wind: Map<WindStation, WindReading>,
+    val wind: WindReading?,
     val windForecast: List<WindReading>,
     val refreshing: Boolean,
     val failed: Set<RiverSource>,
@@ -61,10 +62,11 @@ class RiverViewModel(
         val report = river.report
         RiverScreenState(
             tide = TideOutlook.of(station, report, nowMs),
-            wind = report.wind.filterValues { nowMs - it.atMs < WIND_VALID_MS },
+            wind = report.wind[station.wind]?.takeIf { nowMs - it.atMs < WIND_VALID_MS },
             windForecast = report.windForecast[station].orEmpty()
-                .filter { it.atMs > nowMs - HOUR_MS && it.atMs <= nowMs + DAY_MS }
-                .filterIndexed { index, _ -> index % FORECAST_STEP == 0 },
+                .filter { it.atMs > nowMs }
+                .filterIndexed { index, _ -> index % FORECAST_STEP == 0 }
+                .take(FORECAST_COUNT),
             refreshing = river.refreshing,
             failed = river.failed,
         )
@@ -91,10 +93,10 @@ class RiverViewModel(
     private companion object {
         const val MINUTE_MS = 60_000L
         const val HOUR_MS = 60 * MINUTE_MS
-        const val DAY_MS = 24 * HOUR_MS
         const val FRESH_MS = 10 * MINUTE_MS
         const val RETRY_MS = 3 * MINUTE_MS
         const val WIND_VALID_MS = 3 * HOUR_MS
         const val FORECAST_STEP = 3
+        const val FORECAST_COUNT = 6
     }
 }

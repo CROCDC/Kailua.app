@@ -68,7 +68,7 @@ class RiverRepositoryTest {
         assertEquals(listOf(WindReading(1_798_646_400_000, 11.5, 20.0, 180.0), WindReading(1_798_650_000_000, 12.0, null, 190.0)), wind)
 
         assertTrue(asked.any { "series/52/observaciones?timestart=2026-12-29&timeend=2026-12-31" in it })
-        assertTrue(asked.any { "ids=SABE,SADF,SUCA,SADL" in it })
+        assertTrue(asked.any { "ids=SABE,SADF,SUCA" in it })
         assertTrue(asked.all { it.startsWith("https://") })
     }
 
