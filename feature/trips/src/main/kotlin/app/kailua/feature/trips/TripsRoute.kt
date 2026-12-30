@@ -51,6 +51,7 @@ fun TripsRoute(viewModel: TripsViewModel = hiltViewModel()) {
         setEngine = viewModel::setEngine,
         addNote = viewModel::addNote,
         accept = viewModel::accept,
+        acceptOther = viewModel::acceptOther,
         reject = viewModel::reject,
         open = viewModel::open,
         exportGpx = { id -> viewModel.export(id, TripExport.GPX) },

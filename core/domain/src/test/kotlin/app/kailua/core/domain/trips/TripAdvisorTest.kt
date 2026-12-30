@@ -15,7 +15,7 @@ class TripAdvisorTest {
     private val mooring = GeoPoint(-34.675, -57.92)
     private val river = GeoPoint(-34.70, -57.92)
     private val breeze = TrueWind(10.0, 60.0, 180.0, 2.0)
-    private val underSail = listOf(TripEvent.SailsChanged(0, Sails(Mainsail.FULL)), TripEvent.EngineChanged(0, false))
+    private val underSail = listOf(TripEvent.SailsChanged(0, Sails(Mainsail.FULL)), TripEvent.EngineChanged(0, null))
 
     private fun trip(events: List<TripEvent> = emptyList(), id: Long = 1) = CurrentTrip(Trip(id, 0, null, DataSource.LIVE), events, start = mooring)
 
@@ -86,7 +86,7 @@ class TripAdvisorTest {
 
     @Test
     fun `sin velas y andando es a motor, y ya marcado no pregunta`() {
-        val drifting = trip(listOf(TripEvent.EngineChanged(0, false)))
+        val drifting = trip(listOf(TripEvent.EngineChanged(0, null)))
         assertEquals(TripAdvice.ENGINE, pass(61, sog = 5.0, drifting, river, wind = null))
         assertNull(pass(600, sog = 5.0, trip(), river))
         assertNull("sin viento medido no acusa", pass(600, sog = 5.0, trip(underSail), river, wind = null))

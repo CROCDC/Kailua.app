@@ -47,7 +47,8 @@ interface TripRepository {
     suspend fun resumeLast()
 
     suspend fun setSails(sails: Sails)
-    suspend fun setEngine(on: Boolean)
+    /** Null es apagarlo. */
+    suspend fun setEngine(engine: Engine?)
     suspend fun addNote(text: String)
 
     /** Las velas de una salida entera, si se las marcó mal o no se marcaron. Reemplaza los cambios marcados. */

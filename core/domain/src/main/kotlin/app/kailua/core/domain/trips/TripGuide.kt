@@ -64,11 +64,12 @@ class TripGuide @Inject constructor(
         }
     }
 
-    suspend fun accept(advice: TripAdvice) = when (advice) {
+    /** @param other si se eligió [TripAdvice.other]. */
+    suspend fun accept(advice: TripAdvice, other: Boolean = false) = when (advice) {
         TripAdvice.START -> trips.start(agoMs = advisor.value.departedMs?.let { boat.session.value.nowMs - it } ?: 0)
         TripAdvice.STARTED -> answered()
         TripAdvice.FINISH -> trips.finish()
-        TripAdvice.ENGINE -> trips.setEngine(true)
+        TripAdvice.ENGINE -> trips.setEngine(if (other) Engine.OUTBOARD else Engine.INBOARD)
     }
 
     /** Un aviso viejo no hace nada: descartar borra, y tiene que ser lo que se está preguntando. */

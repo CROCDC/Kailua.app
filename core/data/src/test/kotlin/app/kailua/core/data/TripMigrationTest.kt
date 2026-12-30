@@ -73,7 +73,7 @@ class TripMigrationTest {
             assertEquals(
                 listOf(
                     TripEvent.SailsChanged(1500, Sails(Mainsail.REEF_1, "Génova 2")),
-                    TripEvent.EngineChanged(1600, false),
+                    TripEvent.EngineChanged(1600, null),
                     TripEvent.Note(1700, "delfines"),
                 ),
                 dao.events(7).map { it.toEvent() },

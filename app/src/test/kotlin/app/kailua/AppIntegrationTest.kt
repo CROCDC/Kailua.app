@@ -39,6 +39,7 @@ import app.kailua.core.domain.SourceEvent
 import app.kailua.core.domain.logs.AppLogRepository
 import app.kailua.core.domain.logs.LogRepository
 import app.kailua.core.domain.settings.SettingsRepository
+import app.kailua.core.domain.trips.Engine
 import app.kailua.core.domain.trips.Mainsail
 import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.trips.TripGuide
@@ -469,6 +470,18 @@ class AppIntegrationTest {
         waitFor("empezó") { runBlocking { trips.current.first() } != null }
         notification.actions[1].actionIntent.send()
         shadowOf(Looper.getMainLooper()).idle()
+
+        runBlocking { trips.setEngine(null) }
+        waitFor("sin velas ni motor, y andando") {
+            val nowMs = second++ * 1000L
+            boat.session.value = BoatSession().on(SourceEvent.Line(FIX), nowMs, RawLine(Instant.EPOCH, FIX))
+            shadowOf(Looper.getMainLooper()).idle()
+            shown.allNotifications.singleOrNull()?.actions?.size == 3
+        }
+        val which = shown.allNotifications.single()
+        assertEquals(listOf("El interno", "Fuera de borda", "No"), which.actions.map { it.title.toString() })
+        which.actions[1].actionIntent.send()
+        waitFor("quedó el fuera de borda") { runBlocking { trips.current.first() }?.rig?.engine == Engine.OUTBOARD }
         scope.cancel()
         waitFor("sin aviso") { shown.size() == 0 }
         runBlocking { trips.finish() }

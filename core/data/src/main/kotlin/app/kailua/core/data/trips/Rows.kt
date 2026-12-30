@@ -1,6 +1,7 @@
 package app.kailua.core.data.trips
 
 import app.kailua.core.domain.DataSource
+import app.kailua.core.domain.trips.Engine
 import app.kailua.core.domain.trips.Mainsail
 import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.trips.Sample
@@ -12,6 +13,7 @@ import app.kailua.core.nmea.GeoPoint
 /** Cómo se guarda cada cosa. Estas palabras ya están escritas en el equipo: no cambiarlas. */
 private const val SAILS = "velas"
 private const val ENGINE = "motor"
+private const val OUTBOARD = "fuera de borda"
 private const val NOTE = "nota"
 
 internal fun TripRow.toTrip() = Trip(id, startedMs, endedMs, DataSource.valueOf(source))
@@ -54,13 +56,15 @@ internal fun Sample.toRow(tripId: Long) = SampleRow(
 
 internal fun EventRow.toEvent(): TripEvent = when (kind) {
     SAILS -> TripEvent.SailsChanged(atMs, Sails(Mainsail.valueOf(mainsail!!), headsail))
-    ENGINE -> TripEvent.EngineChanged(atMs, engineOn!!)
+    ENGINE -> TripEvent.EngineChanged(atMs, Engine.INBOARD.takeIf { engineOn!! })
+    OUTBOARD -> TripEvent.EngineChanged(atMs, Engine.OUTBOARD)
     else -> TripEvent.Note(atMs, text.orEmpty())
 }
 
 internal fun TripEvent.toRow(tripId: Long): EventRow = when (this) {
     is TripEvent.SailsChanged ->
         EventRow(tripId = tripId, atMs = atMs, kind = SAILS, mainsail = sails.mainsail.name, headsail = sails.headsail)
-    is TripEvent.EngineChanged -> EventRow(tripId = tripId, atMs = atMs, kind = ENGINE, engineOn = on)
+    is TripEvent.EngineChanged ->
+        EventRow(tripId = tripId, atMs = atMs, kind = if (engine == Engine.OUTBOARD) OUTBOARD else ENGINE, engineOn = engine != null)
     is TripEvent.Note -> EventRow(tripId = tripId, atMs = atMs, kind = NOTE, text = text)
 }

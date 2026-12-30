@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kailua.core.domain.DataSource
+import app.kailua.core.domain.trips.Engine
 import app.kailua.core.domain.trips.CurrentTrip
 import app.kailua.core.domain.trips.GAP_MS
 import app.kailua.core.domain.trips.TripAdvice
@@ -78,6 +79,7 @@ fun TripControlsRoute(roomy: Boolean, modifier: Modifier = Modifier, viewModel: 
                 setEngine = viewModel::setEngine,
                 addNote = viewModel::addNote,
                 accept = viewModel::accept,
+                acceptOther = viewModel::acceptOther,
                 reject = viewModel::reject,
             ),
             modifier = modifier,
@@ -103,10 +105,16 @@ fun TripControls(state: TripsState, advice: TripAdvice?, roomy: Boolean, actions
 internal fun Advice(advice: TripAdvice, actions: TripsActions) = PanelBox(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(advice.question, style = MaterialTheme.typography.titleLarge)
+        val other = advice.other
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BigButton(advice.accept, selected = true, Modifier.weight(2f)) { actions.accept(advice) }
-            BigButton(advice.reject, selected = false, Modifier.weight(1f)) { actions.reject(advice) }
+            if (other == null) {
+                BigButton(advice.reject, selected = false, Modifier.weight(1f)) { actions.reject(advice) }
+            } else {
+                BigButton(other, selected = true, Modifier.weight(2f)) { actions.acceptOther(advice) }
+            }
         }
+        if (other != null) BigButton(advice.reject, selected = false, Modifier.fillMaxWidth()) { actions.reject(advice) }
     }
 }
 
@@ -121,28 +129,19 @@ internal fun StartTrip(state: TripsState, actions: TripsActions) = Column(vertic
 @Composable
 internal fun BriefControls(current: CurrentTrip, state: TripsState, actions: TripsActions) {
     var open by rememberSaveable { mutableStateOf(false) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        EngineChoice(current, actions, Modifier.weight(1f), height = 64.dp)
-        val colors = MaterialTheme.colorScheme
-        Surface(
-            onClick = { open = true },
-            modifier = Modifier.weight(1f).heightIn(min = 64.dp).semantics { role = Role.Button },
-            shape = RoundedCornerShape(14.dp),
-            color = colors.surface,
-            contentColor = colors.primary,
-            border = BorderStroke(2.dp, colors.primary),
-        ) {
-            Row(Modifier.padding(start = 12.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = if (current.rig.sails.isUp) current.rig.sails.label else "Sin velas",
-                        autoSize = TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = 18.sp, stepSize = 1.sp),
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                    )
-                    Text(current.progress(state.nowMs), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                }
-                Icon(KailuaIcons.ChevronUp, contentDescription = "Cambiar las velas")
+    BoxWithConstraints {
+        val setEngine = @Composable { modifier: Modifier -> EngineChoice(current, actions, modifier, height = 56.dp) }
+        val sails = @Composable { modifier: Modifier -> SailsButton(current, state, modifier.heightIn(min = 56.dp)) { open = true } }
+        if (maxWidth >= 380.dp) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                setEngine(Modifier.weight(1.3f))
+                sails(Modifier.weight(1f))
+            }
+        } else {
+            // En un teléfono angosto las tres opciones no se leen en media pantalla.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                setEngine(Modifier.fillMaxWidth())
+                sails(Modifier.fillMaxWidth())
             }
         }
     }
@@ -164,6 +163,40 @@ internal fun BriefControls(current: CurrentTrip, state: TripsState, actions: Tri
                 SailChoice(current.rig.sails, state.headsails, onChange = actions.setSails)
                 NoteAndFinish(actions, Modifier.padding(top = 6.dp), finish = "Terminar salida") { open = false }
             }
+        }
+    }
+}
+
+/** Las velas puestas y cómo va la salida. Abre la hoja para cambiarlas. */
+@Composable
+private fun SailsButton(current: CurrentTrip, state: TripsState, modifier: Modifier, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        modifier = modifier.semantics { role = Role.Button },
+        shape = RoundedCornerShape(14.dp),
+        color = colors.surface,
+        contentColor = colors.primary,
+        border = BorderStroke(2.dp, colors.primary),
+    ) {
+        Row(Modifier.padding(start = 12.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = if (current.rig.sails.isUp) current.rig.sails.label else "Sin velas",
+                    autoSize = TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = 18.sp, stepSize = 1.sp),
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+                val style = MaterialTheme.typography.bodySmall
+                Text(
+                    text = current.progress(state.nowMs),
+                    color = colors.onSurfaceVariant,
+                    style = style,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = style.fontSize, stepSize = 1.sp),
+                    maxLines = 1,
+                )
+            }
+            Icon(KailuaIcons.ChevronUp, contentDescription = "Cambiar las velas")
         }
     }
 }
@@ -190,13 +223,13 @@ private fun AllControls(current: CurrentTrip, state: TripsState, actions: TripsA
             val sails = current.rig.sails
             if (oneRow) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    EngineChoice(current, actions, Modifier.width(230.dp), height = 64.dp)
+                    EngineChoice(current, actions, Modifier.width(290.dp), height = 64.dp)
                     MainsailChoice(sails, Modifier.weight(1f).heightIn(min = 64.dp), actions.setSails)
                     HeadsailChoice(sails, state.headsails, Modifier.weight(1.1f), actions.setSails)
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    EngineChoice(current, actions, Modifier.weight(1f), height = 60.dp)
+                    EngineChoice(current, actions, Modifier.weight(1.35f), height = 60.dp)
                     MainsailChoice(sails, Modifier.weight(1.7f).heightIn(min = 60.dp), actions.setSails)
                 }
                 HeadsailChoice(sails, state.headsails, Modifier.fillMaxWidth(), actions.setSails)
@@ -205,10 +238,19 @@ private fun AllControls(current: CurrentTrip, state: TripsState, actions: TripsA
     }
 }
 
-/** A vela es sin motor: con las velas abajo y sin motor, el barco está al garete o fondeado. */
+/**
+ * A vela es sin motor: con las velas abajo y sin motor, el barco está al garete o fondeado. Elegir un
+ * motor no toca las velas: vela y fuera de borda es un solo toque.
+ */
 @Composable
 private fun EngineChoice(current: CurrentTrip, actions: TripsActions, modifier: Modifier, height: Dp) =
-    Segmented(listOf(false, true), current.rig.engineOn, { if (it) "A motor" else "A vela" }, modifier, height, actions.setEngine)
+    Segmented(listOf(null) + Engine.entries, current.rig.engine, Engine?::choice, modifier, height, actions.setEngine)
+
+private fun Engine?.choice() = when (this) {
+    null -> "A vela"
+    Engine.INBOARD -> "A motor"
+    Engine.OUTBOARD -> label
+}
 
 /** Anotar y terminar. Se escribe ahí mismo, sin tapar lo demás. */
 @Composable

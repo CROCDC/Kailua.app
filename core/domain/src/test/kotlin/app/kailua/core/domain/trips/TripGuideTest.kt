@@ -48,7 +48,8 @@ class TripGuideTest {
         sail(62)
         assertEquals(TripAdvice.START, guide.advice.value)
         TripAdvice.entries.forEach { guide.accept(it) }
-        assertEquals(listOf("empezar hace 92 s", "terminar", "motor"), trips.calls)
+        guide.accept(TripAdvice.ENGINE, other = true)
+        assertEquals(listOf("empezar hace 92 s", "terminar", "motor", "fuera de borda"), trips.calls)
         running.cancel()
         runCurrent()
         assertNull("sin conexión no se sugiere nada", guide.advice.value)

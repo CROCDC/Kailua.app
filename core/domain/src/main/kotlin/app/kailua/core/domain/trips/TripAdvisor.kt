@@ -4,12 +4,16 @@ import app.kailua.core.domain.TrueWind
 import app.kailua.core.nmea.GeoPoint
 import kotlin.math.abs
 
-/** Lo que la app sugiere o avisa. Se contesta con un toque. */
-enum class TripAdvice(val question: String, val accept: String, val reject: String = "No") {
+/**
+ * Lo que la app sugiere o avisa. Se contesta con un toque.
+ *
+ * @property other la otra forma de decir que sí, si hay dos.
+ */
+enum class TripAdvice(val question: String, val accept: String, val reject: String = "No", val other: String? = null) {
     START("Parece que saliste. ¿Empezamos la salida?", "Empezar"),
     STARTED("Saliste de la amarra: la salida empezó sola.", "Bien", "Descartarla"),
     FINISH("Volviste a donde empezó la salida. ¿La terminamos?", "Terminar"),
-    ENGINE("Parece que vas a motor. ¿Es así?", "Sí, a motor"),
+    ENGINE("¿Vas con motor?", "El interno", other = "Fuera de borda"),
 }
 
 /** Lo que la app hace sola, porque ya conoce la amarra. */

@@ -5,6 +5,7 @@ import app.kailua.core.domain.BoatSource
 import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.domain.trips.CurrentTrip
+import app.kailua.core.domain.trips.Engine
 import app.kailua.core.domain.trips.ExportedTrip
 import app.kailua.core.domain.trips.RecentTrack
 import app.kailua.core.domain.trips.Sails
@@ -138,7 +139,7 @@ internal class RoomTripRepository @Inject constructor(
 
     override suspend fun setSails(sails: Sails) = add { TripEvent.SailsChanged(it, sails) }
 
-    override suspend fun setEngine(on: Boolean) = add { TripEvent.EngineChanged(it, on) }
+    override suspend fun setEngine(engine: Engine?) = add { TripEvent.EngineChanged(it, engine) }
 
     override suspend fun addNote(text: String) = add { TripEvent.Note(it, text) }
 

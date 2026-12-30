@@ -15,7 +15,7 @@ import org.junit.Test
 
 class TrackLinesTest {
 
-    private val underSail = listOf(TripEvent.SailsChanged(50_000, Sails(Mainsail.FULL)), TripEvent.EngineChanged(50_000, false))
+    private val underSail = listOf(TripEvent.SailsChanged(50_000, Sails(Mainsail.FULL)), TripEvent.EngineChanged(50_000, null))
 
     private fun lines(seconds: List<Int>, events: List<TripEvent> = underSail) = TripRecord(
         Trip(1, 0, null, DataSource.LIVE),

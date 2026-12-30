@@ -45,22 +45,36 @@ data class Sails(val mainsail: Mainsail = Mainsail.DOWN, val headsail: String? =
     }
 }
 
+/** Se usa de a uno. El fuera de borda suele ir junto con las velas. */
+enum class Engine(val label: String) { INBOARD("Motor"), OUTBOARD("Fuera de borda") }
+
 /** Lo que marca el usuario con un toque. */
 sealed interface TripEvent {
     val atMs: Long
 
     data class SailsChanged(override val atMs: Long, val sails: Sails) : TripEvent
-    data class EngineChanged(override val atMs: Long, val on: Boolean) : TripEvent
+    /** @property engine el que quedó en marcha, o null si se apagó. */
+    data class EngineChanged(override val atMs: Long, val engine: Engine?) : TripEvent
     data class Note(override val atMs: Long, val text: String) : TripEvent
 }
 
 /** El aparejo en un momento. Se sale de la amarra a motor y sin velas. */
-data class Rig(val sails: Sails = Sails(), val engineOn: Boolean = true) {
+data class Rig(val sails: Sails = Sails(), val engine: Engine? = Engine.INBOARD) {
+    val engineOn: Boolean get() = engine != null
+
+    /** Solo a vela: lo que se anda con ayuda de un motor no dice nada del barco. */
     val isSailing: Boolean get() = !engineOn && sails.isUp
+
+    val label: String get() = when {
+        engine == null -> sails.label
+        sails.isUp -> "${sails.label} + ${engine.label.lowercase()}"
+        engine == Engine.INBOARD -> "a motor"
+        else -> "con fuera de borda"
+    }
 
     operator fun plus(event: TripEvent): Rig = when (event) {
         is TripEvent.SailsChanged -> copy(sails = event.sails)
-        is TripEvent.EngineChanged -> copy(engineOn = event.on)
+        is TripEvent.EngineChanged -> copy(engine = event.engine)
         is TripEvent.Note -> this
     }
 }
