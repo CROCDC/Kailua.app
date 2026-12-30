@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.trips.SteadyLeg
+import app.kailua.core.domain.trips.TripAis
 import app.kailua.core.domain.trips.TripAnalysis
 import app.kailua.core.domain.trips.TripEvent
 import app.kailua.core.domain.trips.TripExport
@@ -49,6 +50,7 @@ import app.kailua.core.ui.NO_DATA
 import app.kailua.core.ui.NumberStyle
 import app.kailua.core.ui.QuietButton
 import app.kailua.core.ui.SailChoice
+import app.kailua.core.ui.ValueRow
 import app.kailua.core.ui.decimal
 import app.kailua.core.ui.duration
 import app.kailua.core.ui.knots
@@ -88,6 +90,7 @@ internal fun TripDetail(
     Section("Llevármela") { Exports(message, onExport) }
     if (record.trip.endedMs != null) Section("Velas") { SailCorrection(record.events, headsails, onCorrectSails) }
     if (record.events.isNotEmpty()) Section("Lo que pasó") { record.events.forEach { Happened(hour(it.atMs), it.text()) } }
+    Section("AIS") { Ais(analysis.ais) }
     Section("Tramos estables") {
         if (analysis.legs.isEmpty()) {
             Text("Ninguno: hace falta un minuto a vela sin cambiar de rumbo ni de velocidad.")
@@ -168,6 +171,22 @@ private fun Summary(analysis: TripAnalysis) = BoxWithConstraints(Modifier.fillMa
             }
         }
     }
+}
+
+/** Cómo anduvo el AIS en la salida: si escuchó, y si emitió y cada cuánto. */
+@Composable
+private fun Ais(ais: TripAis?) {
+    if (ais == null) {
+        Text("Sin datos del AIS en esta salida.")
+        return
+    }
+    Column {
+        ValueRow("Barcos a la vez", "hasta ${ais.maxHeard}")
+        ValueRow("Emisiones propias", ais.sent.toString())
+        ais.lastSentMs?.let { ValueRow("Última emisión", hour(it)) }
+        ais.silence?.let { ValueRow("Más tiempo sin emitir", "${duration(it.toMs - it.fromMs)}, desde las ${hour(it.fromMs)}") }
+    }
+    if (ais.sent == 0) Text("No emitió, o el multiplexor no pasa las emisiones propias.")
 }
 
 /** La traza sola, sin carta. Llena, a vela; punteada, a motor o sin velas. Un hueco no se dibuja. */

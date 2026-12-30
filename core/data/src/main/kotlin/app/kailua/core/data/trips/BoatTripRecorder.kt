@@ -3,6 +3,7 @@ package app.kailua.core.data.trips
 import android.database.sqlite.SQLiteException
 import app.kailua.core.data.MonotonicClock
 import app.kailua.core.data.everySecond
+import app.kailua.core.domain.AisCheck
 import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.BoatSource
 import app.kailua.core.domain.Measurement
@@ -12,6 +13,7 @@ import app.kailua.core.domain.trips.RecentTrack
 import app.kailua.core.domain.trips.Sample
 import app.kailua.core.domain.trips.TripRecorder
 import app.kailua.core.domain.trips.TripRepository
+import app.kailua.core.nmea.GeoPoint
 import javax.inject.Inject
 
 /** Graba la salida en curso. Si Android mata la app, al volver sigue la misma. */
@@ -25,8 +27,14 @@ internal class BoatTripRecorder @Inject constructor(
     private val log: AppLog,
 ) : TripRecorder {
     private var failing = false
+    private var lastTransmission: AisCheck.Transmission? = null
 
-    override suspend fun run(): Nothing = monotonic.everySecond {
+    override suspend fun run(): Nothing {
+        lastTransmission = boat.session.value.diagnostics.ais.lastTransmission
+        monotonic.everySecond { recordOrLog() }
+    }
+
+    private suspend fun recordOrLog() {
         try {
             record()
             if (failing) log.event("La salida se vuelve a grabar")
@@ -40,9 +48,10 @@ internal class BoatTripRecorder @Inject constructor(
 
     private suspend fun record() {
         val session = boat.session.value
+        val sent = newTransmission(session)
         val trip = dao.current()
         if (trip == null) {
-            session.sample(clock.nowMs()).takeUnless { it.isEmpty() }?.let { recent.add(session.source, it) }
+            session.sample(clock.nowMs(), sent)?.let { recent.add(session.source, it) }
             return
         }
         val lastMs = dao.lastSample(trip.id)?.atMs ?: trip.startedMs
@@ -54,23 +63,32 @@ internal class BoatTripRecorder @Inject constructor(
         }
         // Lo simulado no se mezcla con lo navegado, ni al revés.
         if (session.source.name != trip.source) return
-        val sample = session.sample(nowMs)
-        if (!sample.isEmpty()) dao.insert(sample.toRow(trip.id))
+        session.sample(nowMs, sent)?.let { dao.insert(it.toRow(trip.id)) }
     }
 
-    private fun BoatSession.sample(atMs: Long): Sample {
+    /** Dónde emitió el AIS desde la vez pasada, o null. */
+    private fun newTransmission(session: BoatSession): GeoPoint? {
+        val last = session.diagnostics.ais.lastTransmission
+        return last?.position.takeIf { last != lastTransmission }.also { lastTransmission = last }
+    }
+
+    /** Null si no hay nada que guardar. */
+    private fun BoatSession.sample(atMs: Long, aisSent: GeoPoint?): Sample? {
         fun <T : Any> Measurement<T>?.fresh(): T? = this?.takeUnless(boat::isStale)?.value
-        return Sample(
+        val ais = diagnostics.ais
+        val sample = Sample(
             atMs = atMs,
             position = boat.position.fresh(),
             sogKnots = boat.sog.fresh(),
             cogDeg = boat.cog.fresh(),
             awaDeg = boat.awa.fresh()?.let { normalize180(it - alignmentDeg) },
             awsKnots = boat.aws.fresh(),
+            aisSent = aisSent,
         )
+        // Lo escuchado hace un rato no alcanza: sin conexión llenaría la salida de muestras vacías.
+        if (sample == Sample(atMs)) return null
+        return if (ais.heard == 0 && ais.ownReports == 0) sample else sample.copy(aisHeard = ais.heardLately(nowMs))
     }
-
-    private fun Sample.isEmpty() = this == Sample(atMs)
 
     companion object {
         /** Tanto tiempo sin datos es que se olvidó de terminarla. */

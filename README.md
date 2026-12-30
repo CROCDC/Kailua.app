@@ -69,6 +69,10 @@ proceso, que recién actualizada puede tener los de la versión anterior, y si n
 
 Del AIS solo se mira si anda, en Barco: cuántos barcos escuchó y cuántas veces emitió. Un `VDO` cuenta
 como emisión si trae canal de radio; sin canal es solo la posición que el equipo informa por el cable.
+Cada salida guarda dónde y cuándo emitió, y cuántos barcos se escuchaban.
+
+Los crashes quedan en el registro de la app, y además se copian a Descargas: si se cae apenas abre no se
+llega a esa pantalla.
 
 Cada versión nueva de la base necesita su migración y su test: los esquemas están en
 `core/data/schemas`.

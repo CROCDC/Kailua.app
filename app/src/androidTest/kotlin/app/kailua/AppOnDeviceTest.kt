@@ -175,7 +175,7 @@ class AppOnDeviceTest {
         scrollTo("Terminar salida").click() // en una pantalla chica queda más abajo
         find("Empezar salida")
         scrollTo("SIMULADA").click() // toda la tarjeta abre la salida
-        find("Llevármela")
+        find("no cuenta para tu barco") // el detalle; lo demás queda más abajo
         scrollTo("Traza GPX").click()
         checkNotNull(device.wait(Until.findObject(By.pkg(Pattern.compile("android|.*intentresolver"))), 15_000)) { "No ofrece compartir" }
         device.pressBack()

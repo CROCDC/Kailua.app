@@ -35,15 +35,22 @@ internal fun TripSummary.toColumns() = SummaryColumns(
 
 internal fun SampleRow.toSample() = Sample(
     atMs = atMs,
-    position = if (latitude != null && longitude != null) GeoPoint(latitude, longitude) else null,
+    position = place(latitude, longitude),
     sogKnots = sogKnots,
     cogDeg = cogDeg,
     awaDeg = awaDeg,
     awsKnots = awsKnots,
+    aisHeard = aisHeard,
+    aisSent = place(aisSentLatitude, aisSentLongitude),
 )
 
-internal fun Sample.toRow(tripId: Long) =
-    SampleRow(tripId, atMs, position?.latitude, position?.longitude, sogKnots, cogDeg, awaDeg, awsKnots)
+private fun place(latitude: Double?, longitude: Double?) =
+    if (latitude != null && longitude != null) GeoPoint(latitude, longitude) else null
+
+internal fun Sample.toRow(tripId: Long) = SampleRow(
+    tripId, atMs, position?.latitude, position?.longitude, sogKnots, cogDeg, awaDeg, awsKnots,
+    aisHeard, aisSent?.latitude, aisSent?.longitude,
+)
 
 internal fun EventRow.toEvent(): TripEvent = when (kind) {
     SAILS -> TripEvent.SailsChanged(atMs, Sails(Mainsail.valueOf(mainsail!!), headsail))
