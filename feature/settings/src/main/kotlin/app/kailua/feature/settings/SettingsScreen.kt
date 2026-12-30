@@ -35,6 +35,7 @@ import app.kailua.core.domain.update.Release
 import app.kailua.core.domain.update.UpdateProgress
 import app.kailua.core.domain.update.UpdateStatus
 import app.kailua.core.ui.Toggle
+import app.kailua.core.ui.rememberUpdateAction
 import app.kailua.core.ui.sideAngle
 import app.kailua.core.ui.updateText
 
@@ -67,7 +68,7 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
                 viewModel::setNight,
                 viewModel::setFullBrightness,
                 viewModel::checkForUpdate,
-                viewModel::update,
+                rememberUpdateAction(viewModel::update),
             ),
         )
     }

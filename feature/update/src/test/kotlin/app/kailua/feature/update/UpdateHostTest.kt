@@ -17,6 +17,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
 class UpdateHostTest {
@@ -29,6 +31,7 @@ class UpdateHostTest {
     private val newer = Release(9, "https://apk")
 
     private fun start(latest: Release?) {
+        shadowOf(RuntimeEnvironment.getApplication().packageManager).setCanRequestPackageInstalls(true)
         val viewModel = UpdateViewModel(CheckForUpdate(installed) { latest }, updater)
         compose.setContent { KailuaTheme(night = false) { UpdateHost(viewModel) } }
     }

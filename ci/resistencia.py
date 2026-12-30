@@ -214,9 +214,13 @@ def memory_mb():
 
 
 def prepare(apk):
-    adb("root")
-    adb("wait-for-device")
-    time.sleep(3)
+    def is_root():  # recién prendido, el emulador corta la conexión sin contestar
+        adb("wait-for-device")
+        adb("root", check=False)
+        adb("wait-for-device")
+        return shell("id -u", check=False) == "0"
+
+    wait_for("el emulador da acceso de administrador", is_root, 60)
     here = "-d 192.168.4.1 -p tcp --dport 10110"
     shell(f"iptables -t nat -A OUTPUT {here} -j DNAT --to-destination 10.0.2.2:{PORT}")
     adb("uninstall", APP, check=False)
