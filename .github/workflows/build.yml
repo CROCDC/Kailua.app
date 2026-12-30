@@ -71,6 +71,7 @@ jobs:
           path: app/build/reports/androidTests
 
   # El APK que se publica, una navegación entera: pantalla apagada, cortes y la app muerta.
+  # Acá, con 3 minutos de pantalla apagada. La de una hora se corre a mano: está en el README.
   endurance:
     name: Resistencia en Android ${{ matrix.android.version }}
     runs-on: ubuntu-latest
@@ -102,8 +103,6 @@ jobs:
             cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/versiones/kailua-$build.apk"
           done
       - uses: reactivecircus/android-emulator-runner@v2
-        env:
-          MINUTES: ${{ github.ref == 'refs/heads/main' && 60 || 3 }}
         with:
           api-level: ${{ matrix.android.api }}
           target: google_apis
@@ -111,7 +110,7 @@ jobs:
           disable-animations: true
           script: |
             python3 ci/actualizacion.py "$RUNNER_TEMP/versiones"
-            python3 ci/resistencia.py "$RUNNER_TEMP/kailua.apk" --minutes "$MINUTES"
+            python3 ci/resistencia.py "$RUNNER_TEMP/kailua.apk"
 
   apk:
     name: APK
