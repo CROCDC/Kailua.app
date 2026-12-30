@@ -30,7 +30,7 @@ fun UpdateHost(viewModel: UpdateViewModel = hiltViewModel()) {
     val progress by viewModel.progress.collectAsStateWithLifecycle()
     val update = rememberUpdateAction(viewModel::update)
     offer?.let { UpdateDialog(it, onUpdate = { update(it) }, onDismiss = viewModel::notNow) }
-    UpdateBanner(progress, onRetry = update)
+    UpdateBanner(progress, onRetry = update, onConfirm = viewModel::confirm)
 }
 
 @Composable
@@ -48,7 +48,7 @@ private fun UpdateDialog(release: Release, onUpdate: () -> Unit, onDismiss: () -
 )
 
 @Composable
-private fun UpdateBanner(progress: UpdateProgress, onRetry: (Release) -> Unit) {
+private fun UpdateBanner(progress: UpdateProgress, onRetry: (Release) -> Unit, onConfirm: () -> Unit) {
     val text = progress.updateText() ?: return
     Row(
         modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 16.dp, vertical = 6.dp),
@@ -57,5 +57,6 @@ private fun UpdateBanner(progress: UpdateProgress, onRetry: (Release) -> Unit) {
     ) {
         Text(text, Modifier.weight(1f), fontWeight = FontWeight.Bold)
         if (progress is UpdateProgress.Failed) TextButton(onClick = { onRetry(progress.release) }) { Text("Reintentar") }
+        if (progress is UpdateProgress.WaitingForConfirmation) TextButton(onClick = onConfirm) { Text("Confirmar") }
     }
 }

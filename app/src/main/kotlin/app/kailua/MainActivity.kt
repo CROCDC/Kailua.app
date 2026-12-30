@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
             } else {
                 askToRunUnrestricted()
             }
-            connection.start()
+            if (!intent.getBooleanExtra(STAY_DISCONNECTED, false)) connection.start()
         }
         setContent {
             // Hasta leer los ajustes no se dibuja nada: de noche, un destello blanco encandila.
@@ -91,5 +91,10 @@ class MainActivity : ComponentActivity() {
     private fun systemBars(night: Boolean): SystemBarStyle {
         val clear = Color.TRANSPARENT
         return if (night) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, clear)
+    }
+
+    companion object {
+        /** Abrirla conecta sola, salvo que vuelva de actualizarse y estuviera desconectada. */
+        const val STAY_DISCONNECTED = "seguir-desconectada"
     }
 }

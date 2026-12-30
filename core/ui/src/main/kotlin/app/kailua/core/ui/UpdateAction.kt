@@ -8,7 +8,8 @@ import androidx.activity.result.contract.ActivityResultContracts.StartActivityFo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import app.kailua.core.domain.update.Release
@@ -21,7 +22,8 @@ import app.kailua.core.domain.update.Release
 fun rememberUpdateAction(update: (Release) -> Unit): (Release) -> Unit {
     val context = LocalContext.current
     fun allowed() = context.packageManager.canRequestPackageInstalls()
-    var asked by remember { mutableStateOf<Release?>(null) }
+    // Hay equipos que cierran la app al darle el permiso: al volver tiene que seguir igual.
+    var asked by rememberSaveable(stateSaver = releaseSaver) { mutableStateOf<Release?>(null) }
     val ask = rememberLauncherForActivityResult(StartActivityForResult()) {
         val release = asked
         asked = null
@@ -36,3 +38,8 @@ fun rememberUpdateAction(update: (Release) -> Unit): (Release) -> Unit {
         }
     }
 }
+
+private val releaseSaver = listSaver<Release?, Any?>(
+    save = { release -> release?.let { listOf(it.build, it.url, it.sha256) }.orEmpty() },
+    restore = { (build, url, sha256) -> Release(build as Int, url as String, sha256 as String?) },
+)

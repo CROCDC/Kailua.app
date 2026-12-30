@@ -5,6 +5,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -71,11 +72,28 @@ class UpdateActionTest {
         assertEquals(listOf(release), updates)
     }
 
+    /** Hay equipos que cierran la app al cambiarle ese permiso. */
+    @Test
+    fun `si Android la cierra mientras se da el permiso, al volver sigue`() {
+        allow(false)
+        val restore = StateRestorationTester(compose)
+        restore.setContent {
+            val update = rememberUpdateAction { updates += it }
+            Button(onClick = { update(release) }) { Text("Actualizar") }
+        }
+        tap()
+        restore.emulateSavedInstanceStateRestore()
+        allow(true)
+        comeBack()
+        assertEquals(listOf(release), updates)
+    }
+
     @Test
     fun `cada paso se cuenta en palabras`() {
         assertNull(UpdateProgress.Idle.updateText())
         assertEquals("Descargando el build 9: 40 %", UpdateProgress.Downloading(release, 40).updateText())
-        assertEquals("Instalando el build 9…", UpdateProgress.Installing(release).updateText())
+        assertEquals("Instalando el build 9. La app se cierra un momento.", UpdateProgress.Installing(release).updateText())
+        assertEquals("Android pide que confirmes el build 9.", UpdateProgress.WaitingForConfirmation(release).updateText())
         assertEquals("No se pudo actualizar: se canceló.", UpdateProgress.Failed(release, "se canceló").updateText())
         assertEquals(
             "Build 9 descargado. Se instala cuando te desconectes del barco.",

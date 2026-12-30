@@ -1,8 +1,11 @@
 package app.kailua
 
 import android.content.Context
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import app.kailua.core.data.update.ReleaseApi
 import app.kailua.core.domain.Connection
+import app.kailua.core.domain.update.AppVisibility
 import app.kailua.core.domain.update.InstalledVersion
 import dagger.Module
 import dagger.Provides
@@ -19,6 +22,9 @@ object AppModule {
         override fun start() = BoatService.start(context)
         override fun stop() = BoatService.stop(context)
     }
+
+    @Provides
+    fun visibility() = AppVisibility { ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }
 
     @Provides
     fun installedVersion() = InstalledVersion(

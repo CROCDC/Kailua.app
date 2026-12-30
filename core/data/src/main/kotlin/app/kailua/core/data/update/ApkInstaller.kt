@@ -20,9 +20,13 @@ import javax.inject.Inject
 import kotlin.coroutines.resume
 
 internal fun interface ApkInstaller {
-    /** Si sale bien no vuelve: Android reinicia la app. */
+    /**
+     * Si sale bien no vuelve: Android cierra la app.
+     *
+     * @param onConfirm recibe cómo volver a mostrar la confirmación de Android, cuando la pide.
+     */
     @Throws(IOException::class)
-    suspend fun install(apk: File)
+    suspend fun install(apk: File, onConfirm: (show: () -> Unit) -> Unit)
 }
 
 /**
@@ -35,9 +39,9 @@ internal class SystemApkInstaller @Inject constructor(
 
     private val installer = context.packageManager.packageInstaller
 
-    override suspend fun install(apk: File) {
+    override suspend fun install(apk: File, onConfirm: (show: () -> Unit) -> Unit) {
         val id = withContext(Dispatchers.IO) { stage(apk) }
-        val problem = commit(id)
+        val problem = commit(id, onConfirm)
         if (problem != null) throw IOException(problem)
     }
 
@@ -60,14 +64,16 @@ internal class SystemApkInstaller @Inject constructor(
     }
 
     /** @return qué salió mal, o null. */
-    private suspend fun commit(id: Int): String? = suspendCancellableCoroutine { continuation ->
+    private suspend fun commit(id: Int, onConfirm: (show: () -> Unit) -> Unit): String? = suspendCancellableCoroutine { continuation ->
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(received: Context, intent: Intent) {
                 if (!intent.hasExtra(PackageInstaller.EXTRA_STATUS)) return // no es una respuesta
                 val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
                 if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-                    IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
-                        ?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    val screen = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java) ?: return
+                    val show = { context.startActivity(screen.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    onConfirm(show)
+                    show() // con la app atrás Android no la muestra, y no avisa
                     return // falta el resultado
                 }
                 context.unregisterReceiver(this)
