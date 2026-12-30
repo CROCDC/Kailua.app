@@ -1,0 +1,38 @@
+name: Diagnóstico
+on:
+  push:
+    paths: [ci/diagnostico.py, .github/workflows/diagnostico.yml]
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    name: De la 0.5 a la 0.8, Android API ${{ matrix.api }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [33, 35, 36]
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v6
+      - run: yes | "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: |
+          V="$RUNNER_TEMP/versiones"; mkdir -p "$V"
+          git fetch origin main
+          git worktree add "$RUNNER_TEMP/vieja" cf2022f9f30f8568022af5b49e5635aea3620908
+          (cd "$RUNNER_TEMP/vieja" && ./gradlew :app:assembleRelease -PversionCode=5 -PreleaseApi=http://10.0.2.2:8080/release && cp app/build/outputs/apk/release/app-release.apk "$V/kailua-5.apk")
+          ./gradlew :app:assembleRelease -PversionCode=8 -PreleaseApi=http://10.0.2.2:8080/release && cp app/build/outputs/apk/release/app-release.apk "$V/kailua-8.apk"
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: python3 ci/diagnostico.py "$RUNNER_TEMP/versiones"
