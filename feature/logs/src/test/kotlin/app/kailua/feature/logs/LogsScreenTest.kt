@@ -11,10 +11,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import app.kailua.core.data.BoatSession
-import app.kailua.core.data.LinkStatus
-import app.kailua.core.data.RawLine
-import app.kailua.core.data.logs.LogFile
+import app.kailua.core.domain.BoatSession
+import app.kailua.core.domain.LinkStatus
+import app.kailua.core.domain.RawLine
+import app.kailua.core.domain.logs.LogFile
 import app.kailua.core.domain.DataSource
 import app.kailua.core.ui.KailuaTheme
 import org.junit.Assert.assertEquals
@@ -23,7 +23,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.io.File
 import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
@@ -33,8 +32,8 @@ class LogsScreenTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val old = LogFile(File("viejo.txt"), 2_000, 1)
-    private val current = LogFile(File("actual.txt"), 100, 2)
+    private val old = LogFile("viejo.txt", 2_000, 1)
+    private val current = LogFile("actual.txt", 100, 2)
     private fun line(text: String) = RawLine(Instant.EPOCH, text)
 
     private fun show(session: BoatSession, logs: LogsState = LogsState(), actions: LogsActions = LogsActions()) =
@@ -85,7 +84,7 @@ class LogsScreenTest {
 
     @Test
     fun `el que se esta grabando no se borra ni se reproduce`() {
-        show(BoatSession(recording = current.file), LogsState(listOf(current, old)))
+        show(BoatSession(recording = current.name), LogsState(listOf(current, old)))
         compose.onNode(hasText("grabando", substring = true)).assertIsDisplayed()
         compose.onAllNodesWithText("Descargar").assertCountEquals(2)
         compose.onAllNodesWithText("Borrar").assertCountEquals(1)

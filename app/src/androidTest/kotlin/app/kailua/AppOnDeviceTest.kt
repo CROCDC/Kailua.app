@@ -13,7 +13,6 @@ import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
-import app.kailua.core.data.DataModule
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -45,7 +44,7 @@ class AppOnDeviceTest {
             "${MediaColumns.DISPLAY_NAME} = ?",
             arrayOf(logName),
         )
-        File(app.filesDir, "${DataModule.LOGS_DIR}/$logName").delete()
+        File(app.filesDir, "registros/$logName").delete()
     }
 
     private fun launchApp() = app.startActivity(
@@ -87,7 +86,7 @@ class AppOnDeviceTest {
     @Test
     fun elRegistroLlegaEnteroADescargas() {
         val content = "2026-12-26 15:00:00.000 \$WIMWV,45,R,6.2,M,A*0B\n"
-        File(app.filesDir, DataModule.LOGS_DIR).apply { mkdirs() }.resolve(logName).run {
+        File(app.filesDir, "registros").apply { mkdirs() }.resolve(logName).run {
             writeText(content)
             setLastModified(System.currentTimeMillis() + 60_000) // primero en la lista
         }

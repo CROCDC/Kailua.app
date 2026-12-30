@@ -36,13 +36,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.kailua.core.data.BoatSession
-import app.kailua.core.data.LinkStatus
-import app.kailua.core.data.RawLine
-import app.kailua.core.data.logs.LogFile
+import app.kailua.core.domain.BoatSession
+import app.kailua.core.domain.LinkStatus
+import app.kailua.core.domain.RawLine
+import app.kailua.core.domain.logs.LogFile
 import app.kailua.core.domain.DataSource
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -62,7 +62,7 @@ fun LogsRoute(viewModel: LogsViewModel = hiltViewModel()) {
     val session by viewModel.session.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val picker = rememberLauncherForActivityResult(OpenDocument()) { uri -> uri?.let(viewModel::import) }
+    val picker = rememberLauncherForActivityResult(OpenDocument()) { uri -> uri?.let { viewModel.import(it.toString()) } }
     // Al entrar, y cada vez que empieza o termina una grabación.
     LaunchedEffect(session.recording) { viewModel.refresh() }
     LogsScreen(
@@ -70,7 +70,7 @@ fun LogsRoute(viewModel: LogsViewModel = hiltViewModel()) {
         logs = state,
         actions = LogsActions(
             download = viewModel::download,
-            share = context::shareLog,
+            share = { context.shareLog(viewModel.shareUri(it)) },
             delete = viewModel::delete,
             replay = viewModel::replay,
             stopReplay = viewModel::stopReplay,
@@ -79,11 +79,10 @@ fun LogsRoute(viewModel: LogsViewModel = hiltViewModel()) {
     )
 }
 
-private fun Context.shareLog(log: LogFile) {
-    val uri = FileProvider.getUriForFile(this, "$packageName.registros", log.file)
+private fun Context.shareLog(uri: String) {
     val send = Intent(Intent.ACTION_SEND)
         .setType("text/plain")
-        .putExtra(Intent.EXTRA_STREAM, uri)
+        .putExtra(Intent.EXTRA_STREAM, uri.toUri())
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     startActivity(Intent.createChooser(send, "Compartir el registro"))
 }
@@ -145,7 +144,7 @@ private fun SavedLogs(session: BoatSession, logs: LogsState, actions: LogsAction
             }
         }
         items(logs.files, key = { it.name }) { log ->
-            SavedLog(log, isRecording = log.file == session.recording, actions, onDelete = { deleting = log })
+            SavedLog(log, isRecording = log.name == session.recording, actions, onDelete = { deleting = log })
         }
     }
     deleting?.let { log ->

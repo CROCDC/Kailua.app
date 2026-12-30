@@ -1,8 +1,9 @@
 package app.kailua
 
 import android.content.Context
-import app.kailua.core.data.Connection
-import app.kailua.core.data.update.InstalledVersion
+import app.kailua.core.data.update.ReleaseApi
+import app.kailua.core.domain.Connection
+import app.kailua.core.domain.update.InstalledVersion
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -24,9 +25,11 @@ object AppModule {
         name = BuildConfig.VERSION_NAME,
         build = BuildConfig.VERSION_CODE,
         commit = BuildConfig.GIT_SHA,
-        releaseApi = "https://api.github.com/repos/$REPO/releases/tags/$RELEASE_TAG",
-        releasePage = "https://github.com/$REPO/releases/tag/$RELEASE_TAG",
+        downloadPage = "https://github.com/$REPO/releases/tag/$RELEASE_TAG",
     )
+
+    @Provides
+    fun releaseApi() = ReleaseApi("https://api.github.com/repos/$REPO/releases/tags/$RELEASE_TAG")
 
     private const val REPO = "CROCDC/Kailua.app"
 

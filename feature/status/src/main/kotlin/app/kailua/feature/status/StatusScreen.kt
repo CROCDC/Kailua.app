@@ -22,8 +22,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.kailua.core.data.BoatSession
-import app.kailua.core.data.LinkStatus
+import app.kailua.core.domain.BoatSession
+import app.kailua.core.domain.LinkStatus
 import app.kailua.core.domain.BoatState
 import app.kailua.core.ui.ReadingRow
 import app.kailua.core.ui.bearing

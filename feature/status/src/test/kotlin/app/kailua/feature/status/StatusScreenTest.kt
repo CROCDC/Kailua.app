@@ -5,10 +5,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import app.kailua.core.data.BoatSession
-import app.kailua.core.data.RawLine
-import app.kailua.core.data.source.CloseCause
-import app.kailua.core.data.source.SourceEvent
+import app.kailua.core.domain.BoatSession
+import app.kailua.core.domain.RawLine
+import app.kailua.core.domain.CloseCause
+import app.kailua.core.domain.SourceEvent
 import app.kailua.core.domain.AnemometerStatus
 import app.kailua.core.domain.DataSource
 import app.kailua.core.testing.FIX
@@ -21,7 +21,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.io.File
 import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
@@ -84,7 +83,7 @@ class StatusScreenTest {
         val simulated = session(SourceEvent.Connected, source = DataSource.SIMULATOR)
         assertEquals("simular no es estar conectado", "Sin conexión al barco", simulated.linkTitle())
         assertEquals(null, simulated.linkHint())
-        assertEquals("Grabando el registro.", session(SourceEvent.Connected).copy(recording = File("a")).linkHint())
+        assertEquals("Grabando el registro.", session(SourceEvent.Connected).copy(recording = "a").linkHint())
     }
 
     @Test

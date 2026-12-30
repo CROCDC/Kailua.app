@@ -1,7 +1,5 @@
-package app.kailua.core.data
+package app.kailua.core.domain
 
-import app.kailua.core.data.source.CloseCause
-import app.kailua.core.domain.AnemometerCheck
 import app.kailua.core.nmea.NmeaParser
 import app.kailua.core.nmea.ParseResult
 import app.kailua.core.nmea.PositionFix

@@ -13,7 +13,7 @@ import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import app.kailua.core.data.BoatRepository
+import app.kailua.core.domain.BoatRepository
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 

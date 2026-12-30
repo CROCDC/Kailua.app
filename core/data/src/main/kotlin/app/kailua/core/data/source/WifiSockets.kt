@@ -17,7 +17,7 @@ import javax.net.SocketFactory
  * Usa la WiFi a la que ya está conectado el equipo. No sirve pedir una red puntual con
  * `WifiNetworkSpecifier`: esa conexión es privada de la app y dejaría afuera a Navionics.
  */
-fun wifiSockets(context: Context): Flow<SocketFactory?> = callbackFlow {
+internal fun wifiSockets(context: Context): Flow<SocketFactory?> = callbackFlow {
     val manager = context.getSystemService(ConnectivityManager::class.java)
     var current: Network? = null
     val callback = object : ConnectivityManager.NetworkCallback() {

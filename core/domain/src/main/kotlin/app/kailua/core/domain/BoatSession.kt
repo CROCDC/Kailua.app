@@ -1,13 +1,7 @@
-package app.kailua.core.data
+package app.kailua.core.domain
 
-import app.kailua.core.data.source.CloseCause
-import app.kailua.core.data.source.SourceEvent
-import app.kailua.core.domain.BoatComputer
-import app.kailua.core.domain.BoatState
-import app.kailua.core.domain.DataSource
 import app.kailua.core.nmea.NmeaParser
 import app.kailua.core.nmea.ParseResult
-import java.io.File
 import java.time.Instant
 
 enum class LinkStatus { DISCONNECTED, WAITING_WIFI, CONNECTING, CONNECTED, RETRYING }
@@ -25,8 +19,8 @@ data class BoatSession(
     val alignmentDeg: Double = 0.0,
     val diagnostics: Diagnostics = Diagnostics(startedMs = nowMs),
     val lines: List<RawLine> = emptyList(),
-    /** El registro que se está grabando. Lo simulado y lo reproducido no se graba. */
-    val recording: File? = null,
+    /** Nombre del registro que se está grabando. Lo simulado y lo reproducido no se graba. */
+    val recording: String? = null,
     private val computer: BoatComputer = BoatComputer(source),
 ) {
     val boat: BoatState = computer.stateAt(nowMs, alignmentDeg)

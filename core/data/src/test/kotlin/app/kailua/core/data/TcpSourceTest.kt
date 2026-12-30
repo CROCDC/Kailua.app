@@ -1,7 +1,7 @@
 package app.kailua.core.data
 
-import app.kailua.core.data.source.CloseCause
-import app.kailua.core.data.source.SourceEvent
+import app.kailua.core.domain.CloseCause
+import app.kailua.core.domain.SourceEvent
 import app.kailua.core.data.source.TcpSource
 import app.kailua.core.data.source.TcpTimings
 import app.kailua.core.testing.FIX

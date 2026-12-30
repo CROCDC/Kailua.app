@@ -16,21 +16,32 @@ NMEA 0183 que reparte el gateway WiFi de a bordo. Solo escucha: nunca le escribe
 
 Qué probar en el barco: [docs/prueba-a-bordo.md](docs/prueba-a-bordo.md).
 
-## Módulos
+## Arquitectura
+
+Las dependencias apuntan siempre al dominio. Las pantallas no conocen los datos: `app` une cada
+contrato con su implementación, con Hilt.
+
+```
+feature:*  ──►  core:domain  ◄──  core:data
+    └──►  core:ui  ──►┘             ▲
+                  app  ─────────────┘  (une todo)
+```
 
 | Módulo | Qué es |
 |---|---|
 | `core:nmea` | Parser y escritor NMEA 0183. Kotlin puro |
-| `core:domain` | Viento real, ángulos, vencimiento de datos, chequeo del anemómetro, simulador. Kotlin puro |
-| `core:data` | Fuentes (TCP, reproducción, simulador), estado del barco, registros, ajustes, actualización |
+| `core:domain` | Estado del barco, cálculos, contratos de los repositorios y casos de uso. Kotlin puro |
+| `core:data` | Implementa los contratos: gateway, reproducción, simulador, registros, ajustes, GitHub |
 | `core:ui` | Tema, formatos y componentes compartidos |
-| `core:testing` | Gateway falso para los tests |
-| `feature:*` | Una pantalla cada uno: `status`, `logs`, `settings` |
+| `core:testing` | Gateway y repositorios falsos para los tests |
+| `feature:*` | Una pantalla cada uno, con su ViewModel |
 | `app` | Navegación, servicio y armado |
 | `build-logic` | Plugins de convención de Gradle |
 
-Todo lo que se sabe del barco está en `BoatRepository.session`. Ningún otro módulo abre sockets
-ni interpreta frases. Un dato vencido no existe en ese estado, así que no se puede mostrar.
+Todo lo que se sabe del barco está en `BoatSource.session`. Ningún otro módulo abre sockets ni
+interpreta frases. Un dato vencido no existe en ese estado, así que no se puede mostrar.
+
+Un caso de uso existe si tiene algo que decidir o coordinar; si no, el ViewModel usa el contrato.
 
 Sumar un módulo: crear `feature/x` con el plugin `kailua.feature`, incluirlo en
 `settings.gradle.kts` y agregarlo a `Destination` en `Home.kt`.
@@ -41,7 +52,7 @@ JDK 21 y SDK de Android (`sdk.dir` en `local.properties` o `ANDROID_HOME`).
 
 ```
 ./gradlew :app:assembleRelease               # APK
-./gradlew test koverLog koverVerify          # tests, con piso de cobertura del 90 %
+./gradlew test koverLog koverVerify          # tests, con piso del 90 % en cada módulo
 ./gradlew :app:connectedDebugAndroidTest     # necesita un equipo o emulador
 ```
 

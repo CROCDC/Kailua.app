@@ -1,6 +1,6 @@
 package app.kailua.core.data
 
-import app.kailua.core.data.source.SourceEvent
+import app.kailua.core.domain.SourceEvent
 import app.kailua.core.data.source.replaySource
 import app.kailua.core.data.source.simulatorSource
 import app.kailua.core.testing.FIX

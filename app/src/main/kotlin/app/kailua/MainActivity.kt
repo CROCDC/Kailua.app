@@ -13,10 +13,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.kailua.core.data.BoatRepository
-import app.kailua.core.data.Connection
-import app.kailua.core.data.settings.Settings
-import app.kailua.core.data.settings.SettingsRepository
+import app.kailua.core.domain.BoatSource
+import app.kailua.core.domain.Connection
+import app.kailua.core.domain.settings.Settings
+import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.ui.KailuaTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -25,7 +25,7 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
 
     @Inject
-    lateinit var repository: BoatRepository
+    lateinit var boat: BoatSource
 
     @Inject
     lateinit var settings: SettingsRepository
@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Kailua(settings: Settings) {
         LaunchedEffect(settings.night) { enableEdgeToEdge(systemBars(settings.night), systemBars(settings.night)) }
-        val session by repository.session.collectAsStateWithLifecycle()
+        val session by boat.session.collectAsStateWithLifecycle()
         KailuaTheme(settings.night) { Home(session.source) }
     }
 
