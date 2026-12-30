@@ -27,6 +27,7 @@ class TripAnalysis(val record: TripRecord, alignmentDeg: Double) {
     val track: List<TrackPoint> = record.track(alignmentDeg)
     val legs: List<SteadyLeg> = track.steadyLegs()
     val summary: TripSummary = summarize()
+    val ais: TripAis? = record.samples.ais()
 
     /** De una en curso, hasta su última muestra. */
     val durationMs: Long get() = (record.trip.endedMs ?: record.samples.lastOrNull()?.atMs ?: record.trip.startedMs) - record.trip.startedMs

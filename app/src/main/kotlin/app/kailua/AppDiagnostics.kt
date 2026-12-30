@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.io.File
 import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
@@ -69,9 +70,22 @@ class AppDiagnostics @Inject constructor(
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             try {
                 log.error("La app se cerró por un error, en ${thread.name}. ${memory()}", error)
+                copyToDownloads()
             } finally {
                 android?.uncaughtException(thread, error) // que la cierre como siempre
             }
+        }
+    }
+
+    /** Si la app se cae apenas abre no se llega a la pantalla del registro. Una por hora: puede caerse en bucle. */
+    private fun copyToDownloads() {
+        val mark = File(context.noBackupFilesDir, "error-copiado")
+        if (System.currentTimeMillis() - mark.lastModified() in 0 until COPY_EVERY_MS) return
+        try {
+            saved.list().firstOrNull()?.let(saved::download)
+            mark.writeText("")
+        } catch (e: Exception) { // ya se está cerrando por otro error: ése es el que importa
+            log.event("No se pudo copiar el registro a Descargas: $e")
         }
     }
 
@@ -122,6 +136,7 @@ class AppDiagnostics @Inject constructor(
 
     private companion object {
         const val MEMORY_EVERY_MS = 10 * 60_000L
+        const val COPY_EVERY_MS = 60 * 60_000L
         const val MAX_STACKS = 30_000
         val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.systemDefault())
     }

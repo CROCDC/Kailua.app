@@ -6,6 +6,7 @@ import app.kailua.core.data.logs.Downloads
 import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.trips.ExportedTrip
 import app.kailua.core.domain.trips.GAP_MS
+import app.kailua.core.domain.trips.TrackPoint
 import app.kailua.core.domain.trips.Trip
 import app.kailua.core.domain.trips.TripAnalysis
 import app.kailua.core.domain.trips.TripEvent
@@ -62,7 +63,7 @@ internal fun TripAnalysis.lines(format: TripExport): Sequence<String> = when (fo
 
 private fun TripAnalysis.gpx(): Sequence<String> = sequence {
     yield("""<?xml version="1.0" encoding="UTF-8"?>""")
-    yield("""<gpx version="1.1" creator="Kailua" xmlns="http://www.topografix.com/GPX/1/1">""")
+    yield("""<gpx version="1.1" creator="Kailua" xmlns="http://www.topografix.com/GPX/1/1" xmlns:tp="$GARMIN" xmlns:k="$KAILUA">""")
     val points = track.filter { it.sample.position != null }
     for (event in record.events) {
         // Donde estaba el barco al marcarlo.
@@ -81,15 +82,31 @@ private fun TripAnalysis.gpx(): Sequence<String> = sequence {
         previousMs = point.sample.atMs
         yield(
             """<trkpt lat="${position.latitude.text(6)}" lon="${position.longitude.text(6)}">""" +
-                "<time>${point.sample.atMs.utc()}</time></trkpt>",
+                "<time>${point.sample.atMs.utc()}</time>${point.extensions()}</trkpt>",
         )
     }
     yield("</trkseg></trk>")
     yield("</gpx>")
 }
 
+private const val GARMIN = "http://www.garmin.com/xmlschemas/TrackPointExtension/v2"
+private const val KAILUA = "https://github.com/CROCDC/Kailua.app"
+
+/** Velocidad y rumbo como los escribe Garmin, que es lo que más programas leen. Lo demás, propio. */
+private fun TrackPoint.extensions(): String {
+    fun tag(name: String, value: String) = if (value.isEmpty()) "" else "<$name>$value</$name>"
+    val garmin = tag("tp:speed", sample.sogKnots?.let { it * METERS_PER_MILE / 3600 }.text(2)) + tag("tp:course", sample.cogDeg.text(1))
+    val own = tag("k:aws_kn", sample.awsKnots.text(1)) + tag("k:awa_crudo_grados", sample.awaDeg.text(0)) +
+        tag("k:tws_est_kn", trueWind?.speedKnots.text(1)) + tag("k:twa_est_grados", trueWind?.angleDeg.text(0)) +
+        tag("k:twd_est_grados", trueWind?.directionDeg.text(0)) +
+        tag("k:ais_barcos", sample.aisHeard?.toString().orEmpty()) + tag("k:ais_emitio", if (sample.aisSent != null) "si" else "")
+    return tag("extensions", tag("tp:TrackPointExtension", garmin) + own)
+}
+
+private const val METERS_PER_MILE = 1852.0
+
 private fun TripAnalysis.samplesCsv(): Sequence<String> = sequence {
-    yield("hora_utc,latitud,longitud,sog_kn,cog_grados,awa_crudo_grados,aws_kn,tws_est_kn,twa_est_grados,twd_est_grados,vmg_est_kn,velas,motor")
+    yield("hora_utc,latitud,longitud,sog_kn,cog_grados,awa_crudo_grados,aws_kn,tws_est_kn,twa_est_grados,twd_est_grados,vmg_est_kn,velas,motor,ais_barcos_10_min,ais_emitio_latitud,ais_emitio_longitud")
     for (point in track) {
         val sample = point.sample
         val wind = point.trueWind
@@ -99,6 +116,7 @@ private fun TripAnalysis.samplesCsv(): Sequence<String> = sequence {
                 sample.sogKnots.text(1), sample.cogDeg.text(1), sample.awaDeg.text(0), sample.awsKnots.text(1),
                 wind?.speedKnots.text(1), wind?.angleDeg.text(0), wind?.directionDeg.text(0), wind?.vmgKnots.text(1),
                 point.rig.sails.label.csv(), if (point.rig.engineOn) "si" else "no",
+                sample.aisHeard?.toString().orEmpty(), sample.aisSent?.latitude.text(6), sample.aisSent?.longitude.text(6),
             ).joinToString(","),
         )
     }

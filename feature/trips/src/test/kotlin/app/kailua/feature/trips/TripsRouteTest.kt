@@ -185,6 +185,7 @@ class TripsRouteTest {
         waitForText("2,0 mn")
         compose.onNodeWithText("Ver").performClick()
         waitForText("Lo que pasó")
+        compose.onNodeWithText("Sin datos del AIS en esta salida.").assertExists()
         compose.onNodeWithContentDescription("Traza, el norte arriba").assertIsDisplayed()
         listOf("A motor10 min", "A vela10 min", "Sin datos5 min").forEach { line ->
             val (label, value) = line.replaceFirst(Regex("(?=\\d)"), "|").split("|")
@@ -222,6 +223,34 @@ class TripsRouteTest {
         compose.waitForIdle()
         assertEquals(listOf("borrar 7"), trips.calls)
         waitForText("Empezar salida")
+    }
+
+    @Test
+    fun `el detalle dice como anduvo el AIS`() {
+        fun open(id: Long, sentAt: Set<Int>) {
+            val record = record(id)
+            trips.records[id] = record.copy(
+                samples = List(601) {
+                    Sample(record.trip.startedMs + it * 1_000L, aisHeard = 4, aisSent = GeoPoint(-34.6, -57.9).takeIf { _ -> it in sentAt })
+                },
+            )
+            trips.finished.value = listOf(TripSummary(record.trip, miles = 2.0))
+        }
+        open(7, sentAt = setOf(60, 360))
+        start()
+        waitForText("2,0 mn")
+        tap("Ver")
+        waitForText("Emisiones propias")
+        compose.onNode(hasText("Barcos a la vez") and hasText("hasta 4")).assertExists()
+        compose.onNode(hasText("Emisiones propias") and hasText("2")).assertExists()
+        compose.onNode(hasText("Última emisión")).assertExists()
+        compose.onNode(hasText("Más tiempo sin emitir") and hasText("5 min, desde las", substring = true)).assertExists()
+        tap("Volver")
+        open(8, sentAt = emptySet())
+        waitForText("Ver")
+        tap("Ver")
+        waitForText("No emitió, o el multiplexor no pasa las emisiones propias.")
+        compose.onAllNodesWithText("Última emisión").assertCountEquals(0)
     }
 
     @Test

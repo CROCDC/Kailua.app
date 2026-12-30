@@ -102,6 +102,19 @@ class AppDiagnosticsTest {
     }
 
     @Test
+    fun `el error se copia a Descargas, una vez por hora aunque se caiga en bucle`() {
+        Thread.setDefaultUncaughtExceptionHandler { _, _ -> }
+        diagnostics.start()
+        fun crash() = Thread.getDefaultUncaughtExceptionHandler()!!.uncaughtException(Thread.currentThread(), IllegalStateException("bug"))
+        log.fails = true
+        crash()
+        logged("No se pudo copiar el registro a Descargas")
+        log.fails = false
+        repeat(5) { crash() }
+        assertEquals(1, log.downloaded.size)
+    }
+
+    @Test
     fun `anota cada corte una vez, aunque reintente, y si no graba`() = runTest {
         val visible = MutableStateFlow(true)
         fun show(session: BoatSession) {
