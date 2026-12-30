@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """La app se actualiza a sí misma en un Android de verdad, contra un GitHub falso.
 
-Navegando descarga pero no instala; al desconectar se instala sola, sin preguntar nada. Si se
-instala sin barco a la vista, después sigue buscándolo. Un APK dañado no se instala.
+Si GitHub no contesta al abrir, insiste. Navegando descarga pero no instala; al desconectar se
+instala sola, sin preguntar nada. Si se instala sin barco a la vista, después sigue buscándolo. Un
+APK dañado no se instala.
 
 Uso: actualizacion.py <carpeta con kailua-1.apk, kailua-2.apk y kailua-3.apk>
 Esos APK se compilan con -PreleaseApi=http://10.0.2.2:8080/release
@@ -26,10 +27,16 @@ class GitHub:
 
     def __init__(self, folder):
         self.folder, self.build, self.digest = Path(folder), 1, None
+        self.failures, self.requests = 0, []
         github = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
+                github.requests.append(f"{time.strftime('%H:%M:%S')} {self.path}")
+                if github.failures > 0:
+                    github.failures -= 1
+                    self.send_error(503)
+                    return
                 body = github.release() if self.path == "/release" else (github.folder / self.path.strip("/")).read_bytes()
                 self.send_response(200)
                 self.send_header("Content-Length", str(len(body)))
@@ -64,6 +71,7 @@ def open_app():
 def updates(gateway, github):
     step("Navegando: descarga, pero no corta la grabación")
     github.publish(2)
+    github.failures = 1  # como si la red todavía estuviera levantando: tiene que insistir
     open_app()
     wait_for("se conectó al barco", lambda: gateway.connections == 1, 60)
     tap("Actualizar")
@@ -119,7 +127,7 @@ def main():
         updates(gateway, github)
     except Exception as error:
         report("Prueba de actualización", error, gateway)
-        print(f"build instalado: {installed()}")
+        print(f"build instalado: {installed()}, pedidos a GitHub: {github.requests}")
         sys.exit(1)
     step("Todo bien")
 

@@ -1,5 +1,6 @@
 package app.kailua.feature.update
 
+import android.os.Looper
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -19,6 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 class UpdateHostTest {
@@ -30,9 +32,11 @@ class UpdateHostTest {
     private val installed = InstalledVersion("0.4", 8, "abc1234", "https://pagina")
     private val newer = Release(9, "https://apk")
 
-    private fun start(latest: Release?) {
+    private var checks = 0
+
+    private fun start(vararg answers: Release?) {
         shadowOf(RuntimeEnvironment.getApplication().packageManager).setCanRequestPackageInstalls(true)
-        val viewModel = UpdateViewModel(CheckForUpdate(installed) { latest }, updater)
+        val viewModel = UpdateViewModel(CheckForUpdate(installed) { answers[minOf(checks++, answers.lastIndex)] }, updater)
         compose.setContent { KailuaTheme(night = false) { UpdateHost(viewModel) } }
     }
 
@@ -61,10 +65,31 @@ class UpdateHostTest {
         assertNoDialog()
     }
 
+    private fun pass(seconds: Long) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(seconds))
+        compose.waitForIdle()
+    }
+
     @Test
-    fun `sin internet no dice nada`() {
+    fun `sin internet no dice nada, y al minuto deja de insistir`() {
         start(null)
         assertNoDialog()
+        pass(60)
+        assertEquals(4, checks)
+        pass(3600)
+        assertEquals(4, checks)
+        assertNoDialog()
+    }
+
+    @Test
+    fun `si la red levanta despues de abrir la app, la ofrece igual`() {
+        start(null, null, newer)
+        pass(10)
+        assertNoDialog()
+        pass(15)
+        compose.onNodeWithText("Build 9", substring = true).assertIsDisplayed()
+        pass(60)
+        assertEquals("con la respuesta alcanza", 3, checks)
     }
 
     @Test
