@@ -61,6 +61,8 @@ private val Shape = RoundedCornerShape(14.dp)
 /**
  * Lo que flota sobre Navionics: el mismo aro del viento que en la app, con la velocidad y el
  * ángulo del aparente en el centro, y abajo el SOG y lo que se haya elegido.
+ *
+ * @param maxWidth el lugar que tiene cuando se lo muestra dentro de la app.
  */
 @Composable
 internal fun Panel(
@@ -69,6 +71,7 @@ internal fun Panel(
     indicators: List<Indicator>,
     onOpenApp: () -> Unit,
     onClose: () -> Unit,
+    maxWidth: Dp = Dp.Infinity,
 ) {
     var minimized by rememberSaveable { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
@@ -82,7 +85,7 @@ internal fun Panel(
         listOf<@Composable (Modifier) -> Unit>({ LargeReading("SOG", boat.sog, boat, it, unit = "kn", format = ::decimal) }) +
             indicators.map { indicator -> { modifier: Modifier -> indicator.content(boat, modifier) } }
     val rows = cells.chunked(2)
-    val width = size.fittedWidth(rows.size)
+    val width = minOf(size.fittedWidth(rows.size), maxWidth)
     Column(frame.width(width).pointerInput(onOpenApp) { detectTapGestures(onDoubleTap = { onOpenApp() }) }) {
         SimulatedBanner(session.source)
         Status(session, onMinimize = { minimized = true }, onClose)

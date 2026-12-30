@@ -1,5 +1,12 @@
 package app.kailua.feature.panel
 
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import app.kailua.core.ui.KailuaTheme
+import app.kailua.core.testing.FakeBoatRepository
+import app.kailua.core.domain.LinkStatus
+import app.kailua.core.domain.BoatSession
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertIsDisplayed
 import android.app.Application
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -29,10 +36,12 @@ class PanelRouteTest {
 
     private val app: Application = RuntimeEnvironment.getApplication()
     private val repository = FakePanelRepository()
+    private val boat = FakeBoatRepository()
     private val viewModel = PanelViewModel(
         repository,
         PanelPermission(app),
         setOf(Indicator("vmg", "VMG") { _, _ -> }, Indicator("tws", "Viento real estimado") { _, _ -> }),
+        boat,
     )
 
     private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
@@ -64,5 +73,18 @@ class PanelRouteTest {
         tap("VMG")
         compose.waitForIdle()
         assertEquals(emptySet<String>(), repository.settings.value.indicators)
+    }
+
+    @Test
+    fun `muestra como queda, sin confundirse con el panel que flota`() {
+        compose.setContent { KailuaTheme(night = false) { PanelRoute(viewModel) } }
+        compose.onNodeWithContentDescription("Muestra del panel").performScrollTo().assertIsDisplayed()
+        boat.session.value = BoatSession(link = LinkStatus.CONNECTED, recording = setOf("a"))
+        tap("VMG")
+        tap("Chico")
+        compose.onNodeWithContentDescription("Muestra del panel").performScrollTo().assertIsDisplayed()
+        // Quien busca la cruz o el botón de minimizar tiene que encontrar solo los del panel de verdad.
+        compose.onAllNodesWithContentDescription("Minimizar").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Cerrar").assertCountEquals(0)
     }
 }
