@@ -1,11 +1,12 @@
-# Prueba a bordo: etapa 1
+# Prueba a bordo: etapas 1 y 2
 
 Unos 20 minutos, con los instrumentos encendidos y la tablet en la WiFi del KC-2W. Si Android
 avisa que esa red no tiene internet, elegir seguir conectado.
 
 ## 1. Datos
 
-Abrir Kailua. Se conecta sola: **Estado** tiene que decir «Conectado al gateway».
+Abrir Kailua. Se conecta sola: arriba tiene que decir «Conectado al gateway · Grabando». El detalle
+está en **Estado**.
 
 - La posición, el SOG y el COG coinciden con los de Navionics.
 - El viento aparente coincide con lo que se ve en el tope del palo, incluida la banda.
@@ -40,3 +41,15 @@ uno: Kailua primero y Navionics después, y al revés (con **Desconectar** y **C
 
 **Registro**, **Descargar**: el archivo queda en Descargas de la tablet. El de una navegación con
 viento sirve para probar en tierra todo lo que sigue.
+
+## 5. Instrumentos
+
+En **Viento**, a pleno sol y desde donde se timonea:
+
+- Se leen de lejos el viento aparente y el SOG, y lo de abajo alcanza de cerca.
+- La flecha llena entra por la banda de la que sopla. La hueca es el viento real estimado: ciñendo
+  queda más abierta que la aparente.
+- Tablet parada, acostada y con la pantalla dividida con Navionics: no se corta nada.
+- De noche, con el tema nocturno: no encandila. La banda de babor es la línea llena; la de estribor,
+  la punteada.
+- La pantalla no se apaga sola mientras está a la vista.

@@ -8,7 +8,7 @@ NMEA 0183 que reparte el gateway WiFi de a bordo. Solo escucha: nunca le escribe
 | Etapa | Qué trae | |
 |---|---|---|
 | 1. Base | Conexión, estado del barco, simulador, registro descargable, actualización | hecha |
-| 2. Instrumentos | Rosa de viento y números grandes | |
+| 2. Instrumentos | Rosa de viento y números grandes | hecha |
 | 3. Panel flotante | Encima de Navionics | |
 | 4. Salidas | Grabación, eventos, resumen, exportar | |
 | 5. Rendimiento | Tramos estables, polar propia, prueba de ajuste | |
