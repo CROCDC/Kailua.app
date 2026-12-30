@@ -37,5 +37,5 @@ fun Socket.sendLines(vararg lines: String) {
 const val WIND = "\$WIMWV,45,R,6.2,M,A*0B"
 const val WIND_PORT = "\$WIMWV,315,R,6.2,M,A*3D"
 const val CALM = "\$WIMWV,206,R,0.0,M,A*3A"
-const val FIX = "\$GNRMC,150000.00,A,3427.416,S,05830.419,W,5.0,90.0,261226,,,A*77"
+const val FIX = "\$GNRMC,150000.00,A,3440.500,S,05755.250,W,5.0,90.0,261226,,,A*77"
 const val NO_FIX = "\$GNRMC,150000.00,V,,,,,,,261226,,,N*64"

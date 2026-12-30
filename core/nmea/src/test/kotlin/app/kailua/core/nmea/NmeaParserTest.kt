@@ -35,10 +35,10 @@ class NmeaParserTest {
 
     @Test
     fun `RMC valido`() {
-        val fix = sentence("\$GNRMC,150000.00,A,3427.416,S,05830.419,W,5.0,90.0,261226,,,A*77") as PositionFix
+        val fix = sentence("\$GNRMC,150000.00,A,3440.500,S,05755.250,W,5.0,90.0,261226,,,A*77") as PositionFix
         assertEquals(LocalDateTime.of(2026, 12, 26, 15, 0), fix.timeUtc)
-        assertEquals(-34.45693, fix.position!!.latitude, 0.000005)
-        assertEquals(-58.50698, fix.position.longitude, 0.000005)
+        assertEquals(-34.675, fix.position!!.latitude, 0.000005)
+        assertEquals(-57.92083, fix.position.longitude, 0.000005)
         assertEquals(5.0, fix.sogKnots!!, 0.0)
         assertEquals(90.0, fix.cogDeg!!, 0.0)
     }
@@ -95,7 +95,7 @@ class NmeaParserTest {
 
     @Test
     fun `el talker no importa`() {
-        assertEquals("RMC", fix("GPRMC,150000.00,A,3427.416,S,05830.419,W,5.0,90.0,261226,,,A").type)
+        assertEquals("RMC", fix("GPRMC,150000.00,A,3440.500,S,05755.250,W,5.0,90.0,261226,,,A").type)
     }
 
     @Test
@@ -144,26 +144,26 @@ class NmeaParserTest {
 
     @Test
     fun `RMC con el barco quieto no trae rumbo`() {
-        val fix = fix("GNRMC,150000.00,A,3427.416,S,05830.419,W,0.1,,261226,,,A")
+        val fix = fix("GNRMC,150000.00,A,3440.500,S,05755.250,W,0.1,,261226,,,A")
         assertEquals(0.1, fix.sogKnots!!, 0.0)
         assertNull(fix.cogDeg)
     }
 
     @Test
     fun `hemisferios norte y este`() {
-        val point = fix("GNRMC,150000,A,3427.416,N,05830.419,E,,,261226,,,A").position!!
-        assertEquals(34.45693, point.latitude, 0.000005)
-        assertEquals(58.50698, point.longitude, 0.000005)
+        val point = fix("GNRMC,150000,A,3440.500,N,05755.250,E,,,261226,,,A").position!!
+        assertEquals(34.675, point.latitude, 0.000005)
+        assertEquals(57.92083, point.longitude, 0.000005)
     }
 
     @Test
     fun `media posicion no es una posicion`() {
         listOf(
-            "GNRMC,150000,A,,S,05830.419,W,5.0,90.0,261226,,,A",
-            "GNRMC,150000,A,3427.416,S,,W,5.0,90.0,261226,,,A",
-            "GNRMC,150000,A,3427.416,X,05830.419,W,5.0,90.0,261226,,,A",
-            "GNRMC,150000,A,3475.000,S,05830.419,W,5.0,90.0,261226,,,A",
-            "GNRMC,150000,A,9900.000,S,05830.419,W,5.0,90.0,261226,,,A",
+            "GNRMC,150000,A,,S,05755.250,W,5.0,90.0,261226,,,A",
+            "GNRMC,150000,A,3440.500,S,,W,5.0,90.0,261226,,,A",
+            "GNRMC,150000,A,3440.500,X,05755.250,W,5.0,90.0,261226,,,A",
+            "GNRMC,150000,A,3475.000,S,05755.250,W,5.0,90.0,261226,,,A",
+            "GNRMC,150000,A,9900.000,S,05755.250,W,5.0,90.0,261226,,,A",
         ).forEach { assertNull(it, fix(it).position) }
     }
 

@@ -13,8 +13,8 @@ class NmeaWriterTest {
         assertEquals("\$WIMWV,45,R,6.2,M,A*0B", NmeaWriter.mwv(45, 6.2))
         assertEquals("\$WIXDR,C,28.4,C,3,P,101009,P,4*4E", NmeaWriter.xdr(28.4, 1010.09))
         assertEquals(
-            "\$GNRMC,150000.00,A,3427.416,S,05830.419,W,5.0,90.0,261226,,,A*77",
-            NmeaWriter.rmc(time, GeoPoint(-(34 + 27.416 / 60), -(58 + 30.419 / 60)), 5.0, 90.0),
+            "\$GNRMC,150000.00,A,3440.500,S,05755.250,W,5.0,90.0,261226,,,A*77",
+            NmeaWriter.rmc(time, GeoPoint(-(34 + 40.5 / 60), -(57 + 55.25 / 60)), 5.0, 90.0),
         )
     }
 

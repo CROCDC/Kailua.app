@@ -109,7 +109,7 @@ class DefaultBoatRepositoryTest {
         }
         val rows = textOf(repository.session.value.recording, "datos").trim().lines()
         assertTrue("$rows", rows.size in 3..4)
-        assertTrue(rows[1], rows[1].contains(",-34.456933,-58.506983,5.0,90.0,12.1,45,9.2,68,158,1.9,"))
+        assertTrue(rows[1], rows[1].contains(",-34.675000,-57.920833,5.0,90.0,12.1,45,9.2,68,158,1.9,"))
     }
 
     @Test

@@ -51,7 +51,7 @@ class LogStoreTest {
         val log = store.record()
         val boat = BoatState(
             nowMs = 5_000,
-            position = at(5_000, GeoPoint(-34.4569333, -58.5069833)),
+            position = at(5_000, GeoPoint(-34.675, -57.9208333)),
             sog = at(5_000, 5.04),
             cog = at(5_000, 90.0),
             aws = at(1_000, 12.0), // 4 s: viejo
@@ -65,7 +65,7 @@ class LogStoreTest {
         assertEquals(
             """
             hora,latitud,longitud,sog_kn,cog_grados,aws_kn,awa_grados,tws_est_kn,twa_est_grados,twd_est_grados,vmg_est_kn,temperatura_c,humedad_pct,presion_hpa
-            2026-12-26T12:00:00.250-03:00,-34.456933,-58.506983,5.0,90.0,,,,,,,,,1010.1
+            2026-12-26T12:00:00.250-03:00,-34.675000,-57.920833,5.0,90.0,,,,,,,,,1010.1
             2026-12-26T12:00:01.250-03:00,,,,,,,,,,,,,
 
             """.trimIndent(),

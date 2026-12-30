@@ -51,7 +51,7 @@ class StatusScreenTest {
             ),
         )
         visible("Conectado al gateway", "Funciona", "✓ Mide la velocidad (máximo 12,1 kn)", "Velocidad (est.)")
-        visible("15:00:00", "34° 27,416' S  58° 30,419' O", "28,4 °C", "1010,1 hPa")
+        visible("15:00:00", "34° 40,500' S  57° 55,250' O", "28,4 °C", "1010,1 hPa")
         visible("MWV  2,0 por segundo", "0 con checksum malo, 1 ilegibles", "Sin cortes")
     }
 

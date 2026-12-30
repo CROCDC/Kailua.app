@@ -31,7 +31,7 @@ class FormatTest {
 
     @Test
     fun `coordenadas en grados y minutos`() {
-        assertEquals("34° 27,416' S  58° 30,419' O", coordinates(GeoPoint(-34.4569333, -58.5069833)))
+        assertEquals("34° 40,500' S  57° 55,250' O", coordinates(GeoPoint(-34.675, -57.9208333)))
         assertEquals("35° 00,000' N  0° 30,000' E", coordinates(GeoPoint(34.9999999, 0.5)))
     }
 }
