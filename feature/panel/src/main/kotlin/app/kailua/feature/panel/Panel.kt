@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.kailua.core.domain.BoatSession
-import app.kailua.core.domain.BoatState
 import app.kailua.core.domain.LinkStatus
 import app.kailua.core.domain.panel.PanelSize
 import app.kailua.core.ui.Indicator
@@ -96,7 +94,6 @@ internal fun Panel(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     row.forEach { cell -> cell(Modifier.weight(1f).fillMaxHeight()) }
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
         }
@@ -104,7 +101,7 @@ internal fun Panel(
 }
 
 /** El alto de cada fila de números, en anchos del panel. */
-private const val ROW_HEIGHT = 0.3f
+private const val ROW_HEIGHT = 0.32f
 
 private val PanelSize.width: Dp
     get() = when (this) {
@@ -117,7 +114,7 @@ private val PanelSize.width: Dp
 @Composable
 private fun PanelSize.fittedWidth(rows: Int): Dp {
     val screen = LocalConfiguration.current
-    return minOf(width, screen.screenWidthDp.dp - 16.dp, (screen.screenHeightDp.dp - 120.dp) / (1 + ROW_HEIGHT * rows))
+    return minOf(width, screen.screenWidthDp.dp - 16.dp, (screen.screenHeightDp.dp - 64.dp) / (1 + ROW_HEIGHT * rows))
 }
 
 /** Lo que anda mal va en un bloque lleno: se nota aunque no se lea. */

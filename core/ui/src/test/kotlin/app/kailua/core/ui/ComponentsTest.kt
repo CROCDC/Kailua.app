@@ -243,7 +243,7 @@ class ComponentsTest {
         compose.onNodeWithText("Chico").assertIsNotSelected().performClick()
         compose.onNodeWithText("Chico").assertIsSelected()
         assertEquals("tocar la elegida no cambia nada", 1, changes)
-        assertEquals(listOf(true, false, false), listOf("Sin mayor", "Génova 1", "Spinnaker").map { it.wrapsWell() })
+        assertEquals(listOf(true, false, false, false), listOf("Sin mayor", "Génova 1", "A motor", "Spinnaker").map { it.wrapsWell() })
     }
 
     @Test

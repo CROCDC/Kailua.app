@@ -224,10 +224,13 @@ internal fun Modifier.tightDigits() = layout { measurable, constraints ->
 private const val DIGITS_TOP = 0.26f / 1.2f
 private const val DIGITS_HEIGHT = 0.9f / 1.2f
 
-internal fun numberWithUnit(text: String, unit: String?, unitColor: Color): AnnotatedString = buildAnnotatedString {
+/** La unidad, en tamaños del número al que acompaña. */
+internal const val UNIT_SIZE = 0.36f
+
+internal fun numberWithUnit(text: String, unit: String?, unitColor: Color, unitSize: Float = UNIT_SIZE): AnnotatedString = buildAnnotatedString {
     append(text)
     if (unit != null) {
-        withStyle(SpanStyle(fontSize = 0.36.em, fontFamily = Barlow, fontWeight = FontWeight.SemiBold, color = unitColor)) {
+        withStyle(SpanStyle(fontSize = unitSize.em, fontFamily = Barlow, fontWeight = FontWeight.SemiBold, color = unitColor)) {
             append(" $unit")
         }
     }

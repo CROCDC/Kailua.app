@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import app.kailua.core.domain.BoatState
 import kotlin.math.abs
@@ -73,6 +74,10 @@ private class Dial(val center: Offset, val unit: Float) {
 }
 
 private const val RADIUS = 180f
+
+/** El alto de las cifras del centro: con cuatro, entran entre las marcas de los 90°. */
+private const val NUMBER = 98
+private const val DIAL_UNIT = 0.3f
 private const val WIDTH = 34f
 
 @Composable
@@ -121,11 +126,21 @@ private fun DialCenter(boat: BoatState, diameter: Dp) = Box(Modifier.fillMaxSize
     )
     val aws = boat.aws
     val color = readingColor(aws, boat)
+    // Lo que va al centro son las cifras; la unidad cuelga a la derecha. Si se centrara todo junto,
+    // el número quedaría corrido a babor y la marca del viento real lo pisaría.
+    val measurer = rememberTextMeasurer(cacheSize = 2)
+    val unitStyle = TextStyle(fontFamily = Barlow, fontWeight = FontWeight.SemiBold, fontSize = size(NUMBER) * DIAL_UNIT)
+    val unitWidth = if (aws == null) 0.dp else with(density) { measurer.measure(" kn", unitStyle).size.width.toDp() }
     Text(
-        text = numberWithUnit(aws?.let { decimal(it.value) } ?: NO_DATA, "kn".takeIf { aws != null }, colors.onSurfaceVariant.takeIf { color == colors.onSurface } ?: color),
-        modifier = Modifier.align(Alignment.TopCenter).baselineAt(unit * 224),
+        text = numberWithUnit(
+            text = aws?.let { decimal(it.value) } ?: NO_DATA,
+            unit = "kn".takeIf { aws != null },
+            unitColor = colors.onSurfaceVariant.takeIf { color == colors.onSurface } ?: color,
+            unitSize = DIAL_UNIT,
+        ),
+        modifier = Modifier.align(Alignment.TopCenter).offset(x = unitWidth / 2).baselineAt(unit * 222),
         color = color,
-        style = NumberStyle.copy(fontSize = size(108)),
+        style = NumberStyle.copy(fontSize = size(NUMBER)),
         maxLines = 1,
         softWrap = false,
     )

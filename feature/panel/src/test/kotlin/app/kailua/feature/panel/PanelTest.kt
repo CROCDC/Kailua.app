@@ -80,7 +80,8 @@ class PanelTest {
         visible("Conectado · Grabando", "VMG", "Real")
         val last = compose.onNodeWithText("Real", useUnmergedTree = true).getBoundsInRoot()
         assertTrue("entra a lo alto: ${last.bottom}", last.bottom + 60.dp <= 360.dp) // el título, y debajo su número
-        assertTrue("y no queda mínimo: ${last.left}", compose.onNodeWithContentDescription("Cerrar").getBoundsInRoot().right > 150.dp)
+        val width = compose.onNodeWithContentDescription("Cerrar").getBoundsInRoot().right
+        assertTrue("y no queda mínimo: $width", width > 150.dp)
     }
 
     @Test

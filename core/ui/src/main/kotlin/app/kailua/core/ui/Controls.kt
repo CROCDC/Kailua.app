@@ -190,10 +190,10 @@ fun <T> Segmented(
 }
 
 /**
- * «Sin mayor» se puede partir en dos renglones. Una palabra sola, o «Génova 1», no: se achica
- * antes que dejar una letra o un número solos abajo.
+ * «Sin mayor» se puede partir en dos renglones. Una palabra sola, «Génova 1» o «A motor», no: se
+ * achican antes que dejar una letra o un número solos en un renglón.
  */
-internal fun String.wrapsWell(): Boolean = lastIndexOf(' ').let { it > 0 && length - it > 3 }
+internal fun String.wrapsWell(): Boolean = split(' ').let { words -> words.size > 1 && words.all { it.length > 2 } }
 
 /** Una opción que se prende y se apaga tocando en cualquier parte del renglón. */
 @Composable
