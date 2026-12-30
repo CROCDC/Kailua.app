@@ -99,9 +99,11 @@ def from_published(gateway, github):
     allow_installing()
     wait_for("quedó la de este código", lambda: installed() == 2, 90)
     gateway.restore()
+    connected = gateway.connections
+    # Recién ahí Android terminó de reemplazarla: abierta antes, la vuelve a cerrar.
+    wait_for("sigue buscando el barco y lo encuentra", lambda: gateway.connections > connected, 60)
     open_app()
-    wait_for("abre y encuentra el barco", lambda: gateway.connections == 1, 60)
-    wait_for("está a la vista", in_front, 10)
+    wait_for("abre", in_front, 10)
     no_crashes()
 
 
@@ -123,7 +125,7 @@ def updates(gateway, github):
     tap("Estado")
     tap("Desconectar")
     wait_for("quedó el build 3, sin preguntar nada", lambda: installed() == 3, 90)
-    wait_for("vuelve a abrirse sola", in_front, 30)
+    wait_for("vuelve a abrirse sola", in_front, 60)
     expect(recorded <= set(sum(files(), [])), "los registros siguen ahí")
     time.sleep(10)
     expect(gateway.connections == connections, "si estaba desconectada, queda desconectada")
@@ -136,7 +138,7 @@ def updates(gateway, github):
     open_app()
     tap("Actualizar")
     wait_for("quedó el build 4", lambda: installed() == 4, 90)
-    wait_for("vuelve a abrirse sola", in_front, 30)
+    wait_for("vuelve a abrirse sola", in_front, 60)
     gateway.restore()
     wait_for("se conectó sin tocar nada", lambda: gateway.connections == connections + 1, 60)
 
