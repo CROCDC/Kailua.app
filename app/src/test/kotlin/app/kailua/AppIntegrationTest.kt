@@ -35,6 +35,7 @@ import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.data.source.BoatNetwork
 import app.kailua.core.domain.DataSource
 import app.kailua.core.testing.FIX
+import app.kailua.core.testing.FakeAppLog
 import app.kailua.core.testing.FakeBoatRepository
 import app.kailua.core.testing.FakeGateway
 import app.kailua.core.testing.WIND
@@ -335,13 +336,22 @@ class AppIntegrationTest {
         compose.onNodeWithText("Terminar salida").performClick()
         waitForText("Seguir la que terminó recién")
         assertEquals(1, runBlocking { trips.finished.first() }.size)
+
+        compose.onNodeWithText("Ver").performClick()
+        waitForText("Motor apagado")
+        compose.onNodeWithText("Volver").performScrollTo().performClick()
+        waitForText("Borrar")
+        compose.onNodeWithText("Borrar").performClick()
+        compose.onNodeWithText("Borrarla").performClick()
+        waitForText("Acá quedan tus salidas")
+        assertEquals(0, runBlocking { trips.finished.first() }.size)
     }
 
     @Test
     fun `con la app atras, la sugerencia es un aviso que se contesta con un toque`() {
         val prompts = MutableStateFlow(false)
         val boat = FakeBoatRepository()
-        val guide = TripGuide(boat, trips)
+        val guide = TripGuide(boat, trips, FakeAppLog())
         val scope = MainScope()
         scope.launch { guide.run() }
         scope.launch { TripPrompts(app, guide).run(prompts) }

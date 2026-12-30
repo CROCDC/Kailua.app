@@ -15,6 +15,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTextReplacement
 import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.trips.CurrentTrip
@@ -28,11 +30,13 @@ import app.kailua.core.domain.trips.TripGuide
 import app.kailua.core.domain.trips.TripRecord
 import app.kailua.core.domain.trips.TripSummary
 import app.kailua.core.nmea.GeoPoint
+import app.kailua.core.testing.FakeAppLog
 import app.kailua.core.testing.FakeBoatRepository
 import app.kailua.core.testing.FakeSettingsRepository
 import app.kailua.core.testing.FakeTripRepository
 import app.kailua.core.ui.KailuaTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -51,7 +55,7 @@ class TripsRouteTest {
     private val boat = FakeBoatRepository()
     private val settings = FakeSettingsRepository()
     private val trips = FakeTripRepository()
-    private val guide = TripGuide(boat, trips)
+    private val guide = TripGuide(boat, trips, FakeAppLog())
     private val nowMs = System.currentTimeMillis()
 
     private fun start() {
@@ -151,12 +155,12 @@ class TripsRouteTest {
     fun `la sugerencia se contesta con un toque`() {
         val asked = mutableListOf<Any>()
         compose.setContent {
-            TripsScreen(TripsState(), TripAdvice.START, TripsActions(accept = asked::add, reject = { asked += "no" }))
+            TripsScreen(TripsState(), TripAdvice.START, TripsActions(accept = asked::add, reject = { asked += "no $it" }))
         }
         compose.onNodeWithText("Parece que saliste. ¿Empezamos la salida?").assertIsDisplayed()
         tap("Empezar")
         tap("No")
-        assertEquals(listOf(TripAdvice.START, "no"), asked)
+        assertEquals(listOf(TripAdvice.START, "no START"), asked)
     }
 
     @Test
@@ -179,7 +183,7 @@ class TripsRouteTest {
         trips.finished.value = listOf(TripSummary(record.trip, miles = 2.0))
         start()
         waitForText("2,0 mn")
-        compose.onNodeWithText("2,0 mn · 25 min").performClick()
+        compose.onNodeWithText("Ver").performClick()
         waitForText("Lo que pasó")
         compose.onNodeWithContentDescription("Traza, el norte arriba").assertIsDisplayed()
         listOf("A motor10 min", "A vela10 min", "Sin datos5 min").forEach { line ->
@@ -198,6 +202,7 @@ class TripsRouteTest {
         assertEquals("application/gpx+xml", send.type)
         @Suppress("DEPRECATION")
         assertEquals("content://salidas/7.GPX", send.getParcelableExtra<Uri>(Intent.EXTRA_STREAM).toString())
+        waitForText("Guardado en Descargas: 7.GPX")
         trips.fails = true
         tap("Tramos CSV")
         waitForText("No se pudo armar el archivo")
@@ -210,13 +215,51 @@ class TripsRouteTest {
         compose.onNodeWithText("Cancelar").performClick()
         tap("Volver")
         waitForText("Empezar salida")
-        compose.onNodeWithText("2,0 mn · 25 min").performClick()
+        compose.onNodeWithText("2,0 mn · 25 min", useUnmergedTree = true).performTouchInput { click() }
         waitForText("Borrar la salida")
         tap("Borrar la salida")
         compose.onNodeWithText("Borrarla").performClick()
         compose.waitForIdle()
         assertEquals(listOf("borrar 7"), trips.calls)
         waitForText("Empezar salida")
+    }
+
+    @Test
+    fun `desde la lista se exporta y se borra cada salida, sin entrar`() {
+        trips.finished.value = listOf(7L, 8L).map { TripSummary(Trip(it, nowMs - 7_200_000, nowMs - 3_600_000, DataSource.LIVE)) }
+        start()
+        waitForText("Ver")
+        compose.onAllNodesWithText("GPX")[1].performClick()
+        waitForText("Guardado en Descargas: 8.GPX")
+        assertEquals(Intent.ACTION_CHOOSER, shadowOf(compose.activity).nextStartedActivity.action)
+        assertNull("una sola vez", shadowOf(compose.activity).nextStartedActivity)
+        compose.onAllNodesWithText("Borrar")[0].performClick()
+        compose.onNodeWithText("Cancelar").performClick()
+        assertEquals(0, trips.calls.size)
+        compose.onAllNodesWithText("Borrar")[0].performClick()
+        compose.onNodeWithText("Borrarla").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("borrar 7"), trips.calls)
+        compose.onAllNodesWithText("¿Borrar esta salida?").assertCountEquals(0)
+    }
+
+    @Test
+    fun `la que esta en curso tambien se mira, se exporta y se borra`() {
+        sailing()
+        trips.records[1] = record(1).let { it.copy(trip = it.trip.copy(endedMs = null)) }
+        start()
+        waitForText("Terminar salida")
+        tap("GPX")
+        waitForText("Guardado en Descargas: 1.GPX")
+        tap("Ver")
+        waitForText("Lo que pasó")
+        compose.onNode(hasText("Duración") and hasText("25 min")).assertExists()
+        tap("Volver")
+        waitForText("Terminar salida")
+        tap("Borrar")
+        compose.onNodeWithText("Borrarla").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("borrar 1"), trips.calls)
     }
 
     @Test
@@ -241,7 +284,7 @@ class TripsRouteTest {
         viewModel.accept(TripAdvice.ENGINE)
         viewModel.accept(TripAdvice.FINISH)
         viewModel.accept(TripAdvice.START)
-        viewModel.reject()
+        viewModel.reject(TripAdvice.START)
         compose.waitForIdle()
         assertEquals(listOf("motor", "terminar", "empezar"), trips.calls)
         assertTrue(viewModel.advice.value == null)

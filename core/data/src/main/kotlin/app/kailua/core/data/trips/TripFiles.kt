@@ -2,7 +2,9 @@ package app.kailua.core.data.trips
 
 import android.content.Context
 import androidx.core.content.FileProvider
+import app.kailua.core.data.logs.Downloads
 import app.kailua.core.domain.DataSource
+import app.kailua.core.domain.trips.ExportedTrip
 import app.kailua.core.domain.trips.GAP_MS
 import app.kailua.core.domain.trips.Trip
 import app.kailua.core.domain.trips.TripAnalysis
@@ -20,14 +22,18 @@ import java.util.Locale
 import javax.inject.Inject
 
 /** Los archivos para llevarse una salida a otra parte. */
-internal class TripFiles @Inject constructor(@param:ApplicationContext private val context: Context) {
+internal class TripFiles @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val downloads: Downloads,
+) {
 
     @Throws(IOException::class)
-    suspend fun export(analysis: TripAnalysis, format: TripExport): String = withContext(Dispatchers.IO) {
+    suspend fun export(analysis: TripAnalysis, format: TripExport): ExportedTrip = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, DIR).apply { mkdirs() }
         val file = File(dir, analysis.record.trip.fileName(format))
         file.bufferedWriter().use { out -> analysis.lines(format).forEach { out.append(it).append('\n') } }
-        FileProvider.getUriForFile(context, "${context.packageName}.registros", file).toString()
+        downloads.save(file, format.mimeType)
+        ExportedTrip(file.name, FileProvider.getUriForFile(context, "${context.packageName}.registros", file).toString(), format.mimeType)
     }
 
     private fun Trip.fileName(format: TripExport): String {

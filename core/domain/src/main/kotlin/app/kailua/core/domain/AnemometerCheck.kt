@@ -3,6 +3,7 @@ package app.kailua.core.domain
 import app.kailua.core.nmea.ApparentWind
 import app.kailua.core.nmea.Atmosphere
 import app.kailua.core.nmea.NmeaSentence
+import app.kailua.core.nmea.AisReport
 import app.kailua.core.nmea.OtherSentence
 import app.kailua.core.nmea.PositionFix
 
@@ -33,6 +34,7 @@ data class AnemometerCheck(
         }
         is Atmosphere -> copy(airMs = nowMs)
         is PositionFix -> copy(otherMs = nowMs)
+        is AisReport -> copy(otherMs = nowMs)
         is OtherSentence -> if (sentence.type == "MWV") copy(invalidWindMs = nowMs) else copy(otherMs = nowMs)
     }
 

@@ -28,6 +28,9 @@ class TripAnalysis(val record: TripRecord, alignmentDeg: Double) {
     val legs: List<SteadyLeg> = track.steadyLegs()
     val summary: TripSummary = summarize()
 
+    /** De una en curso, hasta su última muestra. */
+    val durationMs: Long get() = (record.trip.endedMs ?: record.samples.lastOrNull()?.atMs ?: record.trip.startedMs) - record.trip.startedMs
+
     private fun summarize(): TripSummary {
         var miles = 0.0
         var sailingMs = 0L
@@ -43,14 +46,12 @@ class TripAnalysis(val record: TripRecord, alignmentDeg: Double) {
         }
         val sogs = track.mapNotNull { it.sogKnots }
         val winds = track.mapNotNull { it.trueWind?.speedKnots }.sorted()
-        val trip = record.trip
-        val totalMs = (trip.endedMs ?: record.samples.lastOrNull()?.atMs ?: trip.startedMs) - trip.startedMs
         return TripSummary(
-            trip = trip,
+            trip = record.trip,
             miles = miles,
             sailingMs = sailingMs,
             engineMs = engineMs,
-            gapMs = (totalMs - recordedMs).takeIf { it > GAP_MS } ?: 0,
+            gapMs = (durationMs - recordedMs).takeIf { it > GAP_MS } ?: 0,
             averageSogKnots = sogs.takeIf { it.isNotEmpty() }?.average(),
             maxSogKnots = sogs.maxOrNull(),
             minTwsKnots = winds.percentile(5),

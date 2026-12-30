@@ -11,6 +11,7 @@ import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -87,6 +88,15 @@ internal interface TripDao {
     @Insert suspend fun insert(trip: TripRow): Long
     @Update suspend fun update(trip: TripRow)
     @Insert suspend fun insert(sample: SampleRow)
+    @Insert suspend fun insertAll(samples: List<SampleRow>)
+
+    /** Las dos cosas o ninguna: quien mira la salida nunca la ve sin su comienzo. */
+    @Transaction
+    suspend fun insert(trip: TripRow, samples: List<SampleRow>) {
+        val id = insert(trip)
+        insertAll(samples.map { it.copy(tripId = id) })
+    }
+
     @Insert suspend fun insert(event: EventRow)
 
     @Query("SELECT * FROM trips WHERE endedMs IS NULL ORDER BY id DESC LIMIT 1")
@@ -109,6 +119,12 @@ internal interface TripDao {
 
     @Query("SELECT * FROM samples WHERE tripId = :tripId ORDER BY atMs DESC LIMIT 1")
     suspend fun lastSample(tripId: Long): SampleRow?
+
+    @Query("SELECT * FROM samples WHERE tripId = :tripId AND latitude IS NOT NULL ORDER BY atMs LIMIT 1")
+    suspend fun firstFix(tripId: Long): SampleRow?
+
+    @Query("SELECT * FROM samples WHERE tripId = :tripId AND latitude IS NOT NULL ORDER BY atMs DESC LIMIT 1")
+    suspend fun lastFix(tripId: Long): SampleRow?
 
     @Query("SELECT * FROM samples WHERE tripId = :tripId ORDER BY atMs DESC LIMIT 1")
     fun observeLastSample(tripId: Long): Flow<SampleRow?>

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.kailua.core.domain.BoatSource
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.domain.trips.CurrentTrip
+import app.kailua.core.domain.trips.ExportedTrip
 import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.trips.TripAdvice
 import app.kailua.core.domain.trips.TripAnalysis
@@ -35,20 +36,15 @@ data class TripsState(
     val nowMs: Long = 0,
 )
 
-/**
- * La salida que se está mirando.
- *
- * @property analysis null mientras se calcula.
- * @property export un archivo listo para compartir. Se borra al mostrarlo.
- */
-data class OpenTrip(
-    val id: Long,
-    val analysis: TripAnalysis? = null,
-    val export: ReadyExport? = null,
-    val message: String? = null,
-)
+/** La salida que se está mirando. @property analysis null mientras se calcula. */
+data class OpenTrip(val id: Long, val analysis: TripAnalysis? = null)
 
-data class ReadyExport(val uri: String, val format: TripExport)
+/**
+ * Cómo va el archivo pedido de una salida.
+ *
+ * @property ready listo para compartir. Se borra al mostrarlo.
+ */
+data class TripExporting(val tripId: Long, val message: String, val ready: ExportedTrip? = null)
 
 @HiltViewModel
 class TripsViewModel @Inject constructor(
@@ -70,6 +66,9 @@ class TripsViewModel @Inject constructor(
     private val _open = MutableStateFlow<OpenTrip?>(null)
     val open: StateFlow<OpenTrip?> = _open.asStateFlow()
 
+    private val _exporting = MutableStateFlow<TripExporting?>(null)
+    val exporting: StateFlow<TripExporting?> = _exporting.asStateFlow()
+
     fun start() = act { start() }
     fun finish() = act { finish() }
     fun resumeLast() = act { resumeLast() }
@@ -85,7 +84,9 @@ class TripsViewModel @Inject constructor(
         viewModelScope.launch { guide.accept(advice) }
     }
 
-    fun reject() = guide.reject()
+    fun reject(advice: TripAdvice) {
+        viewModelScope.launch { guide.reject(advice) }
+    }
 
     fun open(tripId: Long) {
         _open.value = OpenTrip(tripId)
@@ -107,16 +108,15 @@ class TripsViewModel @Inject constructor(
 
     fun export(tripId: Long, format: TripExport) {
         viewModelScope.launch {
-            val result = try {
-                ReadyExport(trips.export(tripId, format), format)
+            _exporting.value = TripExporting(tripId, "Armando el archivo…")
+            _exporting.value = try {
+                val file = trips.export(tripId, format)
+                TripExporting(tripId, "Guardado en Descargas: ${file.name}", file)
             } catch (_: IOException) {
-                null
-            }
-            _open.update {
-                it?.copy(export = result, message = if (result == null) "No se pudo armar el archivo. ¿Queda lugar en el equipo?" else null)
+                TripExporting(tripId, "No se pudo armar el archivo. ¿Queda lugar en el equipo?")
             }
         }
     }
 
-    fun exportShown() = _open.update { it?.copy(export = null) }
+    fun exportShown() = _exporting.update { it?.copy(ready = null) }
 }

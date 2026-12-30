@@ -15,10 +15,10 @@ internal class Downloads @Inject constructor(private val resolver: ContentResolv
 
     /** Copia el archivo. Si algo falla, no deja una copia a medias. */
     @Throws(IOException::class)
-    fun save(file: File) {
+    fun save(file: File, mimeType: String = LogFile(file.name, file.length(), file.lastModified()).mimeType) {
         val details = ContentValues().apply {
             put(MediaColumns.DISPLAY_NAME, file.name)
-            put(MediaColumns.MIME_TYPE, LogFile(file.name, file.length(), file.lastModified()).mimeType)
+            put(MediaColumns.MIME_TYPE, mimeType)
             put(MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
             put(MediaColumns.IS_PENDING, 1)
         }

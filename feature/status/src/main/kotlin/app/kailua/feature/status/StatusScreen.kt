@@ -4,6 +4,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -18,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -58,6 +60,7 @@ fun StatusScreen(session: BoatSession, onConnect: () -> Unit, onDisconnect: () -
         item { GpsCard(boat) }
         item { TrueWindCard(boat) }
         item { AirCard(boat) }
+        item { AisCard(session) }
         item { DiagnosticsCard(session) }
     }
 }
@@ -121,6 +124,41 @@ private fun AirCard(boat: BoatState) = Card("Aire") {
     ReadingRow("Humedad", boat.humidityPercent, boat) { "${decimal(it)} %" }
     ReadingRow("Presión", boat.pressureHpa, boat) { "${decimal(it)} hPa" }
 }
+
+@Composable
+private fun AisCard(session: BoatSession) = Card("AIS") {
+    val ais = session.diagnostics.ais
+    Figure("Barcos recibidos", "${ais.heard}")
+    if (ais.heard > 0) {
+        Text("${ais.heardLately(session.nowMs)} en los últimos 10 minutos")
+    } else {
+        Text("Todavía no llegó ninguno.")
+    }
+    Figure("Veces que emitió", "${ais.transmissions}")
+    val last = ais.lastTransmission
+    when {
+        last != null -> {
+            Text("Última: hace ${age(session.nowMs - last.atMs)}, canal ${last.channel}")
+            Text(coordinates(last.position), style = MaterialTheme.typography.titleMedium)
+        }
+        ais.ownReports > 0 -> Text("El AIS informó tu posición ${times(ais.ownReports)}, pero sin decir que haya salido por radio.")
+        else -> Text("No llega el aviso de emisión (VDO): desde acá no se puede saber si emite.")
+    }
+    Text("Desde que se abrió esta conexión.", style = MaterialTheme.typography.bodyMedium)
+}
+
+@Composable
+private fun Figure(label: String, value: String) = Row(
+    modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+    horizontalArrangement = Arrangement.SpaceBetween,
+) {
+    Text(label, style = MaterialTheme.typography.titleMedium)
+    Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+}
+
+private fun times(count: Int) = if (count == 1) "1 vez" else "$count veces"
+
+private fun age(ms: Long): String = if (ms < 120_000) "${ms / 1000} s" else "${ms / 60_000} min"
 
 @Composable
 private fun DiagnosticsCard(session: BoatSession) = Card("Qué llega") {

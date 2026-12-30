@@ -36,7 +36,6 @@ import app.kailua.core.domain.trips.SteadyLeg
 import app.kailua.core.domain.trips.TripAnalysis
 import app.kailua.core.domain.trips.TripEvent
 import app.kailua.core.domain.trips.TripExport
-import app.kailua.core.domain.trips.TripSummary
 import app.kailua.core.ui.NO_DATA
 import app.kailua.core.ui.decimal
 import app.kailua.core.ui.knots
@@ -44,7 +43,13 @@ import app.kailua.core.ui.sideAngle
 import app.kailua.core.ui.stale
 
 @Composable
-internal fun TripDetail(trip: OpenTrip, onClose: () -> Unit, onExport: (TripExport) -> Unit, onDelete: () -> Unit) = Column(
+internal fun TripDetail(
+    trip: OpenTrip,
+    message: String?,
+    onClose: () -> Unit,
+    onExport: (TripExport) -> Unit,
+    onDelete: () -> Unit,
+) = Column(
     modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
 ) {
@@ -58,7 +63,8 @@ internal fun TripDetail(trip: OpenTrip, onClose: () -> Unit, onExport: (TripExpo
     Text(startText(record.trip.startedMs), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
     if (record.trip.source != DataSource.LIVE) Text("SIMULADA: no cuenta para tu barco.", fontWeight = FontWeight.Bold)
     Track(analysis)
-    Summary(analysis.summary)
+    Summary(analysis)
+    Section("Llevármela") { Exports(message, onExport) }
     if (record.events.isNotEmpty()) Section("Lo que pasó") { record.events.forEach { Text("${hour(it.atMs)}  ${it.text()}") } }
     Section("Tramos estables") {
         if (analysis.legs.isEmpty()) {
@@ -67,8 +73,9 @@ internal fun TripDetail(trip: OpenTrip, onClose: () -> Unit, onExport: (TripExpo
             analysis.legs.forEach { Text(it.text()) }
         }
     }
-    Section("Llevármela") { Exports(trip.message, onExport) }
-    DeleteButton(onDelete)
+    var asking by remember { mutableStateOf(false) }
+    OutlinedButton(onClick = { asking = true }) { Text("Borrar la salida") }
+    if (asking) DeleteTripDialog(onDelete, onDismiss = { asking = false })
 }
 
 @Composable
@@ -79,9 +86,10 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
 }
 
 @Composable
-private fun Summary(summary: TripSummary) = Column {
+private fun Summary(analysis: TripAnalysis) = Column {
+    val summary = analysis.summary
     Line("Distancia", "${decimal(summary.miles)} mn")
-    Line("Duración", duration(summary.durationMs))
+    Line("Duración", duration(analysis.durationMs))
     Line("A vela", duration(summary.sailingMs))
     Line("A motor", duration(summary.engineMs))
     if (summary.gapMs > 0) Line("Sin datos", duration(summary.gapMs))
@@ -134,19 +142,20 @@ private fun Exports(message: String?, onExport: (TripExport) -> Unit) {
 }
 
 @Composable
-private fun DeleteButton(onDelete: () -> Unit) {
-    var asking by remember { mutableStateOf(false) }
-    OutlinedButton(onClick = { asking = true }) { Text("Borrar la salida") }
-    if (asking) {
-        AlertDialog(
-            onDismissRequest = { asking = false },
-            title = { Text("¿Borrar esta salida?") },
-            text = { Text("No se puede recuperar.") },
-            confirmButton = { TextButton(onClick = onDelete) { Text("Borrarla") } },
-            dismissButton = { TextButton(onClick = { asking = false }) { Text("Cancelar") } },
-        )
-    }
-}
+internal fun DeleteTripDialog(onDelete: () -> Unit, onDismiss: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("¿Borrar esta salida?") },
+    text = { Text("No se puede recuperar.") },
+    confirmButton = {
+        TextButton(
+            onClick = {
+                onDismiss()
+                onDelete()
+            },
+        ) { Text("Borrarla") }
+    },
+    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+)
 
 private fun TripEvent.text(): String = when (this) {
     is TripEvent.SailsChanged -> sails.label

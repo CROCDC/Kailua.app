@@ -1,5 +1,6 @@
 package app.kailua.feature.status
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -10,6 +11,7 @@ import app.kailua.core.domain.RawLine
 import app.kailua.core.domain.CloseCause
 import app.kailua.core.domain.SourceEvent
 import app.kailua.core.domain.DataSource
+import app.kailua.core.nmea.NmeaParser
 import app.kailua.core.testing.FIX
 import app.kailua.core.testing.WIND
 import app.kailua.core.testing.WIND_PORT
@@ -71,5 +73,24 @@ class StatusScreenTest {
         visible("Reintentando", "Último corte: conexión rechazada.", "Cortes: 1 × conexión rechazada")
         compose.onNodeWithText("Desconectar").performClick()
         assertEquals(1, disconnected)
+    }
+
+    @Test
+    fun `el AIS dice a cuantos escucho y si emitio`() {
+        // El ejemplo de gpsd, y el mismo mensaje como si fuera propio.
+        fun ais(type: String, channel: String): SourceEvent {
+            val body = "AI$type,1,1,,$channel,177KQJ5000G?tO`K>RA1wUbN0TKH,0"
+            return SourceEvent.Line("!$body*%02X".format(NmeaParser.checksum(body)))
+        }
+        val shown = mutableStateOf(session())
+        compose.setContent { KailuaTheme(night = false) { StatusScreen(shown.value, {}, {}) } }
+        visible("Todavía no llegó ninguno.", "No llega el aviso de emisión (VDO): desde acá no se puede saber si emite.")
+        shown.value = session(ais("VDM", "A"), ais("VDO", ""))
+        visible("1 en los últimos 10 minutos", "El AIS informó tu posición 1 vez, pero sin decir que haya salido por radio.")
+        shown.value = session(ais("VDO", "A"), ais("VDO", "B"))
+        compose.onNode(hasText("Veces que emitió") and hasText("2")).assertIsDisplayed()
+        visible("Última: hace 0 s, canal B", "47° 34,970' N", "122° 20,750' O")
+        shown.value = shown.value.tick(shown.value.nowMs + 300_000, 0.0)
+        visible("Última: hace 5 min, canal B")
     }
 }

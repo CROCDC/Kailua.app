@@ -4,66 +4,143 @@ import app.kailua.core.domain.TrueWind
 import app.kailua.core.nmea.GeoPoint
 import kotlin.math.abs
 
-/** Lo que la app sugiere. Nunca lo hace sola: decide el usuario, con un toque. */
-enum class TripAdvice(val question: String, val accept: String) {
+/** Lo que la app sugiere o avisa. Se contesta con un toque. */
+enum class TripAdvice(val question: String, val accept: String, val reject: String = "No") {
     START("Parece que saliste. ¿Empezamos la salida?", "Empezar"),
+    STARTED("Saliste de la amarra: la salida empezó sola.", "Bien", "Descartarla"),
     FINISH("Volviste a donde empezó la salida. ¿La terminamos?", "Terminar"),
     ENGINE("Parece que vas a motor. ¿Es así?", "Sí, a motor"),
 }
 
-/** Lo que se ve ahora, para aconsejar. */
+/** Lo que la app hace sola, porque ya conoce la amarra. */
+sealed interface TripAction {
+    /** @property sinceMs cuando se soltó la amarra. */
+    data class Start(val sinceMs: Long) : TripAction
+    data object Finish : TripAction
+}
+
+/**
+ * Lo que se ve ahora, para aconsejar.
+ *
+ * @property berths las amarras conocidas: ver [berths].
+ */
 data class Situation(
     val atMs: Long,
     val position: GeoPoint?,
     val sogKnots: Double?,
     val trueWind: TrueWind?,
     val trip: CurrentTrip?,
+    val berths: List<GeoPoint> = emptyList(),
 )
+
+/** La última vez que el barco estuvo quieto. */
+data class Rest(val atMs: Long, val position: GeoPoint) {
+    /** Un poco antes: así la salida guarda al barco quieto, y de ahí se aprende la amarra. */
+    internal val departureMs: Long get() = atMs - BEFORE_MS
+
+    private companion object {
+        const val BEFORE_MS = 30_000L
+    }
+}
 
 /**
  * Aconseja cuando algo se sostiene un rato. Inmutable: cada situación da el que sigue.
  *
+ * De una amarra conocida la salida empieza sola, al alejarse: moverse adentro de la dársena no
+ * alcanza, y estar cerca del río tampoco dice nada, porque en el medio puede haber tierra. De un
+ * lugar que no conoce, pregunta.
+ *
  * Volver a la amarra es volver a donde empezó la salida: no hace falta cargar nada.
+ *
+ * @property action lo que hay que hacer ahora. Se repite hasta que la salida empiece o termine.
  */
 data class TripAdvisor(
     private val movingSinceMs: Long? = null,
+    private val lastRest: Rest? = null,
+    private val berth: Rest? = null,
     private val moored: Since? = null,
     private val engineSinceMs: Long? = null,
     private val leftMooring: Boolean = false,
+    private val startedAloneMs: Long? = null,
     private val rejected: Set<TripAdvice> = emptySet(),
     val advice: TripAdvice? = null,
+    val action: TripAction? = null,
 ) {
     data class Since(val tripId: Long, val atMs: Long)
+
+    /** Cuándo salió de donde estaba. Null si no se está moviendo. */
+    val departedMs: Long? get() = movingSinceMs?.let { moving ->
+        lastRest?.takeIf { moving - it.atMs <= CASTING_OFF_MS }?.departureMs ?: moving
+    }
 
     fun next(now: Situation): TripAdvisor {
         val sog = now.sogKnots
         val moving = if (sog != null && sog >= MOVING_KNOTS) movingSinceMs ?: now.atMs else null
+        val resting = if (sog != null && sog < RESTING_KNOTS) now.position?.let { Rest(now.atMs, it) } else null
         val trip = now.trip
         val fromStart = trip?.start?.let { start -> now.position?.let { milesBetween(it, start) } }
         val left = trip != null && (leftMooring || (fromStart != null && fromStart > AWAY_MILES))
-        val atRest = trip != null && left && fromStart != null && fromStart <= MOORED_MILES && sog != null && sog < STILL_KNOTS
+        val atRest = trip != null && left && resting != null && fromStart != null && fromStart <= MOORED_MILES
         val rest = if (atRest) moored?.takeIf { it.tripId == trip.trip.id } ?: Since(trip.trip.id, now.atMs) else null
         val engine = if (trip != null && looksLikeEngine(trip.rig, sog, now.trueWind)) engineSinceMs ?: now.atMs else null
 
         fun lasted(sinceMs: Long?, forMs: Long) = sinceMs != null && now.atMs - sinceMs >= forMs
-        val wanted = when {
-            trip == null && lasted(moving, START_MS) -> TripAdvice.START
-            lasted(rest?.atMs, FINISH_MS) -> TripAdvice.FINISH
-            lasted(engine, ENGINE_MS) -> TripAdvice.ENGINE
-            else -> null
+        val knownBerth = when {
+            trip != null -> null
+            resting != null && now.berths.any { milesBetween(it, resting.position) <= MOORED_MILES } -> resting
+            else -> berth?.takeUnless { lasted(it.atMs, LEAVING_MS) }
         }
+        val hasLeftBerth = knownBerth != null && lasted(moving, START_MS) &&
+            now.position != null && milesBetween(now.position, knownBerth.position) > OUTSIDE_MILES
+
         // Un «no» vale mientras dure lo que lo motivó.
         val stillRejected = rejected.filterTo(mutableSetOf()) {
             when (it) {
-                TripAdvice.START -> trip == null && moving != null
+                TripAdvice.START -> moving != null
+                TripAdvice.STARTED -> trip != null
                 TripAdvice.FINISH -> rest != null
                 TripAdvice.ENGINE -> engine != null
             }
         }
-        return TripAdvisor(moving, rest, engine, left, stillRejected, wanted?.takeUnless { it in stillRejected })
+        val action = when {
+            hasLeftBerth -> TripAction.Start(knownBerth.departureMs)
+            lasted(rest?.atMs, FINISH_ALONE_MS) && TripAdvice.FINISH !in stillRejected -> TripAction.Finish
+            else -> null
+        }
+        val alone = if (action is TripAction.Start) {
+            now.atMs
+        } else {
+            // La salida aparece un instante después de pedirla. Sin ella, no hay de qué avisar.
+            startedAloneMs?.takeUnless { lasted(it, if (trip == null) APPEARS_MS else NOTICE_MS) }
+        }
+        val wanted = when {
+            trip == null && knownBerth == null && lasted(moving, START_MS) -> TripAdvice.START
+            lasted(rest?.atMs, FINISH_MS) -> TripAdvice.FINISH
+            lasted(engine, ENGINE_MS) -> TripAdvice.ENGINE
+            trip != null && alone != null -> TripAdvice.STARTED
+            else -> null
+        }
+        return TripAdvisor(
+            movingSinceMs = moving,
+            lastRest = resting ?: lastRest,
+            berth = knownBerth,
+            moored = rest,
+            engineSinceMs = engine,
+            leftMooring = left,
+            startedAloneMs = alone,
+            rejected = stillRejected,
+            advice = wanted?.takeUnless { it in stillRejected },
+            action = action,
+        )
     }
 
-    fun reject(): TripAdvisor = copy(rejected = rejected + listOfNotNull(advice), advice = null)
+    /** Ya se contestó: no se insiste. */
+    fun answered(): TripAdvisor = copy(
+        // Descartada la que empezó sola, tampoco se pregunta: sigue andando, pero no es una salida.
+        rejected = rejected + listOfNotNull(advice, TripAdvice.START.takeIf { advice == TripAdvice.STARTED }),
+        startedAloneMs = startedAloneMs.takeIf { advice != TripAdvice.STARTED },
+        advice = null,
+    )
 
     /** Marcado a vela, y andando de un modo que a vela no se puede. */
     private fun looksLikeEngine(rig: Rig, sog: Double?, wind: TrueWind?): Boolean {
@@ -75,12 +152,24 @@ data class TripAdvisor(
 
     private companion object {
         const val MOVING_KNOTS = 2.0
-        const val STILL_KNOTS = 0.5
         const val START_MS = 60_000L
         const val FINISH_MS = 3 * 60_000L
+        const val FINISH_ALONE_MS = 10 * 60_000L
         const val ENGINE_MS = 60_000L
         const val AWAY_MILES = 0.3
         const val MOORED_MILES = 0.1
+
+        /**
+         * Unos 900 m: más que ir de punta a punta de un canal de clubes. Enterarse un poco tarde
+         * no pierde nada, porque la salida empieza igual en la amarra.
+         */
+        const val OUTSIDE_MILES = 0.5
+
+        /** Lo más que se tarda en salir por el canal. Después, se pregunta. */
+        const val LEAVING_MS = RecentTrack.LENGTH_MS
+        const val CASTING_OFF_MS = 5 * 60_000L
+        const val APPEARS_MS = 5_000L
+        const val NOTICE_MS = 10 * 60_000L
         const val NO_WIND_KNOTS = 2.0
 
         /** Ningún velero ciñe tanto. */

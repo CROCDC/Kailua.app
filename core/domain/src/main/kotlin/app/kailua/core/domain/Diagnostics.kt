@@ -15,6 +15,7 @@ data class Diagnostics(
     /** Paso entre horas GPS sucesivas: la frecuencia real del equipo, sin la demora de la red. */
     val gpsStepMs: LongRange? = null,
     val anemometer: AnemometerCheck = AnemometerCheck(),
+    val ais: AisCheck = AisCheck(),
     private val lastGpsTime: LocalDateTime? = null,
     private val recent: List<Pair<Long, String>> = emptyList(),
 ) {
@@ -33,6 +34,7 @@ data class Diagnostics(
         is ParseResult.Valid -> copy(
             recent = recent.filter { nowMs - it.first < RATE_WINDOW_MS } + (nowMs to result.sentence.type),
             anemometer = anemometer.accept(result.sentence, nowMs),
+            ais = ais.accept(result.sentence, nowMs),
         ).withGpsTime((result.sentence as? PositionFix)?.timeUtc)
     }
 

@@ -3,6 +3,7 @@ package app.kailua.core.domain
 import app.kailua.core.nmea.ApparentWind
 import app.kailua.core.nmea.Atmosphere
 import app.kailua.core.nmea.NmeaSentence
+import app.kailua.core.nmea.AisReport
 import app.kailua.core.nmea.OtherSentence
 import app.kailua.core.nmea.PositionFix
 
@@ -30,7 +31,7 @@ data class BoatComputer(
             humidityPercent = sentence.humidityPercent?.let { measured(it, nowMs) } ?: humidityPercent,
             pressureHpa = sentence.pressureHpa?.let { measured(it, nowMs) } ?: pressureHpa,
         )
-        is OtherSentence -> this
+        is AisReport, is OtherSentence -> this
     }
 
     /** @param alignmentDeg lo que hay que sumarle al ángulo medido si el sensor quedó girado. */
