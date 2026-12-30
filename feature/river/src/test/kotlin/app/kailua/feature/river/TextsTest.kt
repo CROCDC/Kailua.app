@@ -9,19 +9,10 @@ import app.kailua.core.domain.river.WindReading
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.Instant
-import java.time.ZoneId
 
 class TextsTest {
 
     private val now = Instant.parse("2026-12-30T16:00:00Z").toEpochMilli()
-
-    @Test
-    fun `la hora dice de que dia es`() {
-        fun text(hours: Int) = clockText(now + hours * 3_600_000L, now, ZoneId.of("America/Argentina/Buenos_Aires"))
-        assertEquals("15:00", text(2))
-        assertEquals("mañana 01:00", text(12))
-        assertEquals("01/01 01:00", text(36))
-    }
 
     @Test
     fun `la primera se cuenta desde ahora, y la segunda desde la primera`() {

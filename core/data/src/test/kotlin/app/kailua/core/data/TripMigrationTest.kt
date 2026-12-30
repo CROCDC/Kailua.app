@@ -2,6 +2,7 @@ package app.kailua.core.data
 
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
+import app.kailua.core.data.routes.RouteForecastRow
 import app.kailua.core.data.trips.TripDatabase
 import app.kailua.core.data.trips.toEvent
 import app.kailua.core.data.trips.toSample
@@ -13,6 +14,7 @@ import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.trips.Sample
 import app.kailua.core.domain.trips.TripEvent
 import app.kailua.core.nmea.GeoPoint
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.json.JSONArray
@@ -109,6 +111,25 @@ class TripMigrationTest {
             database.routes().follow(id)
             assertEquals(id, dao.current()!!.routeId)
             assertNull("la terminada no se toca", dao.trip(7)!!.routeId)
+        }
+        database.close()
+    }
+
+    @Test
+    fun `una derrota de la version 3 sigue, con lugar para su pronostico`() {
+        createDatabase(3).use { db ->
+            db.execSQL("INSERT INTO routes (id, name) VALUES (5, 'Colonia – Riachuelo')")
+            db.execSQL("INSERT INTO route_points VALUES (5, 0, -34.48, -57.86, 'Colonia')")
+            db.execSQL("INSERT INTO route_points VALUES (5, 1, -34.5, -57.73, NULL)")
+            db.execSQL("INSERT INTO trips (id, startedMs, source, routeId) VALUES (8, 20000, 'LIVE', 5)")
+        }
+        val database = Room.databaseBuilder(app, TripDatabase::class.java, TripDatabase.NAME).allowMainThreadQueries().build()
+        runBlocking {
+            assertEquals(5L, database.trips().current()!!.routeId)
+            val route = database.routes().observeAll().first().single().toRoute()
+            assertEquals(listOf("Colonia", null), route.points.map { it.name })
+            database.routes().save(RouteForecastRow(5, 1, "[]", "[]"))
+            assertEquals(1L, database.routes().observeForecast(5).first()!!.downloadedMs)
         }
         database.close()
     }

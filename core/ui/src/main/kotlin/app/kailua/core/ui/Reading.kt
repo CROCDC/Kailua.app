@@ -135,6 +135,13 @@ fun Figure(label: String, value: String, modifier: Modifier = Modifier, unit: St
         Text(label, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
     }
 
+/** Un ángulo respecto de la proa, con el color de su banda. En la proa y en la popa no hay banda. */
+@Composable
+fun AngleChip(degrees: Double, modifier: Modifier = Modifier) = when (val side = side(degrees)) {
+    Side.NONE -> Text(sideAngle(degrees), modifier, style = MaterialTheme.typography.titleSmall)
+    else -> SideChip(side, stale = false, size = 16.sp, modifier, prefix = "${abs(degrees.roundToInt())}° ")
+}
+
 /** La banda, con su color. */
 @Composable
 internal fun SideChip(

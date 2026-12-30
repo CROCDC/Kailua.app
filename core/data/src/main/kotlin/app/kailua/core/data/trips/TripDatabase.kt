@@ -15,6 +15,7 @@ import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Update
 import app.kailua.core.data.routes.RouteDao
+import app.kailua.core.data.routes.RouteForecastRow
 import app.kailua.core.data.routes.RoutePointRow
 import app.kailua.core.data.routes.RouteRow
 import kotlinx.coroutines.flow.Flow
@@ -24,11 +25,12 @@ import kotlinx.coroutines.flow.Flow
  * calcula. Cada cambio de versión necesita su migración y su prueba: acá hay años de navegación.
  */
 @Database(
-    entities = [TripRow::class, SampleRow::class, EventRow::class, RouteRow::class, RoutePointRow::class],
-    version = 3,
+    entities = [TripRow::class, SampleRow::class, EventRow::class, RouteRow::class, RoutePointRow::class, RouteForecastRow::class],
+    version = 4,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // 2: el AIS en cada muestra
         AutoMigration(from = 2, to = 3), // 3: las derrotas, y cuál siguió cada salida
+        AutoMigration(from = 3, to = 4), // 4: el pronóstico de cada derrota
     ],
 )
 internal abstract class TripDatabase : RoomDatabase() {

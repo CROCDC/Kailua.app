@@ -22,6 +22,7 @@ import app.kailua.core.data.river.PhoneInternet
 import app.kailua.core.data.river.SavedRiverRepository
 import app.kailua.core.data.routes.RoomRouteRepository
 import app.kailua.core.data.routes.RouteDao
+import app.kailua.core.data.routes.SavedRouteForecastRepository
 import app.kailua.core.data.settings.DataStoreSettingsRepository
 import app.kailua.core.data.trips.BoatTripRecorder
 import app.kailua.core.data.trips.RoomTripRepository
@@ -38,6 +39,7 @@ import app.kailua.core.domain.logs.AppLogRepository
 import app.kailua.core.domain.logs.LogRepository
 import app.kailua.core.domain.panel.PanelRepository
 import app.kailua.core.domain.river.RiverRepository
+import app.kailua.core.domain.routes.RouteForecastRepository
 import app.kailua.core.domain.routes.RouteRepository
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.domain.trips.TripRecorder
@@ -126,6 +128,7 @@ internal interface RepositoriesModule {
     @Binds fun river(repository: SavedRiverRepository): RiverRepository
     @Binds fun trips(repository: RoomTripRepository): TripRepository
     @Binds fun routes(repository: RoomRouteRepository): RouteRepository
+    @Binds fun routeForecasts(repository: SavedRouteForecastRepository): RouteForecastRepository
     @Binds fun tripRecorder(recorder: BoatTripRecorder): TripRecorder
     @Binds fun installer(installer: SystemApkInstaller): ApkInstaller
     @Binds fun updater(updater: BackgroundUpdater): Updater

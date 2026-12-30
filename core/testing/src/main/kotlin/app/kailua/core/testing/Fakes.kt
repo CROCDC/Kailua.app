@@ -17,6 +17,9 @@ import app.kailua.core.domain.river.TideStation
 import app.kailua.core.domain.routes.ImportProblem
 import app.kailua.core.domain.routes.ImportResult
 import app.kailua.core.domain.routes.Route
+import app.kailua.core.domain.routes.RouteForecast
+import app.kailua.core.domain.routes.RouteForecastRepository
+import app.kailua.core.domain.routes.RouteForecastState
 import app.kailua.core.domain.routes.RouteRepository
 import app.kailua.core.domain.settings.Settings
 import app.kailua.core.domain.settings.SettingsRepository
@@ -34,7 +37,9 @@ import app.kailua.core.domain.update.Release
 import app.kailua.core.nmea.GeoPoint
 import app.kailua.core.domain.update.UpdateProgress
 import app.kailua.core.domain.update.Updater
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
@@ -67,6 +72,7 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun setFullBrightness(on: Boolean) = settings.update { it.copy(fullBrightness = on) }
     override suspend fun setHeadsails(names: List<String>) = settings.update { it.copy(headsails = names) }
     override suspend fun setUsualSails(sails: Sails) = settings.update { it.copy(usualSails = sails) }
+    override suspend fun setRouteKnots(knots: Double) = settings.update { it.copy(routeKnots = knots) }
     override suspend fun setTideStation(station: TideStation) = settings.update { it.copy(tideStation = station) }
 }
 
@@ -144,6 +150,24 @@ class FakeRouteRepository : RouteRepository {
     override suspend fun follow(routeId: Long) { following.value = routes.value.find { it.id == routeId } }
     override suspend fun stopFollowing() { following.value = null }
     override suspend fun delete(routeId: Long) = routes.update { all -> all.filterNot { it.id == routeId } }
+}
+
+/** [next] es lo que trae la próxima bajada, o null si no hay señal. */
+class FakeRouteForecastRepository : RouteForecastRepository {
+    val states = MutableStateFlow(emptyMap<Long, RouteForecastState>())
+    val asked = CopyOnWriteArrayList<Long>()
+
+    @Volatile
+    var next: RouteForecast? = null
+
+    override fun forecast(routeId: Long): Flow<RouteForecastState> = states.map { it[routeId] ?: RouteForecastState() }
+    override suspend fun refresh(route: Route) {
+        asked += route.id
+        states.update { all ->
+            val old = all[route.id] ?: RouteForecastState()
+            all + (route.id to old.copy(forecast = next ?: old.forecast, failed = next == null))
+        }
+    }
 }
 
 class FakePanelRepository : PanelRepository {

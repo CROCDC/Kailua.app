@@ -3,6 +3,8 @@ package app.kailua.core.ui
 import app.kailua.core.nmea.GeoPoint
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.Instant
+import java.time.ZoneId
 
 class FormatTest {
 
@@ -45,5 +47,14 @@ class FormatTest {
             listOf("59 s", "59 min", "1 h 00", "26 h 05"),
             listOf(59L, 3599L, 3600L, 93_900L).map { shortDuration(it * 1000) },
         )
+    }
+
+    @Test
+    fun `la hora dice de que dia es`() {
+        val now = Instant.parse("2026-12-30T16:00:00Z").toEpochMilli()
+        fun text(hours: Int) = clockText(now + hours * 3_600_000L, now, ZoneId.of("America/Argentina/Buenos_Aires"))
+        assertEquals("15:00", text(2))
+        assertEquals("mañana 01:00", text(12))
+        assertEquals("01/01 01:00", text(36))
     }
 }

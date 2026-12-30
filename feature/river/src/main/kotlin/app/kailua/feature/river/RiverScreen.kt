@@ -41,6 +41,7 @@ import app.kailua.core.ui.KailuaIcons
 import app.kailua.core.ui.QuietButton
 import app.kailua.core.ui.Segmented
 import app.kailua.core.ui.ValueRow
+import app.kailua.core.ui.clockText
 import app.kailua.core.ui.decimal
 import app.kailua.core.ui.duration
 import app.kailua.core.ui.meters

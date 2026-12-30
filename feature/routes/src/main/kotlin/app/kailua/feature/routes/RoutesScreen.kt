@@ -1,5 +1,6 @@
 package app.kailua.feature.routes
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.foundation.BorderStroke
@@ -45,6 +46,7 @@ import app.kailua.core.ui.BigButton
 import app.kailua.core.ui.IconButton
 import app.kailua.core.ui.KailuaDialog
 import app.kailua.core.ui.KailuaIcons
+import app.kailua.core.ui.QuietButton
 import app.kailua.core.ui.decimal
 import app.kailua.core.ui.drawNorth
 import app.kailua.core.ui.fitIn
@@ -54,6 +56,7 @@ data class RoutesActions(
     val start: (routeId: Long) -> Unit = {},
     val stopFollowing: () -> Unit = {},
     val delete: (routeId: Long) -> Unit = {},
+    val open: (routeId: Long) -> Unit = {},
 )
 
 @Composable
@@ -61,6 +64,12 @@ fun RoutesRoute(viewModel: RoutesViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
     val picker = rememberLauncherForActivityResult(OpenDocument()) { uri -> uri?.let { viewModel.import(it.toString()) } }
+    val opened by viewModel.opened.collectAsStateWithLifecycle()
+    opened?.let {
+        BackHandler(onBack = viewModel::close)
+        OpenedRoute(it, viewModel)
+        return
+    }
     state?.let {
         RoutesScreen(
             state = it,
@@ -71,6 +80,7 @@ fun RoutesRoute(viewModel: RoutesViewModel = hiltViewModel()) {
                 start = viewModel::start,
                 stopFollowing = viewModel::stopFollowing,
                 delete = viewModel::delete,
+                open = viewModel::open,
             ),
         )
     }
@@ -133,6 +143,7 @@ private fun RouteCard(route: Route, isFollowed: Boolean, onTrip: Boolean, action
                 IconButton(KailuaIcons.Trash, "Borrar ${route.name}") { asking = true }
             }
             Sketch(route)
+            QuietButton("Ver el viento que viene", Modifier.fillMaxWidth(), KailuaIcons.Wind) { actions.open(route.id) }
             if (isFollowed) {
                 BigButton("Dejar de seguirla", selected = false, Modifier.fillMaxWidth(), KailuaIcons.Close, onClick = actions.stopFollowing)
             } else {

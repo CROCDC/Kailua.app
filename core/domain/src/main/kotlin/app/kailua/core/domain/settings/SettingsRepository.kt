@@ -19,6 +19,8 @@ data class Settings(
     val usualSails: Sails = Sails(),
     /** El lugar del que se mira la marea. */
     val tideStation: TideStation = TideStation.SAN_FERNANDO,
+    /** A cuánto se piensa navegar una derrota, hasta que se sepa a cuánto se va. */
+    val routeKnots: Double = 5.0,
 ) {
     val forceBrightness: Boolean get() = fullBrightness && !night
 }
@@ -34,4 +36,5 @@ interface SettingsRepository {
     suspend fun setHeadsails(names: List<String>)
     suspend fun setUsualSails(sails: Sails)
     suspend fun setTideStation(station: TideStation)
+    suspend fun setRouteKnots(knots: Double)
 }

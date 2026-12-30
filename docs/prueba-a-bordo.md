@@ -41,6 +41,12 @@ No hace falta estar a bordo: alcanza con el equipo que tenga Navionics.
 
 - En Navionics, compartir una ruta como GPX y elegir **Kailua**. Tiene que abrirse en **Salidas → Derrotas** con la ruta cargada, y los
   mismos puntos y millas. Si Kailua no aparece para elegir, guardar el archivo y cargarlo con **Cargar un GPX**.
+- **Ver el viento que viene**: las horas y los kn se parecen a los de Windguru para esos lugares.
+
+Navegándola, con los datos móviles prendidos:
+
+- La tira al pie de **Navegar** dice lo próximo que cambia, y a los diez minutos la velocidad ya es la de verdad.
+- Los instrumentos no se cortan cuando baja el pronóstico, cada media hora.
 
 ## Río, con la WiFi del barco
 

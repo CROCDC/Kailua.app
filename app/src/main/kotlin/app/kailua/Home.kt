@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -59,6 +60,7 @@ import app.kailua.feature.logs.AppLogRoute
 import app.kailua.feature.logs.InstrumentLogsRoute
 import app.kailua.feature.panel.PanelRoute
 import app.kailua.feature.river.RiverRoute
+import app.kailua.feature.routes.RouteStripRoute
 import app.kailua.feature.routes.RoutesRoute
 import app.kailua.feature.settings.SettingsRoute
 import app.kailua.feature.status.StatusRoute
@@ -69,15 +71,26 @@ import app.kailua.feature.update.UpdateHost
 /** Las dos caras de Salidas: lo que se navegó, y por dónde se piensa ir. */
 private enum class TripTab(val title: String) { SAILED("Navegadas"), ROUTES("Derrotas") }
 
+/** Dónde se está. Lo comparten las secciones que llevan a otra. */
+private class Whereabouts(section: MutableState<Destination>, tripTab: MutableState<TripTab>) {
+    var section by section
+    var tripTab by tripTab
+
+    fun showRoutes() {
+        section = Destination.TRIPS
+        tripTab = TripTab.ROUTES
+    }
+}
+
 /**
  * Las secciones de la app. Sumar una es agregar su entrada acá: la barra reparte el lugar sola.
  * Cada módulo es una pantalla; lo que una sección junta de dos módulos se arma acá, que es quien
  * los conoce a todos.
  */
-private enum class Destination(val title: String, val icon: ImageVector, val content: @Composable (MutableState<TripTab>) -> Unit) {
-    NAVIGATE("Navegar", KailuaIcons.Sailboat, { InstrumentsRoute { roomy -> TripControlsRoute(roomy) } }),
+private enum class Destination(val title: String, val icon: ImageVector, val content: @Composable (Whereabouts) -> Unit) {
+    NAVIGATE("Navegar", KailuaIcons.Sailboat, { here -> Navigate(here) }),
     RIVER("Río", KailuaIcons.Waves, { RiverRoute() }),
-    TRIPS("Salidas", KailuaIcons.Route, { tab -> Trips(tab) }),
+    TRIPS("Salidas", KailuaIcons.Route, { here -> Trips(here) }),
     BOAT("Barco", KailuaIcons.Gauge, { Boat() }),
     SETTINGS("Ajustes", KailuaIcons.Sliders, { SettingsRoute { PanelRoute() } }),
 }
@@ -96,12 +109,13 @@ fun Home(
     showRoutes: Boolean = false,
     onRoutesShown: () -> Unit = {},
 ) = Surface(Modifier.fillMaxSize()) {
-    var current by rememberSaveable { mutableStateOf(Destination.NAVIGATE) }
+    val section = rememberSaveable { mutableStateOf(Destination.NAVIGATE) }
     val tripTab = rememberSaveable { mutableStateOf(TripTab.SAILED) }
+    val here = remember { Whereabouts(section, tripTab) }
+    var current by section
     LaunchedEffect(showRoutes) {
         if (showRoutes) {
-            current = Destination.TRIPS
-            tripTab.value = TripTab.ROUTES
+            here.showRoutes()
             onRoutesShown()
         }
     }
@@ -115,7 +129,7 @@ fun Home(
             val short = maxHeight < 480.dp
             val status: @Composable ColumnScope.(Boolean) -> Unit = { withNight ->
                 StatusStrip(session, short, night.takeIf { withNight }, onNight) { current = Destination.BOAT }
-                Box(Modifier.weight(1f)) { sections.SaveableStateProvider(current.name) { current.content(tripTab) } }
+                Box(Modifier.weight(1f)) { sections.SaveableStateProvider(current.name) { current.content(here) } }
             }
             if (sideways) {
                 Row {
@@ -231,10 +245,19 @@ private fun NavItem(title: String, icon: ImageVector, selected: Boolean, modifie
     }
 }
 
+/** Los instrumentos, y al pie lo de la derrota y lo de la salida. */
 @Composable
-private fun Trips(tab: MutableState<TripTab>) = Column {
-    SectionTabs(TripTab.entries, tab.value, { it.title }) { tab.value = it }
-    when (tab.value) {
+private fun Navigate(here: Whereabouts) = InstrumentsRoute { roomy ->
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        RouteStripRoute(onOpen = here::showRoutes)
+        TripControlsRoute(roomy)
+    }
+}
+
+@Composable
+private fun Trips(here: Whereabouts) = Column {
+    SectionTabs(TripTab.entries, here.tripTab, { it.title }) { here.tripTab = it }
+    when (here.tripTab) {
         TripTab.SAILED -> TripsRoute()
         TripTab.ROUTES -> RoutesRoute()
     }

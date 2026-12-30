@@ -13,6 +13,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import app.kailua.core.domain.BoatRepository
 import app.kailua.core.domain.logs.AppLog
+import app.kailua.core.domain.routes.RouteWatch
 import app.kailua.core.domain.trips.TripGuide
 import app.kailua.core.domain.trips.TripRecorder
 import app.kailua.feature.panel.FloatingPanel
@@ -40,6 +41,9 @@ class BoatService : Service() {
 
     @Inject
     lateinit var tripGuide: TripGuide
+
+    @Inject
+    lateinit var routeWatch: RouteWatch
 
     @Inject
     lateinit var tripPrompts: TripPrompts
@@ -77,6 +81,7 @@ class BoatService : Service() {
         // En otro hilo: la pantalla trabada no puede costar una muestra.
         scope.launch(Dispatchers.Default) { tripRecorder.run() }
         scope.launch { tripGuide.run() }
+        scope.launch(Dispatchers.Default) { routeWatch.run() }
         scope.launch { tripPrompts.run(appVisible) }
         scope.launch(Dispatchers.Default) { diagnostics.run(appVisible) }
     }

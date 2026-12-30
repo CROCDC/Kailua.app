@@ -5,6 +5,7 @@ import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Relation
@@ -51,6 +52,12 @@ internal interface RouteDao {
 
     @Query("DELETE FROM routes WHERE id = :routeId")
     suspend fun delete(routeId: Long)
+
+    @Query("SELECT * FROM route_forecasts WHERE routeId = :routeId")
+    fun observeForecast(routeId: Long): Flow<RouteForecastRow?>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun save(forecast: RouteForecastRow)
 
     @Query("SELECT routeId FROM trips WHERE endedMs IS NULL ORDER BY id DESC LIMIT 1")
     fun observeFollowing(): Flow<Long?>

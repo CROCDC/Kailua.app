@@ -1,5 +1,8 @@
 package app.kailua.core.ui
 
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import app.kailua.core.domain.normalize360
 import app.kailua.core.nmea.GeoPoint
 import java.util.Locale
@@ -66,4 +69,17 @@ private fun coordinate(value: Double, positive: Char, negative: Char): String {
         thousandths % 60_000 / 1000.0,
         if (value < 0) negative else positive,
     )
+}
+
+private val HOUR = DateTimeFormatter.ofPattern("HH:mm")
+
+/** `23:10`, o `mañana 04:30`: a la noche, la hora sola confunde. */
+fun clockText(atMs: Long, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): String {
+    val at = Instant.ofEpochMilli(atMs).atZone(zone)
+    val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+    return when (at.toLocalDate()) {
+        today -> ""
+        today.plusDays(1) -> "mañana "
+        else -> "%02d/%02d ".format(at.dayOfMonth, at.monthValue)
+    } + HOUR.format(at)
 }

@@ -12,7 +12,7 @@ NMEA 0183 que reparte el gateway WiFi de a bordo. Solo escucha: nunca le escribe
 | 3. Panel flotante | Encima de Navionics | hecha |
 | 4. Salidas | Grabación, eventos, resumen, exportar | hecha |
 | 5. Rendimiento | Tramos estables, polar propia, prueba de ajuste | |
-| 6. Derrotas | Cargar un GPX y arrancarlo con la salida. Falta: el viento y la corriente que vienen | en curso |
+| 6. Derrotas | Cargar un GPX y arrancarlo con la salida. El viento que viene en cada parte. Falta: la corriente y los avisos | en curso |
 | 7. Río | Marea y viento de la costa, de internet y guardados | hecha |
 
 Qué probar en el barco: [docs/prueba-a-bordo.md](docs/prueba-a-bordo.md).
@@ -82,10 +82,17 @@ dura lo que ella: por eso cuál se sigue está guardado en la salida (`trips.rou
 las trazas, con los puntos donde doblan. Puntos sueltos, un punto sin posición o un archivo cortado no cargan nada: con un
 punto menos sería otra derrota.
 
+Lo que viene (`RouteOutlook`) es el viento de cada hora en el lugar donde se va a estar a esa hora, y su ángulo con el tramo.
+Cuánto se avanza sale de la última media hora sobre la derrota (`RouteWatch`); hasta tener diez minutos, y antes de salir, de
+una velocidad puesta a mano, con bordos a 45° donde el viento entre más cerrado: no hay una polar propia todavía. El
+pronóstico es el promedio de ECMWF, GFS e ICON, y si no coinciden lo dice. A Open-Meteo se le mandan los lugares de la
+derrota redondeados a un kilómetro. Se baja cada media hora y queda guardado con la derrota.
+
 Cada versión nueva de la base necesita su migración y su test: los esquemas están en
 `core/data/schemas`.
 
-**Río** es lo único, además de la actualización, que usa internet, y solo con esa pantalla a la vista. La marea de la
+Además de la actualización, usan internet **Río**, solo con esa pantalla a la vista, y las **derrotas**, mientras se mira o se
+sigue una. La marea de la
 luna se calcula en el equipo (`Harmonics`), así que anda siempre; el viento la mueve más de medio metro, y por eso se
 corrige con lo último medido y con el pronóstico del INA (`TideOutlook`). Lo bajado queda guardado y cada dato dice de
 cuándo es. A bordo la WiFi del gateway no tiene internet: esas descargas piden los datos móviles, y lo del barco sigue
