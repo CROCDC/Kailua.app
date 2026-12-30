@@ -97,11 +97,7 @@ class AppOnDeviceTest {
         launchApp()
         setSimulator(true)
 
-        // No los Ajustes de Android: esa app oculta a propósito las ventanas superpuestas.
-        app.startActivity(
-            Intent().setClassName(instrumentation.context.packageName, "app.kailua.OtherAppActivity")
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        chartApp()
         val chart = find("Toques: 0")
         find("SOG, kn")
         chart.visibleBounds.run { device.click(centerX(), bottom - 20) } // en una pantalla chica el panel tapa el centro
@@ -116,10 +112,24 @@ class AppOnDeviceTest {
         find("SOG, kn")
         find("Toques: 1")
 
+        checkNotNull(device.findObject(By.desc("Cerrar"))) { "Falta la cruz" }.click()
+        assertTrue("la cruz lo cierra", device.wait(Until.gone(By.desc("Minimizar")), 10_000))
+        find("Toques: 1") // y no abre Kailua
+        launchApp()
+        find("Registro")
+        chartApp()
+        minimizeButton()
+
         launchApp()
         assertTrue("se va al volver", device.wait(Until.gone(By.desc("Minimizar")), 10_000))
         setSimulator(false)
     }
+
+    /** No los Ajustes de Android: esa app oculta a propósito las ventanas superpuestas. */
+    private fun chartApp() = app.startActivity(
+        Intent().setClassName(instrumentation.context.packageName, "app.kailua.OtherAppActivity")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
 
     private fun minimizeButton(): UiObject2 =
         checkNotNull(device.wait(Until.findObject(By.desc("Minimizar")), 15_000)) { "No aparece el panel" }

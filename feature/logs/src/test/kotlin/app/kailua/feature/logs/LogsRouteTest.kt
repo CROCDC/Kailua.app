@@ -41,7 +41,7 @@ class LogsRouteTest {
     @Before
     fun setUp() {
         val viewModel = LogsViewModel(boat, logs, ReplayLog(boat, connection))
-        compose.setContent { LogsRoute(viewModel) }
+        compose.setContent { InstrumentLogsRoute(viewModel) }
         waitForText("a.txt")
     }
 

@@ -7,6 +7,7 @@ import app.kailua.core.domain.BoatSource
 import app.kailua.core.domain.BoatState
 import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.LinkStatus
+import app.kailua.core.domain.logs.AppLog
 import app.kailua.core.domain.update.Release
 import app.kailua.core.domain.update.UpdateProgress
 import app.kailua.core.domain.update.Updater
@@ -35,6 +36,7 @@ internal class BackgroundUpdater(
     private val installer: ApkInstaller,
     private val boat: BoatSource,
     private val scope: CoroutineScope,
+    private val log: AppLog,
 ) : Updater {
 
     @Inject
@@ -44,7 +46,8 @@ internal class BackgroundUpdater(
         installer: ApkInstaller,
         boat: BoatSource,
         @AppScope scope: CoroutineScope,
-    ) : this(File(context.noBackupFilesDir, "retomar-conexion"), downloader, installer, boat, scope)
+        log: AppLog,
+    ) : this(File(context.noBackupFilesDir, "retomar-conexion"), downloader, installer, boat, scope, log)
 
     private val _progress = MutableStateFlow<UpdateProgress>(UpdateProgress.Idle)
     override val progress: StateFlow<UpdateProgress> = _progress.asStateFlow()
@@ -60,11 +63,13 @@ internal class BackgroundUpdater(
                 _progress.value = UpdateProgress.WaitingToLeaveBoat(release)
                 waitToLeaveBoat()
                 _progress.value = UpdateProgress.Installing(release)
+                log.event("Se instala el build ${release.build}")
                 if (boat.session.value.link != LinkStatus.DISCONNECTED) marker.createNewFile()
                 installer.install(apk)
                 _progress.value = UpdateProgress.Idle
             } catch (e: IOException) {
                 marker.delete()
+                log.error("No se pudo actualizar al build ${release.build}", e)
                 _progress.value = UpdateProgress.Failed(release, e.message ?: "falló la conexión")
             }
         }

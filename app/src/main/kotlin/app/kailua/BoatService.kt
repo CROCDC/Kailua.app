@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import app.kailua.core.domain.BoatRepository
+import app.kailua.core.domain.logs.AppLog
 import app.kailua.core.domain.trips.TripGuide
 import app.kailua.core.domain.trips.TripRecorder
 import app.kailua.feature.panel.FloatingPanel
@@ -47,6 +48,12 @@ class BoatService : Service() {
     @Inject
     lateinit var tripPrompts: TripPrompts
 
+    @Inject
+    lateinit var diagnostics: AppDiagnostics
+
+    @Inject
+    lateinit var log: AppLog
+
     private val scope = MainScope()
 
     private val wakeLock by lazy {
@@ -71,6 +78,7 @@ class BoatService : Service() {
         scope.launch(Dispatchers.Default) { tripRecorder.run() }
         scope.launch { tripGuide.run() }
         scope.launch { tripPrompts.run(appVisible) }
+        scope.launch(Dispatchers.Default) { diagnostics.run(appVisible) }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -81,8 +89,9 @@ class BoatService : Service() {
                 notification(),
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
             )
-        } catch (_: IllegalStateException) {
+        } catch (e: IllegalStateException) {
             // Android puede no permitirlo si lo relanzó con la app atrás. Se retoma al abrirla.
+            log.error("Android no dejó seguir con la app atrás", e)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -93,6 +102,7 @@ class BoatService : Service() {
     }
 
     override fun onDestroy() {
+        log.event("Se apaga la conexión")
         scope.cancel()
         repository.disconnect()
         if (wakeLock.isHeld) wakeLock.release()

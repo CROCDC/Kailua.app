@@ -13,6 +13,8 @@ import app.kailua.core.data.source.BoatNetwork
 import app.kailua.core.data.source.BoatSources
 import app.kailua.core.data.source.SourceFactory
 import app.kailua.core.data.source.wifiSockets
+import app.kailua.core.data.logs.FileAppLog
+import app.kailua.core.data.logs.FileAppLogRepository
 import app.kailua.core.data.logs.FileLogRepository
 import app.kailua.core.data.panel.DataStorePanelRepository
 import app.kailua.core.data.settings.DataStoreSettingsRepository
@@ -26,6 +28,8 @@ import app.kailua.core.data.update.GithubReleaseRepository
 import app.kailua.core.data.update.SystemApkInstaller
 import app.kailua.core.domain.BoatRepository
 import app.kailua.core.domain.BoatSource
+import app.kailua.core.domain.logs.AppLog
+import app.kailua.core.domain.logs.AppLogRepository
 import app.kailua.core.domain.logs.LogRepository
 import app.kailua.core.domain.panel.PanelRepository
 import app.kailua.core.domain.settings.SettingsRepository
@@ -76,6 +80,11 @@ internal object DataModule {
 
     @Provides
     @Singleton
+    fun appLog(@ApplicationContext context: Context, clock: WallClock) =
+        FileAppLog(File(context.filesDir, APP_LOG_DIR), clock)
+
+    @Provides
+    @Singleton
     fun preferences(@ApplicationContext context: Context): DataStore<Preferences> =
         PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("ajustes") }
 
@@ -87,8 +96,9 @@ internal object DataModule {
     @Provides
     fun tripDao(database: TripDatabase): TripDao = database.trips()
 
-    /** También está en `res/xml/registros.xml`, para compartirla. */
+    // También están en `res/xml/registros.xml`, para compartirlas.
     private const val LOGS_DIR = "registros"
+    private const val APP_LOG_DIR = "registro-app"
 }
 
 /** Qué implementación usa cada puerto del dominio. */
@@ -101,6 +111,8 @@ internal interface RepositoriesModule {
     @Binds fun settings(repository: DataStoreSettingsRepository): SettingsRepository
     @Binds fun panel(repository: DataStorePanelRepository): PanelRepository
     @Binds fun logs(repository: FileLogRepository): LogRepository
+    @Binds fun appLog(log: FileAppLog): AppLog
+    @Binds fun appLogs(repository: FileAppLogRepository): AppLogRepository
     @Binds fun trips(repository: RoomTripRepository): TripRepository
     @Binds fun tripRecorder(recorder: BoatTripRecorder): TripRecorder
     @Binds fun installer(installer: SystemApkInstaller): ApkInstaller

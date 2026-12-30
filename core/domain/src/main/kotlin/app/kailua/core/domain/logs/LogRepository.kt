@@ -14,8 +14,8 @@ data class LogFile(val name: String, val bytes: Long, val modifiedMs: Long) {
     }
 }
 
-/** Los registros guardados. Bloquea: llamar fuera del hilo de la pantalla. */
-interface LogRepository {
+/** Archivos guardados que se pueden llevar. Bloquea: llamar fuera del hilo de la pantalla. */
+interface LogFiles {
     /** Del más nuevo al más viejo. */
     fun list(): List<LogFile>
     fun delete(log: LogFile)
@@ -24,10 +24,13 @@ interface LogRepository {
     @Throws(IOException::class)
     fun download(log: LogFile)
 
+    /** La URI con la que otra app puede leerlo. */
+    fun shareUri(log: LogFile): String
+}
+
+/** Lo que llegó de los instrumentos. */
+interface LogRepository : LogFiles {
     /** Guarda acá un archivo de otra app, dado por su URI, para poder reproducirlo. */
     @Throws(IOException::class)
     fun import(uri: String): LogFile
-
-    /** La URI con la que otra app puede leerlo. */
-    fun shareUri(log: LogFile): String
 }

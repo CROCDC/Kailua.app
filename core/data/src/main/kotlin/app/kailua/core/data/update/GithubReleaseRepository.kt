@@ -1,5 +1,6 @@
 package app.kailua.core.data.update
 
+import app.kailua.core.domain.logs.AppLog
 import app.kailua.core.domain.update.Release
 import app.kailua.core.domain.update.ReleaseRepository
 import kotlinx.coroutines.Dispatchers
@@ -15,16 +16,24 @@ import javax.inject.Inject
 data class ReleaseApi(val address: String)
 
 /** Las versiones publicadas en GitHub. */
-internal class GithubReleaseRepository @Inject constructor(private val api: ReleaseApi) : ReleaseRepository {
+internal class GithubReleaseRepository @Inject constructor(
+    private val api: ReleaseApi,
+    private val log: AppLog,
+) : ReleaseRepository {
 
     override suspend fun latest(): Release? = withContext(Dispatchers.IO) {
         try {
             newestApk(download(api.address))
-        } catch (_: IOException) {
-            null // sin internet, que a bordo es lo normal
-        } catch (_: JSONException) {
-            null
+        } catch (e: IOException) {
+            unknown(e) // sin internet, que a bordo es lo normal
+        } catch (e: JSONException) {
+            unknown(e)
         }
+    }
+
+    private fun unknown(cause: Exception): Release? {
+        log.event("No se pudo buscar una versión nueva: $cause")
+        return null
     }
 
     private fun download(address: String): String {

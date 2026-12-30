@@ -3,6 +3,8 @@ package app.kailua.core.testing
 import app.kailua.core.domain.BoatRepository
 import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.Connection
+import app.kailua.core.domain.logs.AppLog
+import app.kailua.core.domain.logs.AppLogRepository
 import app.kailua.core.domain.logs.LogFile
 import app.kailua.core.domain.logs.LogRepository
 import app.kailua.core.domain.panel.PanelPlace
@@ -96,6 +98,30 @@ class FakePanelRepository : PanelRepository {
         settings.update { it.copy(indicators = if (shown) it.indicators + id else it.indicators - id) }
     override suspend fun setPlace(place: PanelPlace, landscape: Boolean) =
         settings.update { if (landscape) it.copy(landscape = place) else it.copy(portrait = place) }
+}
+
+/** Guarda en memoria lo que se anota, y lo muestra como un solo archivo. */
+class FakeAppLog : AppLog, AppLogRepository {
+    override val changes = MutableStateFlow(0)
+    val entries = CopyOnWriteArrayList<String>()
+    val downloaded = CopyOnWriteArrayList<LogFile>()
+
+    @Volatile
+    var fails = false
+
+    override fun event(text: String) {
+        entries += text
+        changes.update { it + 1 }
+    }
+    override fun error(text: String, cause: Throwable) = event("ERROR $text: $cause")
+    override fun tail(): List<String> = entries.toList()
+    override fun list(): List<LogFile> = if (entries.isEmpty()) emptyList() else listOf(LogFile("kailua-app.txt", 100, 1))
+    override fun delete(log: LogFile) = entries.clear()
+    override fun download(log: LogFile) {
+        if (fails) throw IOException("falla pedida")
+        downloaded += log
+    }
+    override fun shareUri(log: LogFile) = "content://app/${log.name}"
 }
 
 class FakeLogRepository(vararg logs: LogFile) : LogRepository {

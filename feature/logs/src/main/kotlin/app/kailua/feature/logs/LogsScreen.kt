@@ -21,6 +21,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -57,8 +61,31 @@ data class LogsActions(
     val import: () -> Unit = {},
 )
 
+private enum class LogKind(val title: String) { INSTRUMENTS("Instrumentos"), APP("App") }
+
+/** Lo que llegó del barco por un lado, y lo que le pasó a la app por el otro. */
 @Composable
-fun LogsRoute(viewModel: LogsViewModel = hiltViewModel()) {
+fun LogsRoute() {
+    var kind by rememberSaveable { mutableStateOf(LogKind.INSTRUMENTS) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            LogKind.entries.forEach {
+                SegmentedButton(
+                    selected = it == kind,
+                    onClick = { kind = it },
+                    shape = SegmentedButtonDefaults.itemShape(it.ordinal, LogKind.entries.size),
+                ) { Text(it.title, Modifier.padding(vertical = 8.dp), fontWeight = FontWeight.Bold) }
+            }
+        }
+        when (kind) {
+            LogKind.INSTRUMENTS -> InstrumentLogsRoute()
+            LogKind.APP -> AppLogRoute()
+        }
+    }
+}
+
+@Composable
+fun InstrumentLogsRoute(viewModel: LogsViewModel = hiltViewModel()) {
     val session by viewModel.session.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -79,7 +106,7 @@ fun LogsRoute(viewModel: LogsViewModel = hiltViewModel()) {
     )
 }
 
-private fun Context.shareLog(uri: String, type: String) {
+internal fun Context.shareLog(uri: String, type: String) {
     val send = Intent(Intent.ACTION_SEND)
         .setType(type)
         .putExtra(Intent.EXTRA_STREAM, uri.toUri())
@@ -147,21 +174,22 @@ private fun SavedLogs(session: BoatSession, logs: LogsState, actions: LogsAction
             SavedLog(log, isRecording = log.name in session.recording, actions, onDelete = { deleting = log })
         }
     }
-    deleting?.let { log ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text("¿Borrar este registro?") },
-            text = { Text("${log.name}\nNo se puede recuperar. Si lo descargaste, esa copia queda.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    deleting = null
-                    actions.delete(log)
-                }) { Text("Borrarlo") }
-            },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } },
-        )
-    }
+    deleting?.let { DeleteDialog(it, actions.delete, onClose = { deleting = null }) }
 }
+
+@Composable
+internal fun DeleteDialog(log: LogFile, onDelete: (LogFile) -> Unit, onClose: () -> Unit) = AlertDialog(
+    onDismissRequest = onClose,
+    title = { Text("¿Borrar este registro?") },
+    text = { Text("${log.name}\nNo se puede recuperar. Si lo descargaste, esa copia queda.") },
+    confirmButton = {
+        TextButton(onClick = {
+            onClose()
+            onDelete(log)
+        }) { Text("Borrarlo") }
+    },
+    dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } },
+)
 
 /** El que se está grabando se puede descargar, pero no borrar ni reproducir. */
 @OptIn(ExperimentalLayoutApi::class)
