@@ -1,10 +1,12 @@
 package app.kailua.core.data
 
-import androidx.core.content.FileProvider
+import android.database.sqlite.SQLiteFullException
 import androidx.room.Room
 import app.kailua.core.data.trips.BoatTripRecorder
 import app.kailua.core.data.trips.RoomTripRepository
+import app.kailua.core.data.trips.SampleRow
 import app.kailua.core.data.trips.TripClock
+import app.kailua.core.data.trips.TripDao
 import app.kailua.core.data.trips.TripDatabase
 import app.kailua.core.data.trips.TripFiles
 import app.kailua.core.domain.BoatSession
@@ -18,6 +20,7 @@ import app.kailua.core.domain.trips.TripEvent
 import app.kailua.core.domain.trips.TripExport
 import app.kailua.core.nmea.GeoPoint
 import app.kailua.core.nmea.NmeaWriter
+import app.kailua.core.testing.FakeAppLog
 import app.kailua.core.testing.FakeBoatRepository
 import app.kailua.core.testing.FakeSettingsRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -54,15 +57,20 @@ class TripRecordingTest {
         .allowMainThreadQueries()
         .setQueryExecutor { it.run() }.setTransactionExecutor { it.run() }
         .build()
-    private val dao = database.trips()
+    private var fullDisk = false
+    private val dao = database.trips().let { real ->
+        object : TripDao by real {
+            override suspend fun insert(sample: SampleRow) {
+                if (fullDisk) throw SQLiteFullException("disco lleno")
+                real.insert(sample)
+            }
+        }
+    }
+    private val log = FakeAppLog()
     private var wallJumpMs = 0L
 
-    /** Guarda las carpetas de la primera app que lo usó, y en cada test es otra. */
     @Before
-    fun forgetFolders() {
-        val cache = FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }
-        (cache.get(null) as MutableMap<*, *>).clear()
-    }
+    fun setUp() = forgetSharedFolders()
 
     @After
     fun tearDown() {
@@ -75,7 +83,7 @@ class TripRecordingTest {
         private val monotonic = MonotonicClock { test.currentTime - upMs }
         private val clock = TripClock({ START.plusMillis(test.currentTime + wallJumpMs) }, monotonic)
         val trips = RoomTripRepository(dao, boat, settings, clock, TripFiles(app), test.backgroundScope)
-        private val job: Job = test.backgroundScope.launch { BoatTripRecorder(boat, dao, trips, clock, monotonic).run() }
+        private val job: Job = test.backgroundScope.launch { BoatTripRecorder(boat, dao, trips, clock, monotonic, log).run() }
 
         fun kill() = job.cancel()
     }
@@ -99,6 +107,22 @@ class TripRecordingTest {
     }
 
     private suspend fun RoomTripRepository.now(): CurrentTrip? = current.first()
+
+    @Test
+    fun `sin lugar en el equipo lo anota una vez, y al haber lugar sigue grabando`() = runTest {
+        val trips = Process(this).trips
+        trips.start()
+        sail(5)
+        fullDisk = true
+        sail(60)
+        assertEquals(1, log.entries.size)
+        assertTrue(log.entries[0], "disco lleno" in log.entries[0])
+        fullDisk = false
+        val before = dao.samples(1).size
+        sail(5)
+        assertEquals(5.0, (dao.samples(1).size - before).toDouble(), 1.0)
+        assertEquals("La salida se vuelve a grabar", log.entries.last())
+    }
 
     @Test
     fun `una hora de salida son 3600 muestras, con lo que midio cada equipo`() = runTest {

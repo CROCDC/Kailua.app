@@ -72,7 +72,8 @@ fun PanelScreen(settings: PanelSettings, granted: Boolean, indicators: List<Indi
     }
     Toggle(
         title = "Panel sobre otras apps",
-        hint = "Aparece solo al salir de Kailua. Se arrastra con el dedo; con doble toque vuelve a la app.",
+        hint = "Aparece solo al salir de Kailua. Se arrastra con el dedo; con doble toque vuelve a la app. " +
+            "La cruz lo cierra hasta la próxima vez que salgas; la conexión y la grabación siguen.",
         checked = settings.enabled,
         onChange = actions.setEnabled,
     )

@@ -29,6 +29,7 @@ import app.kailua.core.domain.SourceEvent
 import app.kailua.core.domain.trips.TripGuide
 import app.kailua.core.domain.trips.TripRepository
 import app.kailua.core.data.NetworkModule
+import app.kailua.core.domain.logs.AppLogRepository
 import app.kailua.core.domain.logs.LogRepository
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.data.source.BoatNetwork
@@ -97,6 +98,7 @@ class AppIntegrationTest {
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var logs: LogRepository
     @Inject lateinit var trips: TripRepository
+    @Inject lateinit var appLogs: AppLogRepository
 
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val gateway = FakeGateway()
@@ -210,6 +212,14 @@ class AppIntegrationTest {
         compose.onAllNodesWithText("Borrar")[0].performClick()
         compose.onNodeWithText("Borrarlo").performClick()
         waitForText("Borrado: ")
+
+        // Lo de la app va aparte de lo que llegó de los instrumentos.
+        assertTrue(logs.list().none { "app" in it.name })
+        compose.onNodeWithText("App").performClick()
+        waitForText("Se enciende la conexión")
+        waitForText("kailua-app.txt")
+        compose.onNodeWithText("Instrumentos").performClick()
+        waitForText("Importar un registro")
     }
 
     @Test
@@ -381,6 +391,7 @@ class AppIntegrationTest {
         assertEquals(Service.START_NOT_STICKY, controller.get().onStartCommand(null, 0, 1))
         assertTrue(shadowOf(controller.get()).isStoppedBySelf)
         assertEquals(LinkStatus.DISCONNECTED, repository.session.value.link)
+        assertTrue("queda anotado", appLogs.tail().any { "Android no dejó seguir" in it })
         controller.destroy()
     }
 }

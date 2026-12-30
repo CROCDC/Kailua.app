@@ -6,6 +6,7 @@ import app.kailua.core.data.everySecond
 import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.BoatSource
 import app.kailua.core.domain.Measurement
+import app.kailua.core.domain.logs.AppLog
 import app.kailua.core.domain.normalize180
 import app.kailua.core.domain.trips.Sample
 import app.kailua.core.domain.trips.TripRecorder
@@ -19,13 +20,19 @@ internal class BoatTripRecorder @Inject constructor(
     private val trips: TripRepository,
     private val clock: TripClock,
     private val monotonic: MonotonicClock,
+    private val log: AppLog,
 ) : TripRecorder {
+    private var failing = false
 
     override suspend fun run(): Nothing = monotonic.everySecond {
         try {
             record()
-        } catch (_: SQLiteException) {
+            if (failing) log.event("La salida se vuelve a grabar")
+            failing = false
+        } catch (e: SQLiteException) {
             // Sin lugar en el equipo: se pierde este segundo, no la conexión. Se sigue intentando.
+            if (!failing) log.error("La salida no se está grabando", e)
+            failing = true
         }
     }
 

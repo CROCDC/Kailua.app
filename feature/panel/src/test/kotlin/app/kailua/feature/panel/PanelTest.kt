@@ -3,8 +3,10 @@ package app.kailua.feature.panel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -13,11 +15,14 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.CloseCause
 import app.kailua.core.domain.DataSource
+import app.kailua.core.domain.LinkStatus
 import app.kailua.core.domain.RawLine
 import app.kailua.core.domain.SourceEvent
 import app.kailua.core.domain.panel.PanelSize
@@ -28,6 +33,7 @@ import app.kailua.core.ui.KailuaTheme
 import app.kailua.core.ui.LargeReading
 import app.kailua.core.ui.decimal
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -47,9 +53,10 @@ class PanelTest {
     private var session by mutableStateOf(sailing())
     private var size by mutableStateOf(PanelSize.MEDIUM)
     private var opened = 0
+    private var closed = 0
 
     private fun show(vararg indicators: Indicator) = compose.setContent {
-        KailuaTheme(night = false) { Panel(session, size, indicators.toList(), onOpenApp = { opened++ }) }
+        KailuaTheme(night = false) { Panel(session, size, indicators.toList(), onOpenApp = { opened++ }, onClose = { closed++ }) }
     }
 
     private fun visible(vararg texts: String) =
@@ -98,6 +105,23 @@ class PanelTest {
         compose.onRoot().performTouchInput { doubleClick() }
         compose.waitForIdle()
         assertEquals(1, opened)
+    }
+
+    @Test
+    fun `la cruz cierra, y al lado del aviso mas largo tambien entra`() {
+        size = PanelSize.SMALL
+        session = BoatSession(link = LinkStatus.WAITING_WIFI)
+        show()
+        visible("Esperando la WiFi · Sin grabar")
+        val text = compose.onNodeWithText("Esperando la WiFi · Sin grabar", useUnmergedTree = true)
+        val layout = mutableListOf<TextLayoutResult>()
+        text.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
+        assertFalse("entra entero", layout.single().hasVisualOverflow)
+        compose.onNodeWithContentDescription("Cerrar").assertTouchHeightIsEqualTo(48.dp).performClick()
+        assertEquals(1 to 0, closed to opened)
+        val close = compose.onNodeWithContentDescription("Cerrar").getBoundsInRoot()
+        val minimize = compose.onNodeWithContentDescription("Minimizar").getBoundsInRoot()
+        assertTrue("no se pisan", minimize.right <= close.left)
     }
 
     private companion object {

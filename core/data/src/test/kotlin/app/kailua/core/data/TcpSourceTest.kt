@@ -119,11 +119,11 @@ class TcpSourceTest {
     @Test
     fun `un corte brusco no es un cierre ordenado`() = FakeGateway().use { gateway ->
         probing(gateway.link()) { events ->
-            gateway.awaitClient().run {
-                setSoLinger(true, 0) // RST en vez de FIN
-                close()
-            }
-            events.expect(SourceEvent.Connecting, SourceEvent.Connected, SourceEvent.Closed(CloseCause.BROKEN, 10))
+            val client = gateway.awaitClient()
+            events.expect(SourceEvent.Connecting, SourceEvent.Connected) // antes sería una falla al conectar
+            client.setSoLinger(true, 0) // RST en vez de FIN
+            client.close()
+            events.expect(SourceEvent.Closed(CloseCause.BROKEN, 10))
         }
     }
 

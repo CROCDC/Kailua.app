@@ -10,6 +10,7 @@ import app.kailua.core.testing.WIND
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -25,6 +26,9 @@ class FileLogRepositoryTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val store: LogStore = DataModule.logStore(app) { Instant.parse("2026-12-26T15:00:00Z") }
     private val repository = FileLogRepository(app, store, Downloads(DataModule.contentResolver(app)))
+
+    @Before
+    fun setUp() = forgetSharedFolders()
 
     private fun offer(uri: String, input: InputStream) =
         uri.also { shadowOf(app.contentResolver).registerInputStream(Uri.parse(it), input) }

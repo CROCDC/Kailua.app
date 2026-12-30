@@ -10,6 +10,7 @@ import app.kailua.core.domain.SourceEvent
 import app.kailua.core.domain.update.Release
 import app.kailua.core.domain.update.UpdateProgress
 import app.kailua.core.nmea.NmeaWriter
+import app.kailua.core.testing.FakeAppLog
 import app.kailua.core.testing.FakeBoatRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,6 +40,7 @@ class BackgroundUpdaterTest {
 
     private val server = MockWebServer()
     private val boat = FakeBoatRepository()
+    private val log = FakeAppLog()
     private val installed = mutableListOf<String>()
     private var installer = ApkInstaller { installed += it.readText() }
     private val release by lazy { Release(9, server.url("/a.apk").toString()) }
@@ -50,7 +52,7 @@ class BackgroundUpdaterTest {
     fun tearDown() = server.close()
 
     private fun updater(scope: CoroutineScope) = BackgroundUpdater(
-        File(folder.root, "marca"), ApkDownloader(File(folder.root, "apk")), { installer.install(it) }, boat, scope,
+        File(folder.root, "marca"), ApkDownloader(File(folder.root, "apk")), { installer.install(it) }, boat, scope, log,
     )
 
     private fun link(status: LinkStatus) {
@@ -148,6 +150,7 @@ class BackgroundUpdaterTest {
         installer = ApkInstaller { throw IOException("no hay lugar en el equipo") }
         start(updater)
         await(updater) { it == UpdateProgress.Failed(release, "no hay lugar en el equipo") }
+        assertTrue(log.entries.last(), "no hay lugar en el equipo" in log.entries.last())
         assertFalse(updater.wasInterrupted())
         installer = ApkInstaller { throw IOException() }
         start(updater)

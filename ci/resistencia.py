@@ -24,6 +24,7 @@ from pathlib import Path
 
 APP = "app.kailua"
 LOGS = f"/data/data/{APP}/files/registros"
+APP_LOG = f"/data/data/{APP}/files/registro-app/kailua-app.txt"
 PORT = 10110
 END = b"--fin-de-la-lectura--"
 
@@ -248,6 +249,17 @@ def received_sogs(name):
             for line in read(name).split("\n")[:-1] if "$GNRMC" in line]
 
 
+def app_log():
+    return pull(f"cat {APP_LOG} 2>/dev/null").decode()
+
+
+def close_panel():
+    """Toca la cruz: el último botón de la primera fila."""
+    dp = int(re.findall(r"\d+", shell("wm density"))[-1]) / 160
+    _, top, right, _ = panel_frame()
+    shell(f"input tap {right - 26 * dp:.0f} {top + 23 * dp:.0f}")
+
+
 def expect_all_saved(sent, saved):
     different = next((i for i, line in enumerate(sent) if saved[i:i + 1] != [line]), None)
     if different is not None:
@@ -333,6 +345,17 @@ def sail(gateway, minutes):
         width, height = screen()
         expect(0 <= left < right <= width and 0 <= top < bottom <= height, f"el panel entra entero en {width}x{height}")
     shell("wm fixed-to-user-rotation default")
+
+    step("La cruz del panel")
+    close_panel()
+    wait_for("se cerró", lambda: panel_frame() is None, 10)
+    time.sleep(3)
+    expect(panel_frame() is None, "y no vuelve con otra app adelante")
+    expect(gateway.connections == 1, "la conexión sigue")
+    shell(f"am start -W -n {APP}/.MainActivity")
+    time.sleep(2)
+    shell("input keyevent HOME")
+    expect_live_panel("al salir otra vez de Kailua")
 
     step(f"{minutes} minutos con la pantalla apagada y Android ahorrando")
     before_mb = memory_mb()
@@ -421,6 +444,16 @@ def sail(gateway, minutes):
     hangs = [l for l in adb("logcat", "-d", "-b", "events").splitlines() if "am_anr" in l and APP in l]
     expect(not hangs, f"la app nunca se colgó {hangs[:3]}")
 
+    step("El registro de la app cuenta lo que pasó")
+    log = app_log()
+    for text in ("Arranca Kailua", "Panel cerrado con la cruz", "Sin conexión al gateway", "Sin WiFi",
+                 "Memoria: la app usa", "La vez anterior terminó"):
+        expect(text in log, f"dice «{text}»")
+    expect("ERROR" not in log, "ningún error")
+    shell(f"am crash {APP}")
+    wait_for("un error que la cierra queda anotado", lambda: "ERROR La app se cerró por un error" in app_log(), 20)
+    expect("\tat " in app_log(), "con el detalle")
+
 
 def report(title, error, gateway):
     """Todo lo que hace falta para entender una falla sin tener el emulador a mano."""
@@ -432,6 +465,7 @@ def report(title, error, gateway):
         print(f"--- {name}\n{shell(f'tail -n 8 {LOGS}/{name}', check=False)}")
     on_screen("")
     print("en pantalla:", re.findall(r'text="([^"]+)"', shell("cat /sdcard/ui.xml", check=False)))
+    print("--- registro de la app\n", shell(f"tail -n 80 {APP_LOG}", check=False))
     print(shell(f"dumpsys activity services {APP}", check=False)[:3000])
     log = adb("logcat", "-d", check=False).splitlines()
     print("\n".join(line for line in log if APP in line or "AndroidRuntime" in line)[-6000:])

@@ -3,12 +3,14 @@ package app.kailua.core.data
 import app.kailua.core.data.update.GithubReleaseRepository
 import app.kailua.core.data.update.ReleaseApi
 import app.kailua.core.domain.update.Release
+import app.kailua.core.testing.FakeAppLog
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,6 +20,7 @@ import org.robolectric.RobolectricTestRunner
 class GithubReleaseRepositoryTest {
 
     private val server = MockWebServer()
+    private val log = FakeAppLog()
 
     @Before
     fun setUp() = server.start()
@@ -25,7 +28,7 @@ class GithubReleaseRepositoryTest {
     @After
     fun tearDown() = server.close()
 
-    private fun latest() = runBlocking { GithubReleaseRepository(ReleaseApi(server.url("/release").toString())).latest() }
+    private fun latest() = runBlocking { GithubReleaseRepository(ReleaseApi(server.url("/release").toString()), log).latest() }
 
     private fun answer(body: String, code: Int = 200) = server.enqueue(MockResponse(code = code, body = body))
 
@@ -53,8 +56,10 @@ class GithubReleaseRepositoryTest {
         assertNull(latest())
         answer("<html>portal del WiFi</html>")
         assertNull(latest())
-        val offline = GithubReleaseRepository(ReleaseApi(server.url("/").toString()))
+        val offline = GithubReleaseRepository(ReleaseApi(server.url("/").toString()), log)
         server.close()
         assertNull(runBlocking { offline.latest() })
+        assertEquals("404, portal y sin red quedan anotados", 3, log.entries.size)
+        assertTrue(log.entries[0], log.entries[0].contains("HTTP 404"))
     }
 }

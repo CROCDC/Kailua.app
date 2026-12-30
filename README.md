@@ -46,6 +46,10 @@ Con datos del barco se graban siempre dos archivos por conexión, sin que haya q
 lo que mandó el gateway. El NMEA de conexiones anteriores se comprime solo (`.txt.gz`). Lo simulado y
 lo reproducido no se graba.
 
+Lo que le pasa a la app va aparte, en `AppLog`: cortes de WiFi y del gateway, memoria, errores con su
+detalle y por qué Android la cerró la vez anterior. Se ve y se comparte en **Registro → App**. Un
+error que se atrapa y no se muestra en pantalla se anota ahí.
+
 Una salida guarda en Room, cada segundo, lo que midieron los equipos, y con su hora lo que se marcó:
 velas, motor y notas. El viento real, las distancias y los tramos estables se calculan siempre de ahí,
 así que corregir un cálculo corrige también las salidas viejas. Un rato sin datos queda como hueco: no

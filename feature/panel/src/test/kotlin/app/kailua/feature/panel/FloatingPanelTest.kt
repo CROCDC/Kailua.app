@@ -7,11 +7,11 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import app.kailua.core.domain.panel.PanelPlace
 import app.kailua.core.domain.panel.PanelRepository
+import app.kailua.core.testing.FakeAppLog
 import app.kailua.core.testing.FakeBoatRepository
 import app.kailua.core.testing.FakePanelRepository
 import app.kailua.core.testing.FakeSettingsRepository
@@ -46,6 +46,7 @@ class FloatingPanelTest {
     private val app: Application = RuntimeEnvironment.getApplication()
     private val settings = FakeSettingsRepository()
     private val repository = FakePanelRepository()
+    private val log = FakeAppLog()
     private val appVisible = MutableStateFlow(false)
     private val scope = MainScope()
 
@@ -69,7 +70,7 @@ class FloatingPanelTest {
 
     private fun run(panel: PanelRepository = repository) {
         scope.launch {
-            FloatingPanel(app, FakeBoatRepository(), settings, panel, PanelPermission(app), emptySet()).run(appVisible)
+            FloatingPanel(app, FakeBoatRepository(), settings, panel, PanelPermission(app), emptySet(), log).run(appVisible)
         }
     }
 
@@ -104,6 +105,23 @@ class FloatingPanelTest {
         ShadowSettings.setCanDrawOverlays(false)
         run()
         assertEquals(0, windows.size)
+        assertEquals(listOf("El panel no se muestra: falta el permiso"), log.entries)
+    }
+
+    @Test
+    fun `la cruz lo cierra hasta la proxima vez que se sale de la app`() {
+        run()
+        assertEquals(1, windows.size)
+        compose.onNodeWithContentDescription("Cerrar").performClick()
+        assertEquals(0, windows.size)
+        assertTrue("sigue elegido", repository.settings.value.enabled)
+        repository.settings.value = repository.settings.value.copy(opacity = 0.5f)
+        assertEquals("nada lo trae de vuelta con otra app adelante", 0, windows.size)
+        appVisible.value = true
+        assertEquals(0, windows.size)
+        appVisible.value = false
+        assertEquals(1, windows.size)
+        assertEquals(listOf("Panel cerrado con la cruz"), log.entries)
     }
 
     @Test
