@@ -145,7 +145,8 @@ class BoatRepositoryTest {
 
     @Test
     fun `reproduce un registro y al terminar vuelve al gateway`() {
-        val file = logs.import("viejo", "12:00:00.000 $WIND\n12:00:00.300 $FIX\n".byteInputStream())
+        // La última línea da tiempo a ver el estado: al terminar el archivo se borra enseguida.
+        val file = logs.import("viejo", "12:00:00 $WIND\n12:00:00 $FIX\n12:00:01 $WIND\n".byteInputStream())
         repository.replay(file)
         val replayed = await("reproducido") { it.source == DataSource.REPLAY && it.boat.tws != null }
         assertEquals(DataSource.REPLAY, replayed.boat.aws!!.source)
