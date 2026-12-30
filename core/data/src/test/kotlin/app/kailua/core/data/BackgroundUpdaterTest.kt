@@ -45,6 +45,7 @@ class BackgroundUpdaterTest {
     private val log = FakeAppLog()
     private val installed = mutableListOf<String>()
     private var visible = false
+    private var newest: Release? = null
     private var installer = ApkInstaller { apk, _ -> installed += apk.readText() }
     private val release by lazy { Release(9, server.url("/a.apk").toString()) }
 
@@ -55,7 +56,7 @@ class BackgroundUpdaterTest {
     fun tearDown() = server.close()
 
     private fun updater(scope: CoroutineScope) = BackgroundUpdater(
-        File(folder.root, "marca"), ApkDownloader(File(folder.root, "apk")), { apk, onConfirm -> installer.install(apk, onConfirm) },
+        File(folder.root, "marca"), { newest }, ApkDownloader(File(folder.root, "apk")), { apk, onConfirm -> installer.install(apk, onConfirm) },
         boat, { visible }, scope, log,
     )
 
@@ -164,6 +165,34 @@ class BackgroundUpdaterTest {
         start(updater)
         await(updater) { it == UpdateProgress.Idle }
         assertEquals(listOf("apk"), installed)
+    }
+
+    @Test
+    fun `si mientras tanto salio otra, baja esa, tambien al reintentar`() = runTest {
+        link(LinkStatus.WAITING_WIFI)
+        val updater = updater(backgroundScope)
+        // Sin respuesta de GitHub prueba con la ofrecida, que ya no está.
+        server.enqueue(MockResponse(code = 404))
+        updater.update(release)
+        await(updater) { it == UpdateProgress.Failed(release, "HTTP 404") }
+
+        newest = Release(11, server.url("/b.apk").toString())
+        server.enqueue(MockResponse(body = "la nueva"))
+        updater.update(release)
+        await(updater) { it == UpdateProgress.Idle }
+        assertEquals(listOf("la nueva"), installed)
+        assertEquals(listOf("/a.apk", "/b.apk"), List(2) { server.takeRequest().url.encodedPath })
+        assertTrue("Se instala el build 11" in log.entries)
+    }
+
+    @Test
+    fun `una mas vieja que la ofrecida no la reemplaza`() = runTest {
+        link(LinkStatus.WAITING_WIFI)
+        newest = Release(8, server.url("/vieja.apk").toString())
+        val updater = updater(backgroundScope)
+        start(updater)
+        await(updater) { it == UpdateProgress.Idle }
+        assertEquals("/a.apk", server.takeRequest().url.encodedPath)
     }
 
     @Test

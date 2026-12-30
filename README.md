@@ -160,8 +160,9 @@ python3 ci/resistencia.py app/build/outputs/apk/release/app-release.apk --minute
 
 ## Publicar
 
-Cada push a `main` que pasa los tests deja `kailua-<build>.apk` en la publicación `ultima`. Al
-arrancar, la app la compara con la suya y ofrece actualizarse: baja el APK, comprueba que llegó
+Cada push a `main` que pasa los tests deja `kailua-<build>.apk` en la publicación `ultima`, donde
+quedan los tres más nuevos. Al arrancar, la app la compara con la suya y ofrece actualizarse: baja el más
+nuevo que haya en ese momento, aunque haya ofrecido otro, comprueba que llegó
 entero y lo instala sola. Desde Android 12 no pregunta nada; antes, Android pide confirmar.
 Conectada al barco espera, porque instalar la reinicia. Las demás ramas solo dejan el APK como
 artefacto del workflow.
