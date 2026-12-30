@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """La app se actualiza a sí misma en un Android de verdad, contra un GitHub falso.
 
-Si GitHub no contesta al abrir, insiste. Navegando descarga pero no instala; al desconectar se
-instala sola, sin preguntar nada. Si se instala sin barco a la vista, después sigue buscándolo. Un
-APK dañado no se instala.
+Primero, desde la versión publicada, que es la que tienen los equipos. Después, entre versiones de
+este código: si GitHub no contesta al abrir, insiste. Navegando descarga pero no instala; al
+desconectar se instala sola, sin preguntar nada, y vuelve a abrirse. Si se instala sin barco a la
+vista, después sigue buscándolo. Un APK dañado no se instala.
 
-Uso: actualizacion.py <carpeta con kailua-1.apk, kailua-2.apk y kailua-3.apk>
+Uso: actualizacion.py <carpeta con kailua-1.apk, la publicada, y kailua-2.apk, -3 y -4, de este código>
 Esos APK se compilan con -PreleaseApi=http://10.0.2.2:8080/release
 """
 import hashlib
@@ -17,7 +18,7 @@ import threading
 import time
 from pathlib import Path
 
-from resistencia import APP, Gateway, expect, files, on_screen, prepare, report, shell, step, tap, wait_for
+from resistencia import APP, Gateway, adb, expect, files, on_screen, prepare, report, shell, step, tap, wait_for
 
 PORT = 8080
 
@@ -68,34 +69,61 @@ def open_app():
     shell(f"am start -W -n {APP}/.MainActivity")
 
 
+def allow_installing():
+    """Toca el interruptor de Android, como una persona, y vuelve."""
+    wait_for("pide permiso para instalar", lambda: "ExternalSources" in shell("dumpsys activity activities"), 30)
+    before = shell(f"pidof {APP}")
+    tap("Allow from this source")
+    wait_for("quedó permitido", lambda: "allow" in shell(f"appops get {APP} REQUEST_INSTALL_PACKAGES"), 10)
+    time.sleep(3)
+    survived = shell(f"pidof {APP}", check=False) == before
+    print(f"  el permiso {'no reinicia' if survived else 'REINICIA'} la app", flush=True)
+    shell("input keyevent BACK")
+
+
+def in_front():
+    return any(APP in line for line in shell("dumpsys activity activities").splitlines() if "topResumedActivity=" in line)
+
+
+def no_crashes():
+    crashes = adb("logcat", "-d", "-b", "crash", check=False)
+    expect(APP not in crashes, "ningún cierre por error")
+
+
+def from_published(gateway, github):
+    step("Desde la versión publicada, sin barco a la vista")
+    gateway.cut()
+    github.publish(2)
+    open_app()
+    tap("Actualizar")
+    allow_installing()
+    wait_for("quedó la de este código", lambda: installed() == 2, 90)
+    gateway.restore()
+    open_app()
+    wait_for("abre y encuentra el barco", lambda: gateway.connections == 1, 60)
+    wait_for("está a la vista", in_front, 10)
+    no_crashes()
+
+
 def updates(gateway, github):
     step("Navegando: descarga, pero no corta la grabación")
-    github.publish(2)
+    github.publish(3)
     github.failures = 1  # como si la red todavía estuviera levantando: tiene que insistir
     open_app()
     wait_for("se conectó al barco", lambda: gateway.connections == 1, 60)
     tap("Actualizar")
-    wait_for("pide permiso para instalar", lambda: "ExternalSources" in shell("dumpsys activity activities"), 30)
-    before = shell(f"pidof {APP}")
-    shell(f"appops set {APP} REQUEST_INSTALL_PACKAGES allow")  # «Permitir de esta fuente»
-    shell("input keyevent BACK")
-    time.sleep(5)
-    survived = shell(f"pidof {APP}", check=False) == before
-    print(f"  el permiso {'no reinicia' if survived else 'REINICIA'} la app", flush=True)
-    if not survived:
-        open_app()
-        wait_for("volvió a conectarse", lambda: gateway.connections == 2, 60)
-        tap("Actualizar")
-    connections = gateway.connections
+    allow_installing()
     wait_for("descargó y espera", lambda: on_screen("cuando te desconectes del barco"), 60)
+    connections = gateway.connections
     time.sleep(20)
-    expect(installed() == 1 and gateway.connections == connections, "sigue la misma versión, sin cortar la conexión")
+    expect(installed() == 2 and gateway.connections == connections, "sigue la misma versión, sin cortar la conexión")
 
     step("Al desconectar se instala sola")
     recorded = set(sum(files(), []))
     tap("Estado")
     tap("Desconectar")
-    wait_for("quedó el build 2, sin preguntar nada", lambda: installed() == 2, 90)
+    wait_for("quedó el build 3, sin preguntar nada", lambda: installed() == 3, 90)
+    wait_for("vuelve a abrirse sola", in_front, 30)
     expect(recorded <= set(sum(files(), [])), "los registros siguen ahí")
     time.sleep(10)
     expect(gateway.connections == connections, "si estaba desconectada, queda desconectada")
@@ -103,27 +131,33 @@ def updates(gateway, github):
     step("Sin barco a la vista se instala enseguida, y sigue buscándolo")
     time.sleep(30)  # Android no actualiza en silencio dos veces seguidas la misma app
     gateway.cut()
-    github.publish(3)
+    github.publish(4)
+    shell(f"am force-stop {APP}")  # la oferta es al arrancar
     open_app()
     tap("Actualizar")
-    wait_for("quedó el build 3", lambda: installed() == 3, 90)
+    wait_for("quedó el build 4", lambda: installed() == 4, 90)
+    wait_for("vuelve a abrirse sola", in_front, 30)
     gateway.restore()
-    wait_for("se conectó sin abrir la app", lambda: gateway.connections == connections + 1, 60)
+    wait_for("se conectó sin tocar nada", lambda: gateway.connections == connections + 1, 60)
 
     step("Un APK dañado no se instala")
-    (github.folder / "kailua-4.apk").write_bytes((github.folder / "kailua-3.apk").read_bytes()[:-1000] + bytes(1000))
-    github.publish(4, digest=hashlib.sha256((github.folder / "kailua-3.apk").read_bytes()).hexdigest())
+    (github.folder / "kailua-5.apk").write_bytes((github.folder / "kailua-4.apk").read_bytes()[:-1000] + bytes(1000))
+    github.publish(5, digest=hashlib.sha256((github.folder / "kailua-4.apk").read_bytes()).hexdigest())
     shell(f"am force-stop {APP}")
     open_app()
     tap("Actualizar")
     wait_for("avisa que llegó dañado", lambda: on_screen("la descarga llegó dañada"), 60)
-    expect(installed() == 3, "sigue el build 3")
+    expect(installed() == 4, "sigue el build 4")
+    no_crashes()
 
 
 def main():
     gateway, github = Gateway(), GitHub(sys.argv[1])
-    prepare(str(github.folder / "kailua-1.apk"))
     try:
+        prepare(str(github.folder / "kailua-1.apk"))
+        from_published(gateway, github)
+        prepare(str(github.folder / "kailua-2.apk"))
+        gateway.connections = 0
         updates(gateway, github)
     except Exception as error:
         report("Prueba de actualización", error, gateway)

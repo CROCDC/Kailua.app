@@ -97,7 +97,7 @@ En CI, además, corren sobre el APK que se publica, en Android 13 y 15, contra u
   ahorro más agresivo; después un corte del gateway, uno de la WiFi, y la app muerta. Compara lo
   que se mandó con lo que se grabó, y que la salida empezada al principio siga entera. La
   pantalla queda apagada 3 minutos.
-- `ci/actualizacion.py`: la app se actualiza a sí misma.
+- `ci/actualizacion.py`: la app se actualiza a sí misma, también desde la versión publicada, y vuelve a abrirse.
 
 La misma navegación con una hora de pantalla apagada no corre en CI, porque es muy larga. De vez
 en cuando, a mano, con un solo emulador prendido (imagen *Google APIs*, no *Google Play*: necesita
