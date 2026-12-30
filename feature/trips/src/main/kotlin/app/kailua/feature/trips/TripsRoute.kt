@@ -32,6 +32,8 @@ fun TripsRoute(viewModel: TripsViewModel = hiltViewModel()) {
         TripDetail(
             trip = trip,
             message = exporting?.takeIf { it.tripId == trip.id }?.message,
+            headsails = state?.headsails.orEmpty(),
+            onCorrectSails = { viewModel.correctSails(trip.id, it) },
             onClose = viewModel::close,
             onExport = { viewModel.export(trip.id, it) },
             onDelete = { viewModel.delete(trip.id) },

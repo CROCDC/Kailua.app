@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.kailua.core.domain.settings.Settings
 import app.kailua.core.domain.settings.SettingsRepository
+import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.update.InstalledVersion
 import app.kailua.core.domain.update.CheckForUpdate
 import app.kailua.core.domain.update.Release
@@ -54,6 +55,7 @@ class SettingsViewModel @Inject constructor(
     fun setNight(on: Boolean) = save { setNight(on) }
     fun setFullBrightness(on: Boolean) = save { setFullBrightness(on) }
     fun setHeadsails(names: List<String>) = save { setHeadsails(names) }
+    fun setUsualSails(sails: Sails) = save { setUsualSails(sails) }
 
     private fun save(change: suspend SettingsRepository.() -> Unit) {
         viewModelScope.launch { repository.change() }

@@ -30,10 +30,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kailua.core.domain.settings.Settings
+import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.update.InstalledVersion
 import app.kailua.core.domain.update.Release
 import app.kailua.core.domain.update.UpdateProgress
 import app.kailua.core.domain.update.UpdateStatus
+import app.kailua.core.ui.SailChoice
 import app.kailua.core.ui.Toggle
 import app.kailua.core.ui.rememberUpdateAction
 import app.kailua.core.ui.sideAngle
@@ -49,6 +51,7 @@ data class SettingsActions(
     val checkForUpdate: () -> Unit = {},
     val update: (Release) -> Unit = {},
     val setHeadsails: (List<String>) -> Unit = {},
+    val setUsualSails: (Sails) -> Unit = {},
 )
 
 @Composable
@@ -71,6 +74,7 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
                 viewModel::checkForUpdate,
                 rememberUpdateAction(viewModel::update),
                 viewModel::setHeadsails,
+                viewModel::setUsualSails,
             ),
         )
     }
@@ -101,6 +105,10 @@ fun SettingsScreen(
         HorizontalDivider()
         AlignmentSection(settings.alignmentDeg, actions.setAlignment)
         HorizontalDivider()
+        Section("Velas de siempre") {
+            Text("Cada salida empieza con estas puestas. En la salida se cambian con un toque.")
+            SailChoice(settings.usualSails, settings.headsails, actions.setUsualSails)
+        }
         SailsSection(settings.headsails, actions.setHeadsails)
         HorizontalDivider()
         Toggle("Simulador", "Una navegación inventada, para probar la app en casa.", settings.simulator, actions.setSimulator)

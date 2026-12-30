@@ -1,6 +1,7 @@
 package app.kailua
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -89,6 +90,28 @@ class AppOnDeviceTest {
 
         launchApp()
         find("SIMULADO")
+        setSimulator(false)
+    }
+
+    @Test
+    fun losDatosSeVenConLaPantallaBloqueada() {
+        val keyguard = app.getSystemService(KeyguardManager::class.java)
+        device.executeShellCommand("locksettings set-disabled false")
+        launchApp()
+        setSimulator(true)
+        try {
+            device.sleep()
+            Thread.sleep(6_000) // Android bloquea un rato después de apagar
+            device.wakeUp()
+            assertTrue("está bloqueada", keyguard.isKeyguardLocked)
+            val notice = By.pkg("com.android.systemui").textContains("SIMULADO · ")
+            val title = checkNotNull(device.wait(Until.findObject(notice), 10_000)) { "No se ve bloqueada" }.text
+            assertTrue(title, " kn" in title)
+            assertTrue("se actualiza", device.wait(Until.gone(By.pkg("com.android.systemui").text(title)), 30_000))
+        } finally {
+            device.executeShellCommand("wm dismiss-keyguard")
+        }
+        launchApp()
         setSimulator(false)
     }
 

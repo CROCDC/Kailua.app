@@ -4,11 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,7 +25,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,12 +32,14 @@ import androidx.compose.ui.unit.sp
 import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.trips.CurrentTrip
 import app.kailua.core.domain.trips.GAP_MS
-import app.kailua.core.domain.trips.Mainsail
 import app.kailua.core.domain.trips.Rig
 import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.trips.TripAdvice
 import app.kailua.core.domain.trips.TripSummary
+import app.kailua.core.ui.BigButton
+import app.kailua.core.ui.SailChoice
 import app.kailua.core.ui.decimal
+import app.kailua.core.ui.duration
 
 data class TripsActions(
     val start: () -> Unit = {},
@@ -139,40 +137,6 @@ private fun Figure(label: String, value: String, modifier: Modifier) = Column(mo
 private fun EngineChoice(rig: Rig, onChange: (Boolean) -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     BigButton("A motor", selected = rig.engineOn, Modifier.weight(1f)) { if (!rig.engineOn) onChange(true) }
     BigButton("Sin motor", selected = !rig.engineOn, Modifier.weight(1f)) { if (rig.engineOn) onChange(false) }
-}
-
-/** Un toque por cambio: nada de desplegar listas timoneando. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SailChoice(sails: Sails, headsails: List<String>, onChange: (Sails) -> Unit) {
-    fun change(next: Sails) { if (next != sails) onChange(next) }
-    Choices {
-        Mainsail.entries.forEach { mainsail ->
-            BigButton(mainsail.label, selected = mainsail == sails.mainsail) { change(sails.copy(mainsail = mainsail)) }
-        }
-    }
-    Choices {
-        BigButton("Sin proa", selected = sails.headsail == null) { change(sails.copy(headsail = null)) }
-        // Si se la sacó de la lista navegando con ella, se sigue viendo.
-        (headsails + listOfNotNull(sails.headsail)).distinct().forEach { headsail ->
-            BigButton(headsail, selected = headsail == sails.headsail) { change(sails.copy(headsail = headsail)) }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun Choices(content: @Composable () -> Unit) = FlowRow(
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-) { content() }
-
-/** Para tocar con el barco moviéndose. */
-@Composable
-internal fun BigButton(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val size = modifier.heightIn(min = 60.dp).semantics { this.selected = selected }
-    val label: @Composable () -> Unit = { Text(text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
-    if (selected) Button(onClick, size) { label() } else OutlinedButton(onClick, size) { label() }
 }
 
 /** Se escribe ahí mismo, sin tapar lo demás. */

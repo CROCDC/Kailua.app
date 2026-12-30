@@ -101,7 +101,12 @@ internal class RoomTripRepository @Inject constructor(
             val freeMs = if (agoMs > 0) dao.lastFinished()?.endedMs ?: 0 else 0
             val startedMs = (nowMs - agoMs).coerceAtLeast(freeMs + 1).coerceAtMost(nowMs)
             val sailed = if (agoMs > 0) recent.since(startedMs, source) else emptyList()
-            dao.insert(TripRow(startedMs = startedMs, source = source.name), sailed.map { it.toRow(tripId = 0) })
+            val sails = settings.settings.first().usualSails
+            dao.insert(
+                TripRow(startedMs = startedMs, source = source.name),
+                sailed.map { it.toRow(tripId = 0) },
+                if (sails.isUp) listOf(TripEvent.SailsChanged(startedMs, sails).toRow(tripId = 0)) else emptyList(),
+            )
         }
     }
 
@@ -112,9 +117,19 @@ internal class RoomTripRepository @Inject constructor(
             val lastMs = dao.lastSample(open.id)?.atMs ?: open.startedMs
             val nowMs = clock.nowMs()
             val row = open.copy(endedMs = if (nowMs - lastMs > BoatTripRecorder.ABANDONED_MS) lastMs else maxOf(nowMs, lastMs))
-            val analysis = TripAnalysis(record(row), settings.settings.first().alignmentDeg)
-            dao.update(row.copy(summary = analysis.summary.toColumns()))
+            summarize(row)
         }
+    }
+
+    private suspend fun summarize(row: TripRow) {
+        val analysis = TripAnalysis(record(row), settings.settings.first().alignmentDeg)
+        dao.update(row.copy(summary = analysis.summary.toColumns()))
+    }
+
+    override suspend fun correctSails(tripId: Long, sails: Sails) = lock.withLock {
+        val row = dao.trip(tripId) ?: return@withLock
+        dao.replace(TripEvent.SailsChanged(row.startedMs, sails).toRow(tripId))
+        if (row.endedMs != null) summarize(row)
     }
 
     override suspend fun resumeLast() = lock.withLock {

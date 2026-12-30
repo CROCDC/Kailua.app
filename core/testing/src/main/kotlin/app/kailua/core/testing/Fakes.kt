@@ -16,6 +16,7 @@ import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.domain.trips.CurrentTrip
 import app.kailua.core.domain.trips.ExportedTrip
 import app.kailua.core.domain.trips.Sails
+import app.kailua.core.domain.trips.TripEvent
 import app.kailua.core.domain.trips.TripExport
 import app.kailua.core.domain.trips.TripRecord
 import app.kailua.core.domain.trips.TripRepository
@@ -56,6 +57,7 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun setNight(on: Boolean) = settings.update { it.copy(night = on) }
     override suspend fun setFullBrightness(on: Boolean) = settings.update { it.copy(fullBrightness = on) }
     override suspend fun setHeadsails(names: List<String>) = settings.update { it.copy(headsails = names) }
+    override suspend fun setUsualSails(sails: Sails) = settings.update { it.copy(usualSails = sails) }
 }
 
 class FakeUpdater : Updater {
@@ -90,6 +92,10 @@ class FakeTripRepository : TripRepository {
     override suspend fun setSails(sails: Sails) { calls += sails.label }
     override suspend fun setEngine(on: Boolean) { calls += if (on) "motor" else "sin motor" }
     override suspend fun addNote(text: String) { calls += "nota $text" }
+    override suspend fun correctSails(tripId: Long, sails: Sails) {
+        calls += "corregir $tripId: ${sails.label}"
+        records.computeIfPresent(tripId) { _, it -> it.copy(events = listOf(TripEvent.SailsChanged(it.trip.startedMs, sails))) }
+    }
     override suspend fun load(tripId: Long): TripRecord? = records[tripId]
     override suspend fun delete(tripId: Long) { calls += "borrar $tripId" }
     override suspend fun export(tripId: Long, format: TripExport): ExportedTrip {

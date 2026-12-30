@@ -253,6 +253,12 @@ def app_log():
     return pull(f"cat {APP_LOG} 2>/dev/null").decode()
 
 
+def notice():
+    """El título del aviso fijo."""
+    record = re.search(rf"NotificationRecord\(.*?pkg={APP} .*? id=1 .*?android\.title=String \((.*?)\)\n", shell("dumpsys notification --noredact"), re.S)
+    return record[1] if record else ""
+
+
 def close_panel():
     """Toca la cruz: el último botón de la primera fila."""
     dp = int(re.findall(r"\d+", shell("wm density"))[-1]) / 160
@@ -345,6 +351,10 @@ def sail(gateway, minutes):
         width, height = screen()
         expect(0 <= left < right <= width and 0 <= top < bottom <= height, f"el panel entra entero en {width}x{height}")
     shell("wm fixed-to-user-rotation default")
+
+    step("El aviso fijo")
+    first = wait_for("muestra velocidad y viento", lambda: re.fullmatch(r"\d+,\d kn · viento \d+,\d kn.*", notice()) and notice(), 10)
+    wait_for("y se actualiza", lambda: notice() not in ("", first), 10)
 
     step("La cruz del panel")
     close_panel()

@@ -276,6 +276,49 @@ class TripRecordingTest {
         assertEquals(0, dao.samples(1).size + dao.events(1).size)
     }
 
+    // --- las velas ---
+
+    @Test
+    fun `empieza con las velas de siempre, y con un toque ya va a vela`() = runTest {
+        settings.setUsualSails(Sails(Mainsail.FULL, "Génova 2"))
+        val trips = Process(this).trips
+        trips.start()
+        sail(60)
+        assertEquals(Sails(Mainsail.FULL, "Génova 2"), trips.now()!!.rig.sails)
+        assertTrue("sale a motor", trips.now()!!.rig.engineOn)
+        trips.setEngine(false)
+        sail(120)
+        trips.setSails(Sails(Mainsail.REEF_1, "Génova 2"))
+        assertEquals("cambiar en la salida no cambia las de siempre", Mainsail.FULL, settings.settings.value.usualSails.mainsail)
+        sail(5)
+        trips.finish()
+        val summary = trips.finished.first().single()
+        assertEquals(125_000.0, summary.sailingMs.toDouble(), 2_000.0)
+    }
+
+    @Test
+    fun `las velas de una salida se corrigen despues, y el resumen se rehace`() = runTest {
+        val trips = Process(this).trips
+        trips.start()
+        trips.setEngine(false)
+        sail(60)
+        trips.setSails(Sails(Mainsail.FULL))
+        trips.addNote("delfines")
+        sail(60)
+        trips.finish()
+        assertEquals(60_000.0, trips.finished.first().single().sailingMs.toDouble(), 2_000.0)
+        val right = Sails(Mainsail.FULL, "Génova 1")
+        trips.correctSails(1, right)
+        val events = trips.load(1)!!.events
+        assertEquals(listOf(right), events.filterIsInstance<TripEvent.SailsChanged>().map { it.sails })
+        assertEquals("lo demás queda", 3, events.size)
+        assertEquals(120_000.0, trips.finished.first().single().sailingMs.toDouble(), 2_000.0)
+        trips.correctSails(99, right)
+        trips.start()
+        trips.correctSails(2, right)
+        assertEquals("en curso también", right, trips.now()!!.rig.sails)
+    }
+
     // --- la amarra ---
 
     @Test

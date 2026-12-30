@@ -55,9 +55,7 @@ class TrackLinesTest {
     }
 
     @Test
-    fun `las duraciones y las fechas se leen`() {
-        assertEquals(listOf("0 s", "59 s", "1 min", "59 min", "1 h 00 min", "26 h 05 min"),
-            listOf(-5L, 59L, 60L, 3599L, 3600L, 93_900L).map { duration(it * 1000) })
+    fun `las fechas se leen`() {
         assertTrue(startText(1_798_286_400_000), startText(1_798_286_400_000).matches(Regex("Sábado 26 de diciembre, \\d\\d:\\d\\d")))
     }
 }

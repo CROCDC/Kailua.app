@@ -2,6 +2,8 @@ package app.kailua.core.data
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import app.kailua.core.domain.settings.Settings
+import app.kailua.core.domain.trips.Mainsail
+import app.kailua.core.domain.trips.Sails
 import app.kailua.core.data.settings.DataStoreSettingsRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -29,7 +31,14 @@ class DataStoreSettingsRepositoryTest {
         repository.setFullBrightness(true)
         repository.setHeadsails(listOf("Génova 3", "Tormentín"))
         assertEquals(Settings("10.0.0.2", 2000, simulator = true, alignmentDeg = -4.0, night = true, fullBrightness = true, headsails = listOf("Génova 3", "Tormentín")), repository.settings.first())
+        val sails = Sails(Mainsail.FULL, "Tormentín")
+        repository.setUsualSails(sails)
+        assertEquals(sails, repository.settings.first().usualSails)
+        repository.setUsualSails(Sails(Mainsail.REEF_1))
+        assertEquals(Sails(Mainsail.REEF_1), repository.settings.first().usualSails)
+        repository.setUsualSails(sails)
         repository.setHeadsails(emptyList())
+        assertEquals("la que ya no está a bordo no va puesta", Sails(Mainsail.FULL), repository.settings.first().usualSails)
         assertEquals(emptyList<String>(), repository.settings.first().headsails)
     }
 }

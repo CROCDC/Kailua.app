@@ -36,7 +36,7 @@ interface TripRepository {
     val berths: Flow<List<GeoPoint>>
 
     /**
-     * No hace nada si ya hay una en curso.
+     * No hace nada si ya hay una en curso. Empieza con las velas de siempre, las de los ajustes.
      *
      * @param agoMs hace cuánto empezó de verdad. Lo navegado desde entonces entra en la salida.
      */
@@ -49,6 +49,9 @@ interface TripRepository {
     suspend fun setSails(sails: Sails)
     suspend fun setEngine(on: Boolean)
     suspend fun addNote(text: String)
+
+    /** Las velas de una salida entera, si se las marcó mal o no se marcaron. Reemplaza los cambios marcados. */
+    suspend fun correctSails(tripId: Long, sails: Sails)
 
     /** Null si no existe. */
     suspend fun load(tripId: Long): TripRecord?

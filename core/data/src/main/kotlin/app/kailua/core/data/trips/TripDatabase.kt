@@ -92,10 +92,20 @@ internal interface TripDao {
 
     /** Las dos cosas o ninguna: quien mira la salida nunca la ve sin su comienzo. */
     @Transaction
-    suspend fun insert(trip: TripRow, samples: List<SampleRow>) {
+    suspend fun insert(trip: TripRow, samples: List<SampleRow>, events: List<EventRow>) {
         val id = insert(trip)
         insertAll(samples.map { it.copy(tripId = id) })
+        events.forEach { insert(it.copy(tripId = id)) }
     }
+
+    @Transaction
+    suspend fun replace(event: EventRow) {
+        deleteEvents(event.tripId, event.kind)
+        insert(event)
+    }
+
+    @Query("DELETE FROM events WHERE tripId = :tripId AND kind = :kind")
+    suspend fun deleteEvents(tripId: Long, kind: String)
 
     @Insert suspend fun insert(event: EventRow)
 
@@ -129,10 +139,10 @@ internal interface TripDao {
     @Query("SELECT * FROM samples WHERE tripId = :tripId ORDER BY atMs DESC LIMIT 1")
     fun observeLastSample(tripId: Long): Flow<SampleRow?>
 
-    @Query("SELECT * FROM events WHERE tripId = :tripId ORDER BY id")
+    @Query("SELECT * FROM events WHERE tripId = :tripId ORDER BY atMs, id")
     suspend fun events(tripId: Long): List<EventRow>
 
-    @Query("SELECT * FROM events WHERE tripId = :tripId ORDER BY id")
+    @Query("SELECT * FROM events WHERE tripId = :tripId ORDER BY atMs, id")
     fun observeEvents(tripId: Long): Flow<List<EventRow>>
 
     @Query("DELETE FROM trips WHERE id = :tripId")
