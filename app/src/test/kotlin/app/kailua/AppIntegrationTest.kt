@@ -215,6 +215,7 @@ class AppIntegrationTest {
         File(app.filesDir, "registros/${log.name}").writeText("12:00:00 $WIND\n12:00:10 $WIND\n") // que dure lo suficiente para verlo
         compose.onNodeWithText("Reproducir").performClick()
         waitForText("SIMULADO · reproduciendo un registro")
+        waitForText("Cortar la reproducción") // el cartel llega antes que la conexión
         compose.onNodeWithText("Cortar la reproducción").performClick()
         waitFor("en vivo") { repository.session.value.source == DataSource.LIVE }
         repository.disconnect()
