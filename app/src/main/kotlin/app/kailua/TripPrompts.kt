@@ -54,7 +54,7 @@ class TripPrompts @Inject constructor(
         notifications.notify(
             NOTIFICATION_ID,
             NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_notification)
+                .setSmallIcon(notificationIcon(context))
                 .setContentTitle(advice.question)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setContentIntent(open)

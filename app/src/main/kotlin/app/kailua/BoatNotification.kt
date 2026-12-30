@@ -7,7 +7,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
-import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.BoatSource
@@ -15,7 +14,6 @@ import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.LinkStatus
 import app.kailua.core.domain.trips.CurrentTrip
 import app.kailua.core.domain.trips.TripRepository
-import app.kailua.core.ui.NO_DATA
 import app.kailua.core.ui.bearing
 import app.kailua.core.ui.decimal
 import app.kailua.core.ui.duration
@@ -33,16 +31,9 @@ import javax.inject.Inject
 /**
  * Lo que dice el aviso fijo.
  *
- * @property sog y [wind], en nudos, y [angle] van en grande al desplegarlo.
+ * @property details lo que se ve al desplegarlo.
  */
-data class BoatNotice(
-    val title: String,
-    val text: String,
-    val sog: String,
-    val wind: String,
-    val angle: String,
-    val details: String,
-)
+data class BoatNotice(val title: String, val text: String, val details: String)
 
 /** Un dato vencido no se muestra: con la pantalla bloqueada nadie sabría que es viejo. */
 fun boatNotice(session: BoatSession, trip: CurrentTrip?): BoatNotice {
@@ -77,9 +68,6 @@ fun boatNotice(session: BoatSession, trip: CurrentTrip?): BoatNotice {
     return BoatNotice(
         title = if (session.source == DataSource.LIVE) title else "SIMULADO · $title",
         text = if (connected) sailing else session.linkHint() ?: sailing,
-        sog = sog?.let(::decimal) ?: NO_DATA,
-        wind = aws?.let(::decimal) ?: NO_DATA,
-        angle = awa?.let(::sideAngle) ?: NO_DATA,
         details = details.joinToString("\n"),
     )
 }
@@ -92,6 +80,7 @@ class BoatNotification @Inject constructor(
 ) {
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private val power = context.getSystemService(PowerManager::class.java)
+    private val icon by lazy { notificationIcon(context) }
 
     /** Para arrancar el servicio, antes de leer nada. */
     fun first(): Notification {
@@ -118,19 +107,16 @@ class BoatNotification @Inject constructor(
         delay(if (power.isInteractive) SCREEN_ON_MS else SCREEN_OFF_MS)
     }
 
-    private fun build(notice: BoatNotice): Notification {
-        val big = RemoteViews(context.packageName, R.layout.notification_boat).apply {
-            setTextViewText(R.id.sog, notice.sog)
-            setTextViewText(R.id.wind, notice.wind)
-            setTextViewText(R.id.angle, notice.angle)
-            setTextViewText(R.id.details, notice.details)
-        }
-        return NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification)
+    /**
+     * Sin nada de los recursos de la app, ni un diseño propio: lo dibuja Android, que recién
+     * actualizada puede tener todavía los de la versión anterior. Si no los encuentra, cierra la app.
+     */
+    private fun build(notice: BoatNotice): Notification =
+        NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(icon)
             .setContentTitle(notice.title)
             .setContentText(notice.text)
-            .setCustomBigContentView(big)
-            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setStyle(NotificationCompat.BigTextStyle().bigText(notice.details))
             .setContentIntent(
                 PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
             )
@@ -142,7 +128,6 @@ class BoatNotification @Inject constructor(
             .setShowWhen(false)
             .setLocalOnly(true)
             .build()
-    }
 
     companion object {
         const val ID = 1

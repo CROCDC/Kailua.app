@@ -57,7 +57,7 @@ class UpdatedReceiver : BroadcastReceiver() {
         notifications.notify(
             NOTIFICATION_ID,
             NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_notification)
+                .setSmallIcon(notificationIcon(context))
                 .setContentTitle("Kailua se actualizó a la ${installed.name}")
                 .setContentText("Tocá para volver a abrirla")
                 // Con número propio: el aviso fijo abre la misma pantalla, pero sin el extra.
