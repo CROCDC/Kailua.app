@@ -1,11 +1,14 @@
 package app.kailua.core.data
 
 import app.kailua.core.data.logs.LogStore
+import app.kailua.core.domain.BoatState
+import app.kailua.core.domain.DataSource
+import app.kailua.core.domain.Measurement
 import app.kailua.core.domain.RawLine
 import app.kailua.core.domain.logs.LogFile
+import app.kailua.core.nmea.GeoPoint
 import app.kailua.core.testing.WIND
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -27,29 +30,59 @@ class LogStoreTest {
     private val dir by lazy { File(folder.root, "registros") }
     private val store by lazy { LogStore(dir, { now }, zone) }
 
+    private fun text(name: String) = File(dir, name).readText()
+    private fun <T : Any> at(ms: Long, value: T) = Measurement(value, ms, DataSource.LIVE)
+
     @Test
     fun `graba con la hora local, y cada linea queda en disco al momento`() {
-        val log = store.create()
+        val log = store.record()
         log.append(RawLine(now, "# Conectado"))
         log.append(RawLine(now.plusMillis(100), WIND))
-        assertEquals("nmea-2026-12-26_12-00-00.txt", log.file.name)
+        assertEquals(setOf("nmea-2026-12-26_12-00-00.txt", "datos-2026-12-26_12-00-00.csv"), log.files)
         assertEquals(
             "2026-12-26 12:00:00.250 # Conectado\n2026-12-26 12:00:00.350 $WIND\n",
-            log.file.readText(),
+            text("nmea-2026-12-26_12-00-00.txt"),
         )
         log.close()
     }
 
     @Test
+    fun `la planilla deja vacio lo que no vale, y marca el hueco una sola vez`() {
+        val log = store.record()
+        val boat = BoatState(
+            nowMs = 5_000,
+            position = at(5_000, GeoPoint(-34.4569333, -58.5069833)),
+            sog = at(5_000, 5.04),
+            cog = at(5_000, 90.0),
+            aws = at(1_000, 12.0), // 4 s: viejo
+            pressureHpa = at(5_000, 1010.09),
+        )
+        log.append(now, BoatState()) // todavía no llegó nada
+        log.append(now, boat)
+        log.append(now.plusSeconds(1), BoatState())
+        log.append(now.plusSeconds(2), BoatState())
+        log.close()
+        assertEquals(
+            """
+            hora,latitud,longitud,sog_kn,cog_grados,aws_kn,awa_grados,tws_est_kn,twa_est_grados,twd_est_grados,vmg_est_kn,temperatura_c,humedad_pct,presion_hpa
+            2026-12-26T12:00:00.250-03:00,-34.456933,-58.506983,5.0,90.0,,,,,,,,,1010.1
+            2026-12-26T12:00:01.250-03:00,,,,,,,,,,,,,
+
+            """.trimIndent(),
+            text("datos-2026-12-26_12-00-00.csv"),
+        )
+    }
+
+    @Test
     fun `dos en el mismo segundo no se pisan`() {
-        assertEquals("nmea-2026-12-26_12-00-00.txt", store.create().file.name)
-        assertEquals("nmea-2026-12-26_12-00-00-2.txt", store.create().file.name)
+        store.record()
+        assertEquals(setOf("nmea-2026-12-26_12-00-00-2.txt", "datos-2026-12-26_12-00-00-2.csv"), store.record().files)
     }
 
     @Test
     fun `lista del mas nuevo al mas viejo, y borra`() {
         assertTrue(store.list().isEmpty())
-        val old = store.create().file.apply { setLastModified(1_000) }
+        val old = store.file(store.import("viejo", WIND.byteInputStream())).apply { setLastModified(1_000) }
         val recent = store.file(store.import("x", WIND.byteInputStream())).apply { setLastModified(5_000) }
         assertEquals(listOf(recent, old), store.list().map(store::file))
         assertEquals(WIND.length.toLong(), store.list().first().bytes)
@@ -76,9 +109,11 @@ class LogStoreTest {
 
     @Test
     fun `si no se puede escribir, sigue sin romper`() {
-        val log = LogStore(folder.newFile("no-es-carpeta"), { now }, zone).create()
+        val blocked = LogStore(folder.newFile("no-es-carpeta"), { now }, zone)
+        val log = blocked.record()
         log.append(RawLine(now, WIND))
+        log.append(now, BoatState())
         log.close()
-        assertFalse(log.file.exists())
+        assertTrue(blocked.list().isEmpty())
     }
 }

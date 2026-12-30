@@ -1,30 +1,28 @@
 package app.kailua.core.data.logs
 
 import app.kailua.core.data.WallClock
-import app.kailua.core.domain.RawLine
 import app.kailua.core.domain.logs.LogFile
-import java.io.Closeable
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
-import java.io.Writer
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** Los registros de NMEA crudo guardados en el equipo, uno por conexión. */
+/** Los registros guardados en el equipo. */
 internal class LogStore(
     private val dir: File,
     private val clock: WallClock,
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) {
-    fun create(): OpenLog {
+    /** Dos archivos con la misma hora en el nombre: `nmea-…txt` y `datos-…csv`. */
+    fun record(): Recording {
         dir.mkdirs()
-        val name = "nmea-${NAME_TIME.withZone(zone).format(clock.instant())}"
-        return OpenLog(freeFile(name), LINE_TIME.withZone(zone))
+        val time = NAME_TIME.withZone(zone).format(clock.instant())
+        return Recording(freeFile("nmea-$time", "txt"), freeFile("datos-$time", "csv"), zone)
     }
 
     /** Del más nuevo al más viejo. */
-    fun list(): List<LogFile> = dir.listFiles { file -> file.extension == "txt" }.orEmpty()
+    fun list(): List<LogFile> = dir.listFiles { file -> file.extension in setOf("txt", "csv") }.orEmpty()
         .map(::describe)
         .sortedByDescending { it.modifiedMs }
 
@@ -40,7 +38,7 @@ internal class LogStore(
     fun import(name: String, input: InputStream): LogFile {
         dir.mkdirs()
         val clean = name.substringBeforeLast('.').replace(Regex("[^\\w-]+"), "_").take(60).ifBlank { "registro" }
-        val target = freeFile("importado-$clean")
+        val target = freeFile("importado-$clean", "txt")
         try {
             target.outputStream().use { input.copyTo(it) }
         } catch (e: IOException) {
@@ -52,36 +50,12 @@ internal class LogStore(
 
     private fun describe(file: File) = LogFile(file.name, file.length(), file.lastModified())
 
-    private fun freeFile(name: String): File =
+    private fun freeFile(name: String, extension: String): File =
         generateSequence(1) { it + 1 }
-            .map { File(dir, if (it == 1) "$name.txt" else "$name-$it.txt") }
+            .map { File(dir, if (it == 1) "$name.$extension" else "$name-$it.$extension") }
             .first { !it.exists() }
 
     private companion object {
         val NAME_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss")
-        val LINE_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS")
-    }
-}
-
-/** El registro en curso. Escribe cada línea en el momento: si se corta la energía, no se pierde. */
-internal class OpenLog(val file: File, private val time: DateTimeFormatter) : Closeable {
-    private val writer: Writer? = try {
-        file.bufferedWriter()
-    } catch (_: IOException) {
-        null
-    }
-
-    /** Si el equipo se queda sin lugar se pierde el registro, no la conexión. */
-    fun append(line: RawLine) = quietly {
-        writer?.write("${time.format(line.time)} ${line.text}\n")
-        writer?.flush()
-    }
-
-    override fun close() = quietly { writer?.close() }
-
-    private fun quietly(action: () -> Unit) = try {
-        action()
-    } catch (_: IOException) {
-        // Ver append.
     }
 }

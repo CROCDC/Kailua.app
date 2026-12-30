@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
@@ -16,17 +17,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.kailua.core.domain.DataSource
 import app.kailua.core.ui.SimulatedBanner
 import app.kailua.feature.instruments.InstrumentsRoute
 import app.kailua.feature.logs.LogsRoute
+import app.kailua.feature.panel.PanelRoute
 import app.kailua.feature.settings.SettingsRoute
 import app.kailua.feature.status.StatusRoute
 
 /** Los módulos de la app. Sumar uno es agregar su entrada acá. */
 private enum class Destination(val title: String, val content: @Composable () -> Unit) {
     INSTRUMENTS("Viento", { InstrumentsRoute() }),
+    PANEL("Panel", { PanelRoute() }),
     STATUS("Estado", { StatusRoute() }),
     LOGS("Registro", { LogsRoute() }),
     SETTINGS("Ajustes", { SettingsRoute() }),
@@ -43,8 +48,15 @@ fun Home(source: DataSource) = Surface(Modifier.fillMaxSize()) {
                 Tab(
                     selected = destination == current,
                     onClick = { current = destination },
-                    text = { Text(destination.title) },
-                )
+                ) {
+                    Text(
+                        text = destination.title,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 14.dp),
+                        autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 18.sp, stepSize = 1.sp),
+                        fontWeight = FontWeight.Black,
+                        maxLines = 1,
+                    )
+                }
             }
         }
         Box(Modifier.padding(top = 16.dp)) { current.content() }

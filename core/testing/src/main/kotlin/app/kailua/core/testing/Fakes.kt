@@ -5,6 +5,10 @@ import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.Connection
 import app.kailua.core.domain.logs.LogFile
 import app.kailua.core.domain.logs.LogRepository
+import app.kailua.core.domain.panel.PanelPlace
+import app.kailua.core.domain.panel.PanelRepository
+import app.kailua.core.domain.panel.PanelSettings
+import app.kailua.core.domain.panel.PanelSize
 import app.kailua.core.domain.settings.Settings
 import app.kailua.core.domain.settings.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +41,19 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun setSimulator(on: Boolean) = settings.update { it.copy(simulator = on) }
     override suspend fun setAlignment(degrees: Double) = settings.update { it.copy(alignmentDeg = degrees) }
     override suspend fun setNight(on: Boolean) = settings.update { it.copy(night = on) }
+    override suspend fun setFullBrightness(on: Boolean) = settings.update { it.copy(fullBrightness = on) }
+}
+
+class FakePanelRepository : PanelRepository {
+    override val settings = MutableStateFlow(PanelSettings())
+
+    override suspend fun setEnabled(on: Boolean) = settings.update { it.copy(enabled = on) }
+    override suspend fun setSize(size: PanelSize) = settings.update { it.copy(size = size) }
+    override suspend fun setOpacity(opacity: Float) = settings.update { it.copy(opacity = opacity) }
+    override suspend fun setIndicator(id: String, shown: Boolean) =
+        settings.update { it.copy(indicators = if (shown) it.indicators + id else it.indicators - id) }
+    override suspend fun setPlace(place: PanelPlace, landscape: Boolean) =
+        settings.update { if (landscape) it.copy(landscape = place) else it.copy(portrait = place) }
 }
 
 class FakeLogRepository(vararg logs: LogFile) : LogRepository {

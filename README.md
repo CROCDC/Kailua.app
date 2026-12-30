@@ -9,7 +9,7 @@ NMEA 0183 que reparte el gateway WiFi de a bordo. Solo escucha: nunca le escribe
 |---|---|---|
 | 1. Base | Conexión, estado del barco, simulador, registro descargable, actualización | hecha |
 | 2. Instrumentos | Rosa de viento y números grandes | hecha |
-| 3. Panel flotante | Encima de Navionics | |
+| 3. Panel flotante | Encima de Navionics | hecha |
 | 4. Salidas | Grabación, eventos, resumen, exportar | |
 | 5. Rendimiento | Tramos estables, polar propia, prueba de ajuste | |
 | 6. ETA | Lugares, llegada y planificación | |
@@ -41,10 +41,18 @@ feature:*  ──►  core:domain  ◄──  core:data
 Todo lo que se sabe del barco está en `BoatSource.session`. Ningún otro módulo abre sockets ni
 interpreta frases. Un dato vencido no existe en ese estado, así que no se puede mostrar.
 
+Con datos del barco se graban siempre dos archivos por conexión, sin que haya que pedirlo:
+`datos-….csv`, un renglón por segundo con posición, velocidad, rumbo y viento, y `nmea-….txt`, todo
+lo que mandó el gateway. Lo simulado y lo reproducido no se graba.
+
+El panel flotante corre en el mismo servicio que graba. Muestra lo fijo más los `Indicator` que
+publica cada módulo con Hilt: no conoce a ninguno.
+
 Un caso de uso existe si tiene algo que decidir o coordinar; si no, el ViewModel usa el contrato.
 
 Sumar un módulo: crear `feature/x` con el plugin `kailua.feature`, incluirlo en
-`settings.gradle.kts` y agregarlo a `Destination` en `Home.kt`.
+`settings.gradle.kts` y agregarlo a `Destination` en `Home.kt`. Si tiene un dato para el
+panel, publicarlo como en `InstrumentsIndicators`.
 
 ## Compilar
 

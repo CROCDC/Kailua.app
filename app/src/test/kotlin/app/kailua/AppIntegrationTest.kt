@@ -9,10 +9,12 @@ import android.os.Looper
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.kailua.core.domain.BoatRepository
@@ -51,10 +53,12 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowPowerManager
+import org.robolectric.shadows.ShadowSettings
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.time.Duration
 import javax.inject.Inject
 import javax.net.SocketFactory
 
@@ -119,7 +123,7 @@ class AppIntegrationTest {
         val running = runRequestedService()
         val client = gateway.awaitClient()
         client.sendLines(WIND, FIX)
-        waitForText("45° estribor")
+        waitForText("ESTRIBOR")
         waitForText("Conectado al gateway · Grabando")
         assertNotNull(shadowOf(running.get()).lastForegroundNotification)
         assertTrue("sigue con la pantalla apagada", ShadowPowerManager.getLatestWakeLock().isHeld)
@@ -140,14 +144,19 @@ class AppIntegrationTest {
     fun `el registro se comparte, se borra y se reproduce como SIMULADO`() = launchApp { scenario ->
         val running = runRequestedService()
         gateway.awaitClient().sendLines(WIND, FIX)
-        waitForText("12,1 kn")
+        waitForText("12,1")
         repository.disconnect()
         running.destroy()
         waitForText("Desconectado")
 
         compose.onNodeWithText("Registro").performClick()
         waitForText("Reproducir")
+        val track = logs.list().single { it.isTrack }
+        logs.delete(track)
         val log = logs.list().single()
+        compose.onNodeWithText("Viento").performClick()
+        compose.onNodeWithText("Registro").performClick()
+        waitFor("un solo registro") { compose.onAllNodesWithText("Compartir").fetchSemanticsNodes().size == 1 }
         compose.onNodeWithText("Compartir").performClick()
         scenario.onActivity { activity ->
             @Suppress("DEPRECATION")
@@ -201,12 +210,12 @@ class AppIntegrationTest {
         compose.onNodeWithText("Ajustes").performClick()
         waitForText("Simulador")
         compose.onNodeWithText("Simulador").performScrollTo().performClick()
-        listOf("Ajustes", "Registro", "Viento", "Estado").forEach {
+        listOf("Ajustes", "Registro", "Panel", "Viento", "Estado").forEach {
             compose.onNodeWithText(it).performClick()
             waitForText("SIMULADO")
         }
         waitForText("Velocidad (est.)")
-        assertEquals(null, repository.session.value.recording)
+        assertFalse(repository.session.value.isRecording)
     }
 
     @Test
@@ -220,6 +229,29 @@ class AppIntegrationTest {
         assertTrue(runBlocking { settings.settings.first() }.night)
         assertTrue(compose.onAllNodes(hasSetTextAction() and hasText(gateway.host)).fetchSemanticsNodes().isNotEmpty())
         assertTrue(releases.address.endsWith("CROCDC/Kailua.app/releases/tags/ultima"))
+    }
+
+    @Test
+    fun `al salir de la app aparece el panel, con lo que publican los modulos`() {
+        ShadowSettings.setCanDrawOverlays(true)
+        launchApp { scenario ->
+            val running = runRequestedService()
+            gateway.awaitClient().sendLines(WIND, FIX)
+            waitForText("ESTRIBOR")
+            compose.onNodeWithText("Panel").performClick()
+            waitForText("Viento real estimado")
+            compose.onNodeWithText("VMG").performScrollTo().performClick()
+            scenario.moveToState(Lifecycle.State.CREATED)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1)) // lo que tarda Android en darla por oculta
+            waitFor("el panel") {
+                compose.onAllNodesWithContentDescription("Minimizar").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            }
+            waitForText("VMG, kn")
+            running.destroy()
+            waitFor("sin panel") {
+                compose.onAllNodesWithContentDescription("Minimizar").fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty()
+            }
+        }
     }
 
     @Test

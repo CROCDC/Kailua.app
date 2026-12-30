@@ -84,7 +84,7 @@ class LogsScreenTest {
 
     @Test
     fun `el que se esta grabando no se borra ni se reproduce`() {
-        show(BoatSession(recording = current.name), LogsState(listOf(current, old)))
+        show(BoatSession(recording = setOf(current.name)), LogsState(listOf(current, old)))
         compose.onNode(hasText("grabando", substring = true)).assertIsDisplayed()
         compose.onAllNodesWithText("Descargar").assertCountEquals(2)
         compose.onAllNodesWithText("Borrar").assertCountEquals(1)
@@ -103,5 +103,12 @@ class LogsScreenTest {
         compose.onNodeWithText("Guardados en el equipo").assertIsDisplayed()
         compose.onNodeWithText("Cortar la reproducción").performClick()
         assertEquals(1, stopped)
+    }
+
+    @Test
+    fun `la planilla se descarga pero no se reproduce`() {
+        show(BoatSession(), LogsState(listOf(LogFile("datos.csv", 1, 1))))
+        compose.onNodeWithText("Descargar").assertIsDisplayed()
+        compose.onAllNodesWithText("Reproducir").assertCountEquals(0)
     }
 }

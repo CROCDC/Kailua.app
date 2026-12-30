@@ -26,6 +26,7 @@ internal class DataStoreSettingsRepository @Inject constructor(
             simulator = saved[SIMULATOR] ?: default.simulator,
             alignmentDeg = saved[ALIGNMENT] ?: default.alignmentDeg,
             night = saved[NIGHT] ?: default.night,
+            fullBrightness = saved[FULL_BRIGHTNESS] ?: default.fullBrightness,
         )
     }.distinctUntilChanged()
 
@@ -48,11 +49,16 @@ internal class DataStoreSettingsRepository @Inject constructor(
         store.edit { it[NIGHT] = on }
     }
 
+    override suspend fun setFullBrightness(on: Boolean) {
+        store.edit { it[FULL_BRIGHTNESS] = on }
+    }
+
     private companion object {
         val HOST = stringPreferencesKey("host")
         val PORT = intPreferencesKey("port")
         val SIMULATOR = booleanPreferencesKey("simulator")
         val ALIGNMENT = doublePreferencesKey("alignment")
         val NIGHT = booleanPreferencesKey("night")
+        val FULL_BRIGHTNESS = booleanPreferencesKey("full_brightness")
     }
 }

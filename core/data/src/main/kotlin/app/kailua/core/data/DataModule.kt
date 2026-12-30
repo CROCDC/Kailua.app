@@ -11,11 +11,13 @@ import app.kailua.core.data.logs.LogStore
 import app.kailua.core.data.source.BoatNetwork
 import app.kailua.core.data.source.wifiSockets
 import app.kailua.core.data.logs.FileLogRepository
+import app.kailua.core.data.panel.DataStorePanelRepository
 import app.kailua.core.data.settings.DataStoreSettingsRepository
 import app.kailua.core.data.update.GithubReleaseRepository
 import app.kailua.core.domain.BoatRepository
 import app.kailua.core.domain.BoatSource
 import app.kailua.core.domain.logs.LogRepository
+import app.kailua.core.domain.panel.PanelRepository
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.domain.update.ReleaseRepository
 import dagger.Binds
@@ -75,6 +77,7 @@ internal interface RepositoriesModule {
     @Binds fun boat(repository: DefaultBoatRepository): BoatRepository
     @Binds fun boatSource(repository: BoatRepository): BoatSource
     @Binds fun settings(repository: DataStoreSettingsRepository): SettingsRepository
+    @Binds fun panel(repository: DataStorePanelRepository): PanelRepository
     @Binds fun logs(repository: FileLogRepository): LogRepository
     @Binds fun releases(repository: GithubReleaseRepository): ReleaseRepository
 }

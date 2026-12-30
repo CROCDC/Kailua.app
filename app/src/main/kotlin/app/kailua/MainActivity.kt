@@ -4,6 +4,8 @@ import android.Manifest
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL
+import android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -55,6 +57,11 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Kailua(settings: Settings) {
         LaunchedEffect(settings.night) { enableEdgeToEdge(systemBars(settings.night), systemBars(settings.night)) }
+        LaunchedEffect(settings.forceBrightness) {
+            window.attributes = window.attributes.apply {
+                screenBrightness = if (settings.forceBrightness) BRIGHTNESS_OVERRIDE_FULL else BRIGHTNESS_OVERRIDE_NONE
+            }
+        }
         val session by boat.session.collectAsStateWithLifecycle()
         KailuaTheme(settings.night) { Home(session.source) }
     }

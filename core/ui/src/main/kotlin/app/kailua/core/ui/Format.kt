@@ -17,15 +17,22 @@ fun knots(value: Double): String = "${decimal(value)} kn"
 /** Rumbo o dirección, siempre con tres cifras: `007°`. */
 fun bearing(degrees: Double): String = "%03d°".format(normalize360(degrees).roundToInt() % 360)
 
-/** Ángulo respecto de la proa con su banda, de −180 a 180: `45° babor`. */
-fun sideAngle(degrees: Double): String {
+/** @property label null en la proa y en la popa, que no son de ninguna banda. */
+enum class Side(val label: String?) { PORT("BABOR"), STARBOARD("ESTRIBOR"), NONE(null) }
+
+/** La banda de un ángulo de −180 a 180, ya redondeado: así coincide con el número que se ve. */
+fun side(degrees: Double): Side {
     val rounded = degrees.roundToInt()
     return when {
-        rounded == 0 || abs(rounded) == 180 -> "${abs(rounded)}°"
-        rounded > 0 -> "$rounded° estribor"
-        else -> "${-rounded}° babor"
+        rounded == 0 || abs(rounded) == 180 -> Side.NONE
+        rounded > 0 -> Side.STARBOARD
+        else -> Side.PORT
     }
 }
+
+/** Ángulo respecto de la proa con su banda, de −180 a 180: `45° babor`. */
+fun sideAngle(degrees: Double): String =
+    listOfNotNull("${abs(degrees.roundToInt())}°", side(degrees).label?.lowercase()).joinToString(" ")
 
 fun coordinates(point: GeoPoint): String =
     "${coordinate(point.latitude, 'N', 'S')}  ${coordinate(point.longitude, 'E', 'O')}"

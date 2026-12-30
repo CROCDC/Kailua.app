@@ -30,7 +30,7 @@ class InstrumentsScreenTest {
 
     private val boat = FakeBoatRepository()
     private val sailing = listOf(SourceEvent.Connected, SourceEvent.Line(FIX), SourceEvent.Line(WIND_PORT))
-        .fold(BoatSession(recording = "a.txt")) { session, event -> session.on(event, 1_000, RawLine(Instant.EPOCH, "")) }
+        .fold(BoatSession(recording = setOf("a.txt"))) { session, event -> session.on(event, 1_000, RawLine(Instant.EPOCH, "")) }
 
     @Before
     fun setUp() {
@@ -42,9 +42,10 @@ class InstrumentsScreenTest {
         texts.forEach { compose.onNode(hasText(it), useUnmergedTree = true).assertIsDisplayed() }
 
     private fun everything() {
-        visible("Conectado al gateway · Grabando", "Viento aparente, kn", "SOG, kn", "5,0", "45° babor", "090°")
-        visible("Viento real (est.)", "9,2 kn", "Ángulo real (est.)", "68° babor", "Dirección real (est.)", "VMG (est.)")
-        visible("Racha 2 min", "Promedio 1 min")
+        visible("Conectado al gateway · Grabando", "Viento aparente, kn", "SOG, kn", "5,0", "45°", "090°")
+        visible("Viento real, kn (est.)", "9,2", "Ángulo real (est.)", "68°", "Dirección real (est.)", "VMG, kn (est.)")
+        visible("Racha 2 min, kn", "Promedio 1 min, kn")
+        compose.onAllNodesWithText("BABOR", useUnmergedTree = true).assertCountEquals(2)
         compose.onNodeWithContentDescription("Viento aparente a 45° babor, real estimado a 68° babor").assertIsDisplayed()
     }
 
@@ -63,7 +64,7 @@ class InstrumentsScreenTest {
     @Test
     @Config(qualifiers = "w360dp-h380dp")
     fun `media pantalla de telefono deja solo lo principal`() {
-        visible("Conectado al gateway · Grabando", "Viento aparente, kn", "5,0", "45° babor")
+        visible("Conectado al gateway · Grabando", "Viento aparente, kn", "5,0", "45°", "BABOR")
         compose.onNodeWithContentDescription("Viento aparente", substring = true).assertIsDisplayed()
         compose.onAllNodesWithText("COG").assertCountEquals(0)
     }
@@ -74,7 +75,7 @@ class InstrumentsScreenTest {
         boat.session.value = sailing.on(SourceEvent.Line(FIX), 9_000, RawLine(Instant.EPOCH, ""))
         compose.onNodeWithText("Sin viento. Revisá la red (KC2W) o el anemómetro", substring = true).assertIsDisplayed()
         visible("5,0")
-        compose.onAllNodesWithText("45° babor", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithText("45°", useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test

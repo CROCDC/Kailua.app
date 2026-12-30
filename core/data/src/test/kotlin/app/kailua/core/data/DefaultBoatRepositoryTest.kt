@@ -25,7 +25,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -77,7 +76,8 @@ class DefaultBoatRepositoryTest {
         }
     }
 
-    private fun textOf(recording: String?) = logs.file(LogFile(recording!!, 0, 0)).readText()
+    private fun textOf(recording: Set<String>, start: String = "nmea") =
+        logs.file(LogFile(recording.single { it.startsWith(start) }, 0, 0)).readText()
 
     private fun connected() = repository.connect().let { gateway.awaitClient() }
 
@@ -96,8 +96,20 @@ class DefaultBoatRepositoryTest {
         repository.disconnect()
         val after = await("desconectado") { it.link == LinkStatus.DISCONNECTED }
         assertEquals("cortado no quedan datos", BoatState(nowMs = after.nowMs), after.boat)
-        assertNull(after.recording)
+        assertTrue(after.recording.isEmpty())
         assertEquals("las líneas quedan para leerlas", 4, after.lines.size)
+    }
+
+    @Test
+    fun `graba posicion, velocidad y viento segundo a segundo, sin que nadie lo pida`() {
+        val client = connected()
+        repeat(12) {
+            client.sendLines(WIND, FIX)
+            Thread.sleep(200)
+        }
+        val rows = textOf(repository.session.value.recording, "datos").trim().lines()
+        assertTrue("$rows", rows.size in 3..4)
+        assertTrue(rows[1], rows[1].contains(",-34.456933,-58.506983,5.0,90.0,12.1,45,9.2,68,158,1.9,"))
     }
 
     @Test
@@ -143,9 +155,9 @@ class DefaultBoatRepositoryTest {
         val session = await("simulado") { it.boat.tws != null }
         assertEquals(DataSource.SIMULATOR, session.source)
         assertEquals(DataSource.SIMULATOR, session.boat.tws!!.source)
-        assertNull(session.recording)
+        assertTrue(session.recording.isEmpty())
         assertEquals("el gateway ve el cierre", -1, client.getInputStream().read())
-        assertEquals(listOf(recorded), logs.list().map { it.name })
+        assertEquals(recorded, logs.list().map { it.name }.toSet())
     }
 
     @Test
@@ -155,9 +167,9 @@ class DefaultBoatRepositoryTest {
         repository.replay(file)
         val replayed = await("reproducido") { it.source == DataSource.REPLAY && it.boat.tws != null }
         assertEquals(DataSource.REPLAY, replayed.boat.aws!!.source)
-        assertNull(replayed.recording)
+        assertTrue(replayed.recording.isEmpty())
         gateway.awaitClient()
-        assertNotNull(await("en vivo") { it.source == DataSource.LIVE && it.link == LinkStatus.CONNECTED }.recording)
+        assertTrue(await("en vivo") { it.source == DataSource.LIVE && it.link == LinkStatus.CONNECTED }.isRecording)
     }
 
     @Test

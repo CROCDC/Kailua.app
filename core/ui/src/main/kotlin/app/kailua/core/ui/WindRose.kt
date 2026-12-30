@@ -25,10 +25,12 @@ import kotlin.math.sin
 
 /**
  * El viento visto desde el barco: la proa siempre arriba y cada flecha entrando desde donde sopla.
- * La llena es el viento aparente; la hueca, el real estimado. Sin ángulo no hay flecha.
+ * La flecha llena es el viento aparente; la marca hueca sobre el aro, el real estimado. Sin ángulo no hay ninguna.
+ *
+ * @param withScale los grados alrededor; en un tamaño chico solo ensucian.
  */
 @Composable
-fun WindRose(boat: BoatState, modifier: Modifier = Modifier) {
+fun WindRose(boat: BoatState, modifier: Modifier = Modifier, withScale: Boolean = true) {
     val colors = MaterialTheme.colorScheme
     val measurer = rememberTextMeasurer(cacheSize = 16)
     val description = listOfNotNull(
@@ -39,13 +41,13 @@ fun WindRose(boat: BoatState, modifier: Modifier = Modifier) {
     Canvas(modifier.semantics { contentDescription = description }) {
         val rose = Rose(center, size.minDimension / 2)
         drawSides(rose, colors.port, colors.starboard, dashedStarboard = colors.isNight)
-        drawScale(rose, colors.onSurface, measurer)
+        if (withScale) drawScale(rose, colors.onSurface, measurer)
         drawHull(rose, colors.onSurface)
         boat.twa?.let {
-            drawWind(rose, it.value, if (boat.isStale(it)) colors.stale else colors.onSurface, filled = false)
+            drawTrue(rose, it.value, if (boat.isStale(it)) colors.stale else colors.onSurface, colors.surface)
         }
         boat.awa?.let {
-            drawWind(rose, it.value, if (boat.isStale(it)) colors.stale else colors.onSurface, filled = true)
+            drawApparent(rose, it.value, if (boat.isStale(it)) colors.stale else colors.onSurface, colors.surface)
         }
     }
 }
@@ -60,7 +62,7 @@ private class Rose(val center: Offset, val radius: Float) {
 }
 
 private fun DrawScope.drawSides(rose: Rose, port: Color, starboard: Color, dashedStarboard: Boolean) {
-    val width = rose.radius * 0.07f
+    val width = rose.radius * 0.12f
     val radius = rose.radius - width / 2
     val topLeft = rose.center - Offset(radius, radius)
     val dash = if (dashedStarboard) PathEffect.dashPathEffect(floatArrayOf(width, width / 2)) else null
@@ -73,14 +75,14 @@ private fun DrawScope.drawScale(rose: Rose, color: Color, measurer: TextMeasurer
         val labeled = angle % 30 == 0
         drawLine(
             color,
-            rose.at(angle.toDouble(), 0.92f),
-            rose.at(angle.toDouble(), if (labeled) 0.84f else 0.88f),
-            strokeWidth = rose.radius * if (labeled) 0.014f else 0.007f,
+            rose.at(angle.toDouble(), 0.87f),
+            rose.at(angle.toDouble(), if (labeled) 0.76f else 0.81f),
+            strokeWidth = rose.radius * if (labeled) 0.03f else 0.014f,
         )
         if (labeled) {
-            val style = TextStyle(color, (rose.radius * 0.085f).toSp(), FontWeight.Bold)
+            val style = TextStyle(color, (rose.radius * 0.115f).toSp(), FontWeight.Black)
             val label = measurer.measure("${if (angle > 180) 360 - angle else angle}", style)
-            val at = rose.at(angle.toDouble(), 0.735f)
+            val at = rose.at(angle.toDouble(), 0.64f)
             drawText(label, topLeft = at - Offset(label.size.width / 2f, label.size.height / 2f))
         }
     }
@@ -98,20 +100,35 @@ private fun DrawScope.drawHull(rose: Rose, color: Color) {
         quadraticTo(x - beam * 1.3f, y - length * 0.2f, x, y - length)
         close()
     }
-    drawPath(hull, color, style = Stroke(rose.radius * 0.014f))
+    drawPath(hull, color, style = Stroke(rose.radius * 0.03f))
 }
 
-private fun DrawScope.drawWind(rose: Rose, angle: Double, color: Color, filled: Boolean) = rotate(angle.toFloat(), rose.center) {
+/** La flecha del viento aparente, por dentro del aro. El borde del color del fondo la despega de los grados. */
+private fun DrawScope.drawApparent(rose: Rose, angle: Double, color: Color, background: Color) = rotate(angle.toFloat(), rose.center) {
     val (x, y) = rose.center
-    val tail = y - rose.radius * 0.93f
-    val tip = y - rose.radius * 0.32f
-    val half = rose.radius * if (filled) 0.1f else 0.075f
+    val tail = y - rose.radius * 0.85f
+    val half = rose.radius * 0.16f
     val arrow = Path().apply {
-        moveTo(x, tip)
+        moveTo(x, y - rose.radius * 0.3f)
         lineTo(x + half, tail)
         lineTo(x, tail + half * 0.6f)
         lineTo(x - half, tail)
         close()
     }
-    if (filled) drawPath(arrow, color) else drawPath(arrow, color, style = Stroke(rose.radius * 0.018f))
+    drawPath(arrow, background, style = Stroke(rose.radius * 0.06f))
+    drawPath(arrow, color)
+}
+
+/** La marca del viento real, sobre el aro: ahí nunca se pisa con la flecha del aparente. */
+private fun DrawScope.drawTrue(rose: Rose, angle: Double, color: Color, background: Color) = rotate(angle.toFloat(), rose.center) {
+    val (x, y) = rose.center
+    val half = rose.radius * 0.11f
+    val mark = Path().apply {
+        moveTo(x, y - rose.radius * 0.84f)
+        lineTo(x + half, y - rose.radius * 0.98f)
+        lineTo(x - half, y - rose.radius * 0.98f)
+        close()
+    }
+    drawPath(mark, background)
+    drawPath(mark, color, style = Stroke(rose.radius * 0.035f))
 }

@@ -21,7 +21,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 
-/** Lo que Robolectric no puede asegurar: el servicio con la app atrás y la carpeta Descargas. */
+/** Lo que Robolectric no puede asegurar: el servicio con la app atrás, el panel sobre otra app y Descargas. */
 @RunWith(AndroidJUnit4::class)
 class AppOnDeviceTest {
 
@@ -39,6 +39,7 @@ class AppOnDeviceTest {
 
     @After
     fun tearDown() {
+        device.executeShellCommand("appops set ${app.packageName} SYSTEM_ALERT_WINDOW default")
         app.contentResolver.delete(
             MediaStore.Downloads.EXTERNAL_CONTENT_URI,
             "${MediaColumns.DISPLAY_NAME} = ?",
@@ -69,7 +70,7 @@ class AppOnDeviceTest {
         scrollTo("Simulador").click()
         find("SIMULADO")
         find("Viento").click()
-        find("Viento real (est.)")
+        find("Viento real")
 
         device.pressHome()
         assertTrue(device.wait(Until.gone(By.text("Registro")), 10_000))
@@ -82,6 +83,43 @@ class AppOnDeviceTest {
         scrollTo("Simulador").click()
         assertTrue("vuelve a los datos del barco", device.wait(Until.gone(By.text("SIMULADO")), 10_000))
     }
+
+    @Test
+    fun elPanelFlotaSobreOtraAppYNoLeRobaLosToques() {
+        device.executeShellCommand("appops set ${app.packageName} SYSTEM_ALERT_WINDOW allow")
+        launchApp()
+        find("Ajustes").click()
+        scrollTo("Simulador").click()
+        find("SIMULADO")
+
+        // No los Ajustes de Android: esa app oculta a propósito las ventanas superpuestas.
+        app.startActivity(
+            Intent().setClassName(instrumentation.context.packageName, "app.kailua.OtherAppActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        val chart = find("Toques: 0")
+        find("SOG, kn")
+        chart.click()
+        find("Toques: 1")
+
+        val before = minimizeButton().visibleBounds
+        device.drag(before.left - 40, before.centerY(), before.left - 40, before.centerY() + 300, 30)
+        assertTrue("se arrastra", minimizeButton().visibleBounds.top > before.top + 100)
+
+        minimizeButton().click()
+        find("Kailua").click()
+        find("SOG, kn")
+        find("Toques: 1")
+
+        launchApp()
+        assertTrue("se va al volver", device.wait(Until.gone(By.desc("Minimizar")), 10_000))
+        find("Ajustes").click()
+        scrollTo("Simulador").click()
+        assertTrue(device.wait(Until.gone(By.text("SIMULADO")), 10_000))
+    }
+
+    private fun minimizeButton(): UiObject2 =
+        checkNotNull(device.wait(Until.findObject(By.desc("Minimizar")), 15_000)) { "No aparece el panel" }
 
     @Test
     fun elRegistroLlegaEnteroADescargas() {
