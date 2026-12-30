@@ -11,6 +11,7 @@ import app.kailua.core.domain.logs.AppLog
 import app.kailua.core.domain.update.AppVisibility
 import app.kailua.core.domain.update.Interrupted
 import app.kailua.core.domain.update.Release
+import app.kailua.core.domain.update.ReleaseRepository
 import app.kailua.core.domain.update.UpdateProgress
 import app.kailua.core.domain.update.Updater
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -34,6 +35,7 @@ import javax.inject.Singleton
 @Singleton
 internal class BackgroundUpdater(
     private val marker: File,
+    private val releases: ReleaseRepository,
     private val downloader: ApkDownloader,
     private val installer: ApkInstaller,
     private val boat: BoatSource,
@@ -45,13 +47,14 @@ internal class BackgroundUpdater(
     @Inject
     constructor(
         @ApplicationContext context: Context,
+        releases: ReleaseRepository,
         downloader: ApkDownloader,
         installer: ApkInstaller,
         boat: BoatSource,
         app: AppVisibility,
         @AppScope scope: CoroutineScope,
         log: AppLog,
-    ) : this(File(context.noBackupFilesDir, "retomar-conexion"), downloader, installer, boat, app, scope, log)
+    ) : this(File(context.noBackupFilesDir, "retomar-conexion"), releases, downloader, installer, boat, app, scope, log)
 
     private val _progress = MutableStateFlow<UpdateProgress>(UpdateProgress.Idle)
     override val progress: StateFlow<UpdateProgress> = _progress.asStateFlow()
@@ -64,28 +67,37 @@ internal class BackgroundUpdater(
     override fun update(release: Release) {
         if (job?.isActive == true) return
         _progress.value = UpdateProgress.Downloading(release, 0)
-        job = scope.launch {
-            try {
-                val apk = downloader.download(release) { _progress.value = UpdateProgress.Downloading(release, it) }
-                _progress.value = UpdateProgress.WaitingToLeaveBoat(release)
-                waitToLeaveBoat()
-                _progress.value = UpdateProgress.Installing(release)
-                log.event("Se instala el build ${release.build}")
-                leaveMarker()
-                installer.install(apk) { show ->
-                    confirmation = show
-                    _progress.value = UpdateProgress.WaitingForConfirmation(release)
-                }
-                _progress.value = UpdateProgress.Idle
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) { // Android rechaza de muchas formas, y ninguna puede cerrar la app
-                marker.delete()
-                log.error("No se pudo actualizar al build ${release.build}", e)
-                _progress.value = UpdateProgress.Failed(release, e.message ?: "falló la conexión")
-            } finally {
-                confirmation = null
+        job = scope.launch { downloadAndInstall(newestFrom(release)) }
+    }
+
+    /**
+     * Entre que se ofreció y se aceptó pudo salir otra, y la ofrecida ya no estar. Reintentar también
+     * pasa por acá. Sin respuesta, se prueba con la ofrecida.
+     */
+    private suspend fun newestFrom(offered: Release): Release =
+        releases.latest()?.takeIf { it.build > offered.build } ?: offered
+
+    private suspend fun downloadAndInstall(release: Release) {
+        try {
+            val apk = downloader.download(release) { _progress.value = UpdateProgress.Downloading(release, it) }
+            _progress.value = UpdateProgress.WaitingToLeaveBoat(release)
+            waitToLeaveBoat()
+            _progress.value = UpdateProgress.Installing(release)
+            log.event("Se instala el build ${release.build}")
+            leaveMarker()
+            installer.install(apk) { show ->
+                confirmation = show
+                _progress.value = UpdateProgress.WaitingForConfirmation(release)
             }
+            _progress.value = UpdateProgress.Idle
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) { // Android rechaza de muchas formas, y ninguna puede cerrar la app
+            marker.delete()
+            log.error("No se pudo actualizar al build ${release.build}", e)
+            _progress.value = UpdateProgress.Failed(release, e.message ?: "falló la conexión")
+        } finally {
+            confirmation = null
         }
     }
 
