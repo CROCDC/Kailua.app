@@ -17,6 +17,8 @@ import app.kailua.core.data.logs.FileAppLog
 import app.kailua.core.data.logs.FileAppLogRepository
 import app.kailua.core.data.logs.FileLogRepository
 import app.kailua.core.data.panel.DataStorePanelRepository
+import app.kailua.core.data.routes.RoomRouteRepository
+import app.kailua.core.data.routes.RouteDao
 import app.kailua.core.data.settings.DataStoreSettingsRepository
 import app.kailua.core.data.trips.BoatTripRecorder
 import app.kailua.core.data.trips.RoomTripRepository
@@ -32,6 +34,7 @@ import app.kailua.core.domain.logs.AppLog
 import app.kailua.core.domain.logs.AppLogRepository
 import app.kailua.core.domain.logs.LogRepository
 import app.kailua.core.domain.panel.PanelRepository
+import app.kailua.core.domain.routes.RouteRepository
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.domain.trips.TripRecorder
 import app.kailua.core.domain.trips.TripRepository
@@ -96,6 +99,9 @@ internal object DataModule {
     @Provides
     fun tripDao(database: TripDatabase): TripDao = database.trips()
 
+    @Provides
+    fun routeDao(database: TripDatabase): RouteDao = database.routes()
+
     // También están en `res/xml/registros.xml`, para compartirlas.
     private const val LOGS_DIR = "registros"
     private const val APP_LOG_DIR = "registro-app"
@@ -114,6 +120,7 @@ internal interface RepositoriesModule {
     @Binds fun appLog(log: FileAppLog): AppLog
     @Binds fun appLogs(repository: FileAppLogRepository): AppLogRepository
     @Binds fun trips(repository: RoomTripRepository): TripRepository
+    @Binds fun routes(repository: RoomRouteRepository): RouteRepository
     @Binds fun tripRecorder(recorder: BoatTripRecorder): TripRecorder
     @Binds fun installer(installer: SystemApkInstaller): ApkInstaller
     @Binds fun updater(updater: BackgroundUpdater): Updater

@@ -64,6 +64,7 @@ dependencies {
     implementation(project(":feature:logs"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:trips"))
+    implementation(project(":feature:routes"))
     implementation(project(":feature:update"))
     implementation(libs.activity.compose)
     implementation(libs.androidx.core)

@@ -12,7 +12,7 @@ NMEA 0183 que reparte el gateway WiFi de a bordo. Solo escucha: nunca le escribe
 | 3. Panel flotante | Encima de Navionics | hecha |
 | 4. Salidas | Grabación, eventos, resumen, exportar | hecha |
 | 5. Rendimiento | Tramos estables, polar propia, prueba de ajuste | |
-| 6. ETA | Lugares, llegada y planificación | |
+| 6. Derrotas | Cargar un GPX y arrancarlo con la salida. Falta: el viento y la corriente que vienen | en curso |
 
 Qué probar en el barco: [docs/prueba-a-bordo.md](docs/prueba-a-bordo.md).
 
@@ -75,6 +75,12 @@ Cada salida guarda dónde y cuándo emitió, y cuántos barcos se escuchaban.
 Los crashes quedan en el registro de la app, y además se copian a Descargas: si se cae apenas abre no se
 llega a esa pantalla.
 
+Una **derrota** es por dónde se piensa ir, de punto a punto. Se arma en Navionics, con la carta a la vista, y acá se carga su
+GPX: lo que Navionics ya hace (trazarla, la distancia, el desvío) no se repite. Arrancarla empieza también la salida, y
+dura lo que ella: por eso cuál se sigue está guardado en la salida (`trips.routeId`). De un GPX van las rutas; si no trae,
+las trazas, con los puntos donde doblan. Puntos sueltos, un punto sin posición o un archivo cortado no cargan nada: con un
+punto menos sería otra derrota.
+
 Cada versión nueva de la base necesita su migración y su test: los esquemas están en
 `core/data/schemas`.
 
@@ -91,7 +97,7 @@ panel, publicarlo como en `InstrumentsIndicators`.
 
 Se usa a pleno sol y con el barco moviéndose. De ahí salen las reglas, que viven en `core:ui`:
 
-- **Cuatro secciones.** Navegar (los instrumentos y lo de la salida en curso), Salidas, Barco (los
+- **Cuatro secciones.** Navegar (los instrumentos y lo de la salida en curso), Salidas (las navegadas y las derrotas), Barco (los
   equipos, los registros y lo que le pasó a la app) y Ajustes. La barra va abajo con la pantalla
   parada y al costado acostada. Arriba, en todas, la conexión y la grabación: si algo anda mal se
   pone amarilla, y tocarla lleva a Barco.

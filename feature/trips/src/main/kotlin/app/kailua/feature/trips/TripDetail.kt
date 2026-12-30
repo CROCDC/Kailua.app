@@ -42,6 +42,7 @@ import app.kailua.core.domain.trips.TripAis
 import app.kailua.core.domain.trips.TripAnalysis
 import app.kailua.core.domain.trips.TripEvent
 import app.kailua.core.domain.trips.TripExport
+import app.kailua.core.ui.drawNorth
 import app.kailua.core.ui.BigButton
 import app.kailua.core.ui.EstimatedMark
 import app.kailua.core.ui.Figure
@@ -227,16 +228,7 @@ private fun Track(analysis: TripAnalysis) {
         val start = place(lines.first().points.first()).plus(margin)
         drawCircle(colors.surface, 8.dp.toPx(), start)
         drawCircle(colors.onSurface, 8.dp.toPx(), start, style = Stroke(4.dp.toPx()))
-        val north = Path().apply {
-            val x = size.width - 22.dp.toPx()
-            val y = 14.dp.toPx()
-            moveTo(x, y)
-            lineTo(x + 7.dp.toPx(), y + 20.dp.toPx())
-            lineTo(x, y + 15.dp.toPx())
-            lineTo(x - 7.dp.toPx(), y + 20.dp.toPx())
-            close()
-        }
-        drawPath(north, colors.onSurface)
+        drawNorth(colors.onSurface)
     }
     Text("Llena, a vela. Punteada, con motor. El círculo es donde empezó; el norte, arriba.", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 }

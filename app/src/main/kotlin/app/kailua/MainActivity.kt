@@ -18,9 +18,13 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import app.kailua.core.domain.BoatSource
@@ -28,6 +32,7 @@ import app.kailua.core.domain.Connection
 import app.kailua.core.domain.settings.Settings
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.ui.KailuaTheme
+import app.kailua.feature.routes.RoutesViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.launch
@@ -44,6 +49,10 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var connection: Connection
 
+    /** La misma que usa la pantalla: lo que se carga desde acá aparece ahí. */
+    private val routes: RoutesViewModel by viewModels()
+    private var showRoutes by mutableStateOf(false)
+
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         // Sin el permiso todo corre igual; solo no se ve la notificación.
         askToRunUnrestricted()
@@ -59,12 +68,31 @@ class MainActivity : ComponentActivity() {
                 askToRunUnrestricted()
             }
             if (!intent.getBooleanExtra(STAY_DISCONNECTED, false)) connection.start()
+            openRoute(intent)
         }
         setContent {
             // Hasta leer los ajustes no se dibuja nada: de noche, un destello blanco encandila.
             val current by settings.settings.collectAsStateWithLifecycle(initialValue = null)
             current?.let { Kailua(it) }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openRoute(intent)
+    }
+
+    /** Un GPX que se abrió o se compartió desde otra app, como Navionics. */
+    private fun openRoute(intent: Intent) {
+        // Volver desde las recientes repite el pedido de aquella vez.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val file = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+            else -> null
+        } ?: return
+        routes.import(file.toString())
+        showRoutes = true
     }
 
     @Composable
@@ -77,7 +105,13 @@ class MainActivity : ComponentActivity() {
         }
         val session by boat.session.collectAsStateWithLifecycle()
         KailuaTheme(settings.night) {
-            Home(session, settings.night) { night -> lifecycleScope.launch { this@MainActivity.settings.setNight(night) } }
+            Home(
+                session = session,
+                night = settings.night,
+                onNight = { night -> lifecycleScope.launch { this@MainActivity.settings.setNight(night) } },
+                showRoutes = showRoutes,
+                onRoutesShown = { showRoutes = false },
+            )
         }
     }
 

@@ -11,6 +11,10 @@ import app.kailua.core.domain.panel.PanelPlace
 import app.kailua.core.domain.panel.PanelRepository
 import app.kailua.core.domain.panel.PanelSettings
 import app.kailua.core.domain.panel.PanelSize
+import app.kailua.core.domain.routes.ImportProblem
+import app.kailua.core.domain.routes.ImportResult
+import app.kailua.core.domain.routes.Route
+import app.kailua.core.domain.routes.RouteRepository
 import app.kailua.core.domain.settings.Settings
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.domain.trips.Engine
@@ -106,6 +110,24 @@ class FakeTripRepository : TripRepository {
         if (fails) throw IOException("falla pedida")
         return ExportedTrip("$tripId.${format.name}", "content://salidas/$tripId.${format.name}", format.mimeType)
     }
+}
+
+/** Guarda en memoria. [next] es lo que contesta al cargar un archivo. */
+class FakeRouteRepository : RouteRepository {
+    override val routes = MutableStateFlow(emptyList<Route>())
+    override val following = MutableStateFlow<Route?>(null)
+    val imported = CopyOnWriteArrayList<String>()
+
+    @Volatile
+    var next: ImportResult = ImportResult.Failed(ImportProblem.UNREADABLE)
+
+    override suspend fun import(uri: String): ImportResult {
+        imported += uri
+        return next.also { result -> if (result is ImportResult.Loaded) routes.update { result.added + it } }
+    }
+    override suspend fun follow(routeId: Long) { following.value = routes.value.find { it.id == routeId } }
+    override suspend fun stopFollowing() { following.value = null }
+    override suspend fun delete(routeId: Long) = routes.update { all -> all.filterNot { it.id == routeId } }
 }
 
 class FakePanelRepository : PanelRepository {

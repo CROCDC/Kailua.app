@@ -34,3 +34,10 @@ Navionics después, y al revés (con **Desconectar** y **Conectar**).
 
 A pleno sol y desde donde se timonea, en la app y en el panel sobre Navionics. Si no alcanza, en
 **Ajustes** está **Brillo al máximo de día**, y en **Ajustes → Panel flotante** el tamaño.
+
+## Una derrota de Navionics
+
+No hace falta estar a bordo: alcanza con el equipo que tenga Navionics.
+
+- En Navionics, compartir una ruta como GPX y elegir **Kailua**. Tiene que abrirse en **Salidas → Derrotas** con la ruta cargada, y los
+  mismos puntos y millas. Si Kailua no aparece para elegir, guardar el archivo y cargarlo con **Cargar un GPX**.

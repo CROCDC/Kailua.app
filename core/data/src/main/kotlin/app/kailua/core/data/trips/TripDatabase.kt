@@ -14,6 +14,9 @@ import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Update
+import app.kailua.core.data.routes.RouteDao
+import app.kailua.core.data.routes.RoutePointRow
+import app.kailua.core.data.routes.RouteRow
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -21,19 +24,26 @@ import kotlinx.coroutines.flow.Flow
  * calcula. Cada cambio de versión necesita su migración y su prueba: acá hay años de navegación.
  */
 @Database(
-    entities = [TripRow::class, SampleRow::class, EventRow::class],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)], // 2: el AIS en cada muestra
+    entities = [TripRow::class, SampleRow::class, EventRow::class, RouteRow::class, RoutePointRow::class],
+    version = 3,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2), // 2: el AIS en cada muestra
+        AutoMigration(from = 2, to = 3), // 3: las derrotas, y cuál siguió cada salida
+    ],
 )
 internal abstract class TripDatabase : RoomDatabase() {
     abstract fun trips(): TripDao
+    abstract fun routes(): RouteDao
 
     companion object {
         const val NAME = "salidas.db"
     }
 }
 
-/** @property summary guardado al terminar, para listar las salidas sin leer todas sus muestras. */
+/**
+ * @property summary guardado al terminar, para listar las salidas sin leer todas sus muestras.
+ * @property routeId la derrota que siguió. Puede ser una que ya se borró: los números no se repiten.
+ */
 @Entity(tableName = "trips")
 internal data class TripRow(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -41,6 +51,7 @@ internal data class TripRow(
     val endedMs: Long? = null,
     val source: String,
     @Embedded val summary: SummaryColumns? = null,
+    val routeId: Long? = null,
 )
 
 internal data class SummaryColumns(

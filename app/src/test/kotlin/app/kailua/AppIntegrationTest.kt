@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import app.kailua.core.data.NetworkModule
 import app.kailua.core.data.source.BoatNetwork
 import app.kailua.core.domain.BoatRepository
@@ -38,6 +39,7 @@ import app.kailua.core.domain.RawLine
 import app.kailua.core.domain.SourceEvent
 import app.kailua.core.domain.logs.AppLogRepository
 import app.kailua.core.domain.logs.LogRepository
+import app.kailua.core.domain.routes.RouteRepository
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.domain.trips.Engine
 import app.kailua.core.domain.trips.Mainsail
@@ -109,6 +111,7 @@ class AppIntegrationTest {
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var logs: LogRepository
     @Inject lateinit var trips: TripRepository
+    @Inject lateinit var routes: RouteRepository
     @Inject lateinit var appLogs: AppLogRepository
 
     private val app = ApplicationProvider.getApplicationContext<Application>()
@@ -270,7 +273,7 @@ class AppIntegrationTest {
         compose.onNodeWithText("Ajustes").performClick()
         waitForText("Simulador")
         compose.onNodeWithText("Simulador").performScrollTo().performClick()
-        listOf("Ajustes", "Salidas", "Barco", "Registros", "App", "Equipos", "Navegar").forEach {
+        listOf("Ajustes", "Salidas", "Derrotas", "Navegadas", "Barco", "Registros", "App", "Equipos", "Navegar").forEach {
             compose.onNodeWithText(it).performClick()
             waitForText("SIMULADO")
         }
@@ -440,6 +443,47 @@ class AppIntegrationTest {
         compose.onNodeWithText("Borrarla").performClick()
         waitForText("Acá quedan tus salidas")
         assertEquals(0, runBlocking { trips.finished.first() }.size)
+    }
+
+    /** Como lo manda otra app: con el permiso y sin decir que es un GPX. */
+    private fun sharedGpx(action: String): Intent {
+        val file = Uri.parse("content://otra.app/derrota")
+        shadowOf(app.contentResolver).registerInputStreamSupplier(file) {
+            """<gpx><rte><name>Colonia – Riachuelo</name><rtept lat="-34.48" lon="-57.86"/><rtept lat="-34.50" lon="-57.73"/></rte></gpx>""".byteInputStream()
+        }
+        return Intent(action).setClass(app, MainActivity::class.java).apply {
+            if (action == Intent.ACTION_SEND) setType("application/octet-stream").putExtra(Intent.EXTRA_STREAM, file) else setDataAndType(file, "application/gpx+xml")
+        }
+    }
+
+    @Test
+    fun `un GPX compartido por otra app se ve, y arrancarlo empieza la salida`() {
+        ActivityScenario.launch<MainActivity>(sharedGpx(Intent.ACTION_SEND)).use { scenario ->
+            waitForText("Cargada: Colonia – Riachuelo")
+            compose.onNodeWithText("Arrancar con la salida").performScrollTo().performClick()
+            waitForText("En marcha")
+            assertNotNull(runBlocking { trips.current.first() })
+            assertEquals("Colonia – Riachuelo", runBlocking { routes.following.first() }?.name)
+
+            // Con la app ya abierta, y en otra sección.
+            compose.onNodeWithText("Navegar").performClick()
+            scenario.onActivity { it.startActivity(sharedGpx(Intent.ACTION_VIEW)) }
+            scenario.onActivity { activity -> shadowOf(activity).nextStartedActivity.let { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(activity, it) } }
+            waitForText("Ya la tenías: Colonia – Riachuelo")
+
+            runBlocking { trips.finish() }
+            waitForText("Arrancar con la salida")
+            assertNull("dura lo que la salida", runBlocking { routes.following.first() })
+        }
+    }
+
+    @Test
+    fun `volver desde las recientes no carga otra vez lo de aquella vez`() {
+        val again = sharedGpx(Intent.ACTION_SEND).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+        ActivityScenario.launch<MainActivity>(again).use {
+            waitForText("Viento aparente")
+            assertEquals(0, runBlocking { routes.routes.first() }.size)
+        }
     }
 
     @Test

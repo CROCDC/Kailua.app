@@ -7,6 +7,7 @@ import app.kailua.core.data.trips.toEvent
 import app.kailua.core.data.trips.toSample
 import app.kailua.core.data.trips.toSummary
 import app.kailua.core.domain.DataSource
+import app.kailua.core.domain.routes.RoutePoint
 import app.kailua.core.domain.trips.Mainsail
 import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.trips.Sample
@@ -82,6 +83,32 @@ class TripMigrationTest {
             assertEquals(8, open.id)
             assertNull(open.summary)
             assertEquals(DataSource.SIMULATOR, open.toSummary().trip.source)
+        }
+        database.close()
+    }
+
+    @Test
+    fun `una salida de la version 2 conserva su AIS, y se le puede sumar una derrota`() {
+        createDatabase(2).use { db ->
+            db.execSQL("INSERT INTO trips (id, startedMs, endedMs, source, miles, sailingMs, engineMs, gapMs, steadyMs) VALUES (7, 1000, 9000, 'LIVE', 12.5, 5000, 2000, 1000, 3000)")
+            db.execSQL("INSERT INTO trips (id, startedMs, source) VALUES (8, 20000, 'LIVE')")
+            db.execSQL("INSERT INTO samples VALUES (8, 21000, -34.675, -57.92, 5.2, 91.0, -42.0, 13.1, 4, -34.675, -57.921)")
+            db.execSQL("INSERT INTO events (tripId, atMs, kind, note) VALUES (8, 21000, 'nota', 'delfines')")
+        }
+        val database = Room.databaseBuilder(app, TripDatabase::class.java, TripDatabase.NAME).allowMainThreadQueries().build()
+        runBlocking {
+            val dao = database.trips()
+            assertEquals(12.5, dao.trip(7)!!.toSummary().miles, 0.0)
+            assertEquals(
+                Sample(21000, GeoPoint(-34.675, -57.92), 5.2, 91.0, -42.0, 13.1, 4, GeoPoint(-34.675, -57.921)),
+                dao.samples(8).single().toSample(),
+            )
+            assertEquals(TripEvent.Note(21000, "delfines"), dao.events(8).single().toEvent())
+            assertNull(dao.current()!!.routeId)
+            val id = database.routes().insert("Colonia – Riachuelo", listOf(RoutePoint(GeoPoint(-34.48, -57.86)), RoutePoint(GeoPoint(-34.5, -57.73), "Afuera")))
+            database.routes().follow(id)
+            assertEquals(id, dao.current()!!.routeId)
+            assertNull("la terminada no se toca", dao.trip(7)!!.routeId)
         }
         database.close()
     }
