@@ -1,22 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Kailua" parent="android:Theme.Material.Light.NoActionBar" />
-
-    <style name="BoatNoticeLabel">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:maxLines">1</item>
-        <item name="android:textAppearance">@style/TextAppearance.Compat.Notification</item>
-    </style>
-
-    <style name="BoatNoticeNumber">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">36sp</item>
-        <item name="android:maxLines">1</item>
-        <item name="android:autoSizeTextType">uniform</item>
-        <item name="android:autoSizeMinTextSize">12sp</item>
-        <item name="android:autoSizeMaxTextSize">28sp</item>
-        <item name="android:textAppearance">@style/TextAppearance.Compat.Notification.Title</item>
-        <item name="android:textStyle">bold</item>
-    </style>
 </resources>

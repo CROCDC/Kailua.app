@@ -3,9 +3,8 @@ package app.kailua
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
+import android.graphics.drawable.Icon
 import android.os.PowerManager
-import android.widget.FrameLayout
-import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.CloseCause
@@ -71,7 +70,6 @@ class BoatNotificationTest {
         val notice = boatNotice(session(FIX, WIND_PORT, own("VDM"), own("VDO")), sailing)
         assertEquals("5,0 kn · viento 12,1 kn a 45° babor", notice.title)
         assertEquals("Salida: 1 h 02 min · 5,3 mn · Mayor y Génova 1", notice.text)
-        assertEquals(listOf("5,0", "12,1", "45° babor"), listOf(notice.sog, notice.wind, notice.angle))
         listOf("Viento real est.: ", "Rumbo: 090°", notice.text, "AIS: escuchó 1 en 10 min · emitió hace 0 s")
             .forEach { assertTrue("$it en ${notice.details}", it in notice.details) }
     }
@@ -82,7 +80,6 @@ class BoatNotificationTest {
         val notice = boatNotice(old, trip = null)
         assertEquals("Sin GPS · sin viento", notice.title)
         assertEquals("Sin salida en curso", notice.text)
-        assertEquals(listOf("--", "--", "--"), listOf(notice.sog, notice.wind, notice.angle))
         assertEquals("Sin salida en curso", notice.details)
     }
 
@@ -113,9 +110,8 @@ class BoatNotificationTest {
         runCurrent()
         fun shown(): Notification? = shadowOf(notifications).getNotification(BoatNotification.ID)
         assertEquals("5,0 kn · viento 12,1 kn a 45° babor", shown()!!.extras.getString(Notification.EXTRA_TITLE))
-        @Suppress("DEPRECATION")
-        val big = shown()!!.bigContentView.apply(app, FrameLayout(app))
-        assertEquals("12,1", big.findViewById<TextView>(R.id.wind).text)
+        assertTrue("Rumbo: 090°" in shown()!!.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)!!)
+        assertNoAppResources(shown()!!)
 
         notifications.cancel(BoatNotification.ID) // corrida con el dedo
         boat.session.value = session(FIX)
@@ -133,6 +129,13 @@ class BoatNotificationTest {
         assertEquals("Sin GPS · viento 12,1 kn a 45° babor", shown()!!.extras.getString(Notification.EXTRA_TITLE))
         advanceTimeBy(2_100)
         assertEquals("5,0 kn · sin viento", shown()!!.extras.getString(Notification.EXTRA_TITLE))
+    }
+
+    /** Android la dibuja en otro proceso, que recién actualizada la app puede tener los recursos viejos. */
+    @Suppress("DEPRECATION")
+    private fun assertNoAppResources(notification: Notification) {
+        assertEquals(Icon.TYPE_BITMAP, notification.smallIcon.type)
+        assertEquals(listOf(null, null, null), listOf(notification.contentView, notification.bigContentView, notification.headsUpContentView))
     }
 
     private val calmLine = "WIMWV,45,R,0.0,M,A".let { "$$it*%02X".format(NmeaParser.checksum(it)) }
