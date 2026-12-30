@@ -78,7 +78,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        android: [{ version: 13, api: 33 }, { version: 15, api: 35 }]
+        android: [{ version: 13, api: 33 }, { version: 15, api: 35 }, { version: 16, api: 36 }]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -95,13 +95,20 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: El APK que se publica
         run: ./gradlew :app:assembleRelease -PversionCode=${{ github.run_number }} && cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/kailua.apk"
-      - name: Tres versiones para probar la actualización
+      - name: La versión publicada y tres de ésta, para probar la actualización
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          compile() { # carpeta del código, build
+            (cd "$1" && ./gradlew :app:assembleRelease -PversionCode=$2 -PreleaseApi=http://10.0.2.2:8080/release)
+            cp "$1/app/build/outputs/apk/release/app-release.apk" "$RUNNER_TEMP/versiones/kailua-$2.apk"
+          }
           mkdir -p "$RUNNER_TEMP/versiones"
-          for build in 1 2 3; do
-            ./gradlew :app:assembleRelease -PversionCode=$build -PreleaseApi=http://10.0.2.2:8080/release
-            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/versiones/kailua-$build.apk"
-          done
+          published=$(gh release view ultima --json body -q .body | sed -nE 's/.*commit ([0-9a-f]{40}).*/\1/p')
+          git fetch --depth 1 origin "$published"
+          git worktree add "$RUNNER_TEMP/publicada" "$published"
+          compile "$RUNNER_TEMP/publicada" 1
+          for build in 2 3 4; do compile . $build; done
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.android.api }}
