@@ -27,7 +27,7 @@ class StatusRouteTest {
         compose.setContent { StatusRoute(StatusViewModel(boat, connection)) }
         compose.onNodeWithText("Conectar").performClick()
         boat.session.value = BoatSession(link = LinkStatus.CONNECTED)
-        compose.onNodeWithText("Conectado al gateway").assertIsDisplayed()
+        compose.onNodeWithText("No se está grabando").assertIsDisplayed()
         compose.onNodeWithText("Desconectar").performClick()
         assertEquals(listOf("encender", "apagar"), connection.calls)
     }

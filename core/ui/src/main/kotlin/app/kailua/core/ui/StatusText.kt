@@ -2,13 +2,10 @@ package app.kailua.core.ui
 
 import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.LinkStatus
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import app.kailua.core.domain.AnemometerStatus
 import app.kailua.core.domain.DataSource
 
-/** Cómo está un equipo: elige el color. */
+/** Cómo está un equipo: elige la marca. */
 enum class Level { GOOD, PARTIAL, BAD, UNKNOWN }
 
 data class AnemometerText(val level: Level, val title: String, val hint: String)
@@ -19,14 +16,6 @@ val BoatSession.failsToRecord: Boolean
 
 /** El estado del anemómetro ahora mismo, explicado. */
 fun BoatSession.anemometerText(): AnemometerText = diagnostics.anemometer.status(connectedMs, nowMs).text()
-
-@Composable
-fun Level.color(): Color = when (this) {
-    Level.GOOD -> MaterialTheme.colorScheme.good
-    Level.PARTIAL -> MaterialTheme.colorScheme.warning
-    Level.BAD -> MaterialTheme.colorScheme.error
-    Level.UNKNOWN -> MaterialTheme.colorScheme.onSurface
-}
 
 fun BoatSession.linkTitle(): String = when (link) {
     LinkStatus.DISCONNECTED -> "Desconectado"

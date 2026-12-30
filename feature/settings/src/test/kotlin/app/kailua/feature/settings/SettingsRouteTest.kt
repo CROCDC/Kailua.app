@@ -1,10 +1,11 @@
 package app.kailua.feature.settings
 
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -33,6 +34,8 @@ class SettingsRouteTest {
 
     private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
 
+    private fun back() = compose.onNodeWithContentDescription("Volver").performClick()
+
     private fun waitForText(text: String) = compose.waitUntil(text, 10_000) {
         compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
     }
@@ -47,19 +50,27 @@ class SettingsRouteTest {
         val viewModel = SettingsViewModel(repository, CheckForUpdate(installed) { latest }, installed, updater)
         compose.setContent { SettingsRoute(viewModel) }
 
+        tap("Versión")
         waitForText("No se pudo averiguar")
         latest = Release(8, "https://apk")
         tap("Buscar de nuevo")
         waitForText("Actualizar al build 8")
         tap("Actualizar al build 8")
         assertEquals(listOf(latest), updater.calls)
+        back()
 
         tap("Tema nocturno")
         tap("Brillo al máximo de día")
         tap("Simulador")
+        tap("Alineación del anemómetro")
         tap("1° a estribor")
+        back()
+        tap("Gateway")
         compose.onNodeWithText("10110").performScrollTo().performTextReplacement("2000")
         tap("Guardar gateway")
+        back()
+        waitForText("192.168.4.1 : 2000")
+        tap("Velas")
         compose.onNode(hasText("Génova 1", substring = true) and hasSetTextAction()).performScrollTo().performTextReplacement(" Génova 1 \n\nTormentín\nTormentín")
         tap("Guardar velas")
         compose.waitForIdle()
@@ -67,6 +78,8 @@ class SettingsRouteTest {
         compose.waitForIdle()
         compose.onNode(hasText("Tormentín") and hasClickAction() and !hasSetTextAction()).performScrollTo().performClick()
         compose.waitForIdle()
+        back()
+        waitForText("De siempre: Mayor y Tormentín")
         assertEquals(Settings(port = 2000, simulator = true, alignmentDeg = 1.0, night = true, fullBrightness = true, headsails = listOf("Génova 1", "Tormentín"), usualSails = Sails(Mainsail.FULL, "Tormentín")), repository.settings.value)
     }
 }

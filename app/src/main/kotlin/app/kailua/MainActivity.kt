@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import app.kailua.core.domain.BoatSource
 import app.kailua.core.domain.Connection
 import app.kailua.core.domain.settings.Settings
@@ -29,6 +30,7 @@ import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.ui.KailuaTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -74,7 +76,9 @@ class MainActivity : ComponentActivity() {
             }
         }
         val session by boat.session.collectAsStateWithLifecycle()
-        KailuaTheme(settings.night) { Home(session.source) }
+        KailuaTheme(settings.night) {
+            Home(session, settings.night) { night -> lifecycleScope.launch { this@MainActivity.settings.setNight(night) } }
+        }
     }
 
     /** Con el ahorro de batería puesto, Android puede cortar la grabación en plena navegación. */

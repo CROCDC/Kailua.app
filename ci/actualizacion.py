@@ -122,7 +122,7 @@ def updates(gateway, github):
 
     step("Al desconectar se instala sola")
     recorded = set(sum(files(), []))
-    tap("Estado")
+    tap("Barco")
     tap("Desconectar")
     wait_for("quedó el build 3, sin preguntar nada", lambda: installed() == 3, 90)
     wait_for("vuelve a abrirse sola", in_front, 60)

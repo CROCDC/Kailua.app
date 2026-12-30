@@ -64,10 +64,11 @@ class PanelTest {
 
     @Test
     fun `en los tres tamaños se ve viento, angulo, velocidad y si conecta y graba`() {
-        show(Indicator("vmg", "VMG") { boat, modifier -> LargeReading("VMG, kn", boat.vmg, boat, modifier, ::decimal) })
+        show(VMG)
         PanelSize.entries.forEach {
             size = it
-            visible("Conectado · Grabando", "Aparente, kn", "12,1", "45°", "BABOR", "SOG, kn", "5,0", "VMG, kn (est.)")
+            visible("Conectado · Grabando", "Viento aparente", "12,1 kn", "45° babor", "SOG", "5,0 kn", "VMG", "est.")
+            compose.onNodeWithContentDescription("Viento aparente a 45° babor", substring = true).assertIsDisplayed()
         }
     }
 
@@ -75,16 +76,21 @@ class PanelTest {
     @Config(qualifiers = "w740dp-h360dp-land")
     fun `el grande entra entero en un telefono acostado`() {
         size = PanelSize.LARGE
-        show(Indicator("vmg", "VMG") { boat, modifier -> LargeReading("VMG, kn", boat.vmg, boat, modifier, ::decimal) })
-        visible("Conectado · Grabando", "VMG, kn (est.)")
-        assertTrue(compose.onNodeWithText("VMG, kn (est.)").getBoundsInRoot().bottom <= 360.dp)
+        show(VMG, Indicator("tws", "Real") { boat, modifier -> LargeReading("Real", boat.tws, boat, modifier, unit = "kn", format = ::decimal) })
+        visible("Conectado · Grabando", "VMG", "Real")
+        val last = compose.onNodeWithText("Real", useUnmergedTree = true).getBoundsInRoot()
+        assertTrue("entra a lo alto: ${last.bottom}", last.bottom + 60.dp <= 360.dp) // el título, y debajo su número
+        val width = compose.onNodeWithContentDescription("Cerrar").getBoundsInRoot().right
+        assertTrue("y no queda mínimo: $width", width > 150.dp)
     }
 
     @Test
     fun `nunca queda un numero congelado, y avisa si se corta o falta el viento`() {
         show()
         session = sailing().on(SourceEvent.Closed(CloseCause.BROKEN, 1_000), 7_100).tick(7_100, 0.0)
-        compose.onAllNodesWithText("--", useUnmergedTree = true).assertCountEquals(3)
+        compose.onAllNodesWithText("--", useUnmergedTree = true).assertCountEquals(2) // el viento y la velocidad
+        visible("sin dato")
+        compose.onAllNodesWithText("babor", substring = true, useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithText("Conectado · Grabando", useUnmergedTree = true).assertCountEquals(0)
 
         session = (0L..20_000L step 1_000).fold(BoatSession().on(SourceEvent.Connected, 0)) { current, ms ->
@@ -98,10 +104,10 @@ class PanelTest {
         session = sailing().copy(source = DataSource.SIMULATOR)
         show()
         compose.onNodeWithContentDescription("Minimizar").performClick()
-        compose.onAllNodesWithText("12,1", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithText("12,1 kn", useUnmergedTree = true).assertCountEquals(0)
         compose.onNodeWithText("SIMULADO", substring = true, useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("Kailua", useUnmergedTree = true).performClick()
-        visible("12,1")
+        visible("12,1 kn")
         compose.onRoot().performTouchInput { doubleClick() }
         compose.waitForIdle()
         assertEquals(1, opened)
@@ -125,6 +131,8 @@ class PanelTest {
     }
 
     private companion object {
+        val VMG = Indicator("vmg", "VMG") { boat, modifier -> LargeReading("VMG", boat.vmg, boat, modifier, unit = "kn", format = ::decimal) }
+
         fun sailing() = listOf(SourceEvent.Connected, SourceEvent.Line(WIND_PORT), SourceEvent.Line(FIX))
             .fold(BoatSession(recording = setOf("a.txt"))) { session, event -> session.on(event, 1_000) }
 

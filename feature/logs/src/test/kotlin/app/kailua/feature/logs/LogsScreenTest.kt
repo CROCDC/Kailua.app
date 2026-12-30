@@ -100,7 +100,8 @@ class LogsScreenTest {
             actions = LogsActions(stopReplay = { stopped++ }),
         )
         compose.onNodeWithText("PRIMERA", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Guardados en el equipo").assertIsDisplayed()
+        compose.onNodeWithText("Guardados").assertIsDisplayed()
+        compose.onNodeWithText("En vivo").assertIsDisplayed()
         compose.onNodeWithText("Cortar la reproducción").performClick()
         assertEquals(1, stopped)
     }

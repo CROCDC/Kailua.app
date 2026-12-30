@@ -5,21 +5,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kailua.core.domain.update.Release
 import app.kailua.core.domain.update.UpdateProgress
+import app.kailua.core.ui.BigButton
+import app.kailua.core.ui.KailuaDialog
+import app.kailua.core.ui.KailuaIcons
 import app.kailua.core.ui.rememberUpdateAction
 import app.kailua.core.ui.updateText
 
@@ -34,29 +33,28 @@ fun UpdateHost(viewModel: UpdateViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun UpdateDialog(release: Release, onUpdate: () -> Unit, onDismiss: () -> Unit) = AlertDialog(
-    onDismissRequest = onDismiss,
-    title = { Text("Hay una versión nueva") },
-    text = {
-        Text(
-            "Build ${release.build}. Se descarga e instala sola, sin perder datos ni ajustes. Al instalarse, " +
-                "la app se cierra: por eso, conectada al barco, espera a que te desconectes.",
-        )
-    },
-    confirmButton = { Button(onClick = onUpdate) { Text("Actualizar") } },
-    dismissButton = { TextButton(onClick = onDismiss) { Text("Ahora no") } },
+private fun UpdateDialog(release: Release, onUpdate: () -> Unit, onDismiss: () -> Unit) = KailuaDialog(
+    title = "Hay una versión nueva",
+    text = "Build ${release.build}. Se descarga e instala sola, sin perder datos ni ajustes. Al instalarse, " +
+        "la app se cierra: por eso, conectada al barco, espera a que te desconectes.",
+    confirm = "Actualizar",
+    dismiss = "Ahora no",
+    onConfirm = onUpdate,
+    onDismiss = onDismiss,
+    confirmIcon = KailuaIcons.Download,
 )
 
+/** Cómo viene la actualización. Si hace falta tocar algo, el botón está ahí mismo. */
 @Composable
 private fun UpdateBanner(progress: UpdateProgress, onRetry: (Release) -> Unit, onConfirm: () -> Unit) {
     val text = progress.updateText() ?: return
     Row(
-        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, Modifier.weight(1f), fontWeight = FontWeight.Bold)
-        if (progress is UpdateProgress.Failed) TextButton(onClick = { onRetry(progress.release) }) { Text("Reintentar") }
-        if (progress is UpdateProgress.WaitingForConfirmation) TextButton(onClick = onConfirm) { Text("Confirmar") }
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        if (progress is UpdateProgress.Failed) BigButton("Reintentar", selected = true) { onRetry(progress.release) }
+        if (progress is UpdateProgress.WaitingForConfirmation) BigButton("Confirmar", selected = true, onClick = onConfirm)
     }
 }

@@ -18,8 +18,8 @@ object InstrumentsIndicators {
     @ElementsIntoSet
     fun indicators(): Set<Indicator> = setOf(
         Indicator("tws", "Viento real estimado") { boat, modifier ->
-            LargeReading("Real, kn", boat.tws, boat, modifier, ::decimal)
+            LargeReading("Real", boat.tws, boat, modifier, unit = "kn", format = ::decimal)
         },
-        Indicator("vmg", "VMG") { boat, modifier -> LargeReading("VMG, kn", boat.vmg, boat, modifier, ::decimal) },
+        Indicator("vmg", "VMG") { boat, modifier -> LargeReading("VMG", boat.vmg, boat, modifier, unit = "kn", format = ::decimal) },
     )
 }

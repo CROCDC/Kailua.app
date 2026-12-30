@@ -41,5 +41,9 @@ class FormatTest {
             listOf("0 s", "59 s", "1 min", "59 min", "1 h 00 min", "26 h 05 min"),
             listOf(-5L, 59L, 60L, 3599L, 3600L, 93_900L).map { duration(it * 1000) },
         )
+        assertEquals(
+            listOf("59 s", "59 min", "1 h 00", "26 h 05"),
+            listOf(59L, 3599L, 3600L, 93_900L).map { shortDuration(it * 1000) },
+        )
     }
 }

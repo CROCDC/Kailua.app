@@ -86,11 +86,11 @@ class AppOnDeviceTest {
     fun elSimuladorSigueConLaAppAtras() {
         launchApp()
         setSimulator(true)
-        find("Viento").click()
-        find("Viento real")
+        find("Navegar").click()
+        find("Viento aparente")
 
         device.pressHome()
-        assertTrue(device.wait(Until.gone(By.text("Registro")), 10_000))
+        assertTrue(device.wait(Until.gone(By.text("Navegar")), 10_000))
         val service = device.executeShellCommand("dumpsys activity services ${app.packageName}")
         assertTrue(service, service.contains("isForeground=true"))
 
@@ -128,7 +128,7 @@ class AppOnDeviceTest {
         setSimulator(true)
 
         chartApp()
-        find("SOG, kn")
+        find("Viento aparente")
         // Se busca con el panel ya puesto: al aparecer, lo que se había encontrado antes deja de valer.
         find("Toques: 0").visibleBounds.run { device.click(centerX(), bottom - 20) } // en una pantalla chica el panel tapa el centro
         find("Toques: 1")
@@ -139,14 +139,14 @@ class AppOnDeviceTest {
 
         minimizeButton().click()
         find("Kailua").click()
-        find("SOG, kn")
+        find("Viento aparente")
         find("Toques: 1")
 
         checkNotNull(device.findObject(By.desc("Cerrar"))) { "Falta la cruz" }.click()
         assertTrue("la cruz lo cierra", device.wait(Until.gone(By.desc("Minimizar")), 10_000))
         find("Toques: 1") // y no abre Kailua
         launchApp()
-        find("Registro")
+        find("Navegar")
         chartApp()
         minimizeButton()
 
@@ -174,9 +174,8 @@ class AppOnDeviceTest {
         Thread.sleep(5_000)
         scrollTo("Terminar salida").click() // en una pantalla chica queda más abajo
         find("Empezar salida")
-        scrollTo("SIMULADA")
-        scrollTo("Ver").click()
-        find("Volver")
+        scrollTo("SIMULADA").click() // toda la tarjeta abre la salida
+        find("no cuenta para tu barco") // el detalle; lo demás queda más abajo
         scrollTo("Traza GPX").click()
         checkNotNull(device.wait(Until.findObject(By.pkg(Pattern.compile("android|.*intentresolver"))), 15_000)) { "No ofrece compartir" }
         device.pressBack()
@@ -200,7 +199,8 @@ class AppOnDeviceTest {
             setLastModified(System.currentTimeMillis() + 60_000) // primero en la lista
         }
         launchApp()
-        find("Registro").click()
+        find("Barco").click()
+        find("Registros").click()
         scrollTo("Descargar").click()
         find("Guardado en Descargas: $logName")
         assertEquals(content, readFromDownloads())

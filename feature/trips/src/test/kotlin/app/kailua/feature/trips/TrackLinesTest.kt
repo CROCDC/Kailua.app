@@ -56,6 +56,8 @@ class TrackLinesTest {
 
     @Test
     fun `las fechas se leen`() {
-        assertTrue(startText(1_798_286_400_000), startText(1_798_286_400_000).matches(Regex("Sábado 26 de diciembre, \\d\\d:\\d\\d")))
+        assertEquals("Sábado 26 de diciembre", dayText(1_798_286_400_000))
+        assertTrue(hoursText(1_798_286_400_000, 1_798_290_000_000).matches(Regex("\\d\\d:00 a \\d\\d:00")))
+        assertTrue(hoursText(1_798_286_400_000, null).matches(Regex("Desde las \\d\\d:00")))
     }
 }

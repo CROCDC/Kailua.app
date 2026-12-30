@@ -2,6 +2,8 @@ package app.kailua.feature.panel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.kailua.core.domain.BoatSession
+import app.kailua.core.domain.BoatSource
 import app.kailua.core.domain.panel.PanelRepository
 import app.kailua.core.domain.panel.PanelSettings
 import app.kailua.core.domain.panel.PanelSize
@@ -20,7 +22,11 @@ class PanelViewModel @Inject constructor(
     private val repository: PanelRepository,
     private val permission: PanelPermission,
     indicators: Set<@JvmSuppressWildcards Indicator>,
+    boat: BoatSource,
 ) : ViewModel() {
+
+    /** Para mostrar cómo queda el panel, con los datos de ahora. */
+    val session: StateFlow<BoatSession> = boat.session
 
     val indicators: List<Indicator> = indicators.sortedBy { it.name }
 

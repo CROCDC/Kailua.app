@@ -5,49 +5,49 @@ import android.content.Intent
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
-import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kailua.core.domain.BoatSession
+import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.LinkStatus
 import app.kailua.core.domain.RawLine
 import app.kailua.core.domain.logs.LogFile
-import app.kailua.core.domain.DataSource
+import app.kailua.core.ui.BigButton
+import app.kailua.core.ui.KailuaDialog
+import app.kailua.core.ui.KailuaIcons
+import app.kailua.core.ui.QuietButton
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -61,29 +61,7 @@ data class LogsActions(
     val import: () -> Unit = {},
 )
 
-private enum class LogKind(val title: String) { INSTRUMENTS("Instrumentos"), APP("App") }
-
-/** Lo que llegó del barco por un lado, y lo que le pasó a la app por el otro. */
-@Composable
-fun LogsRoute() {
-    var kind by rememberSaveable { mutableStateOf(LogKind.INSTRUMENTS) }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            LogKind.entries.forEach {
-                SegmentedButton(
-                    selected = it == kind,
-                    onClick = { kind = it },
-                    shape = SegmentedButtonDefaults.itemShape(it.ordinal, LogKind.entries.size),
-                ) { Text(it.title, Modifier.padding(vertical = 8.dp), fontWeight = FontWeight.Bold) }
-            }
-        }
-        when (kind) {
-            LogKind.INSTRUMENTS -> InstrumentLogsRoute()
-            LogKind.APP -> AppLogRoute()
-        }
-    }
-}
-
+/** Lo que llegó del barco. Lo que le pasó a la app va aparte: [AppLogRoute]. */
 @Composable
 fun InstrumentLogsRoute(viewModel: LogsViewModel = hiltViewModel()) {
     val session by viewModel.session.collectAsStateWithLifecycle()
@@ -114,60 +92,76 @@ internal fun Context.shareLog(uri: String, type: String) {
     startActivity(Intent.createChooser(send, "Compartir el registro"))
 }
 
+/** Los guardados primero, que es a lo que se viene; lo que llega en vivo, abajo o al lado. */
 @Composable
 fun LogsScreen(session: BoatSession, logs: LogsState, actions: LogsActions) = BoxWithConstraints(
-    Modifier.fillMaxSize().padding(horizontal = 16.dp),
+    Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(bottom = 12.dp),
 ) {
     if (maxWidth > maxHeight) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            LiveLines(session.lines, Modifier.weight(1f))
+        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             SavedLogs(session, logs, actions, Modifier.weight(1f))
+            LiveLines(session.lines, Modifier.weight(1f))
         }
     } else {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SavedLogs(session, logs, actions, Modifier.weight(1.5f))
             LiveLines(session.lines, Modifier.weight(1f))
-            SavedLogs(session, logs, actions, Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun LiveLines(lines: List<RawLine>, modifier: Modifier) = Column(modifier) {
+private fun LiveLines(lines: List<RawLine>, modifier: Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
     var paused by remember { mutableStateOf<List<RawLine>?>(null) }
     val shown = paused ?: lines
-    OutlinedButton(onClick = { paused = if (paused == null) lines else null }, enabled = shown.isNotEmpty()) {
-        Text(if (paused == null) "Pausar" else "Seguir en vivo")
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("En vivo", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        QuietButton(
+            text = if (paused == null) "Pausar" else "Seguir en vivo",
+            icon = if (paused == null) KailuaIcons.Pause else KailuaIcons.Play,
+            enabled = shown.isNotEmpty(),
+        ) { paused = if (paused == null) lines else null }
     }
     // Al revés y sin claves: la última queda abajo y la lista la sigue sola.
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .border(1.dp, MaterialTheme.colorScheme.outline)
-            .padding(8.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
+            .padding(10.dp)
             .testTag("en vivo"),
         reverseLayout = true,
     ) {
-        items(shown.asReversed()) { line ->
-            Text("${SCREEN_TIME.format(line.time)}  ${line.text}", fontFamily = FontFamily.Monospace, fontSize = 13.sp)
-        }
+        items(shown.asReversed()) { line -> Text("${SCREEN_TIME.format(line.time)}  ${line.text}", style = Raw) }
         if (shown.isEmpty()) item { Text("Acá se ve lo que llega, línea por línea, al conectar.") }
     }
 }
+
+/** Lo crudo va en letra de máquina: las columnas de una frase NMEA se reconocen por su lugar. */
+internal val Raw
+    @Composable get() = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 18.sp)
 
 @Composable
 private fun SavedLogs(session: BoatSession, logs: LogsState, actions: LogsActions, modifier: Modifier) {
     var deleting by remember { mutableStateOf<LogFile?>(null) }
     LazyColumn(
         modifier = modifier.fillMaxWidth().testTag("guardados"),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(top = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Text("Guardados en el equipo", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            logs.message?.let { Text(it) }
-            if (logs.files.isEmpty()) Text("Todavía no hay registros. En cada conexión al gateway se graba una planilla (datos) y todo lo que llegó (nmea).")
-            OutlinedButton(onClick = actions.import) { Text("Importar un registro") }
-            if (session.source == DataSource.REPLAY && session.link != LinkStatus.DISCONNECTED) {
-                Button(onClick = actions.stopReplay) { Text("Cortar la reproducción") }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Guardados", style = MaterialTheme.typography.titleLarge, maxLines = 1, softWrap = false)
+                    Spacer(Modifier.weight(1f).widthIn(min = 12.dp))
+                    QuietButton("Importar un registro", icon = KailuaIcons.Upload, onClick = actions.import)
+                }
+                logs.message?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+                if (logs.files.isEmpty()) {
+                    Text("Todavía no hay registros. En cada conexión al gateway se graba una planilla (datos) y todo lo que llegó (nmea).")
+                }
+                if (session.source == DataSource.REPLAY && session.link != LinkStatus.DISCONNECTED) {
+                    BigButton("Cortar la reproducción", selected = true, Modifier.fillMaxWidth(), KailuaIcons.Close, onClick = actions.stopReplay)
+                }
             }
         }
         items(logs.files, key = { it.name }) { log ->
@@ -178,32 +172,41 @@ private fun SavedLogs(session: BoatSession, logs: LogsState, actions: LogsAction
 }
 
 @Composable
-internal fun DeleteDialog(log: LogFile, onDelete: (LogFile) -> Unit, onClose: () -> Unit) = AlertDialog(
-    onDismissRequest = onClose,
-    title = { Text("¿Borrar este registro?") },
-    text = { Text("${log.name}\nNo se puede recuperar. Si lo descargaste, esa copia queda.") },
-    confirmButton = {
-        TextButton(onClick = {
-            onClose()
-            onDelete(log)
-        }) { Text("Borrarlo") }
+internal fun DeleteDialog(log: LogFile, onDelete: (LogFile) -> Unit, onClose: () -> Unit) = KailuaDialog(
+    title = "¿Borrar este registro?",
+    text = "${log.name}\nNo se puede recuperar. Si lo descargaste, esa copia queda.",
+    confirm = "Borrarlo",
+    dismiss = "Cancelar",
+    onConfirm = {
+        onClose()
+        onDelete(log)
     },
-    dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } },
+    onDismiss = onClose,
+    confirmIcon = KailuaIcons.Trash,
 )
 
 /** El que se está grabando se puede descargar, pero no borrar ni reproducir. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SavedLog(log: LogFile, isRecording: Boolean, actions: LogsActions, onDelete: () -> Unit) = Column {
-    val size = Formatter.formatShortFileSize(LocalContext.current, log.bytes)
-    Text(log.name, fontWeight = FontWeight.Bold)
-    Text(if (isRecording) "$size · grabando" else size)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = { actions.download(log) }) { Text("Descargar") }
-        OutlinedButton(onClick = { actions.share(log) }) { Text("Compartir") }
+private fun SavedLog(log: LogFile, isRecording: Boolean, actions: LogsActions, onDelete: () -> Unit) = Surface(
+    modifier = Modifier.fillMaxWidth(),
+    shape = RoundedCornerShape(16.dp),
+    border = BorderStroke(2.dp, MaterialTheme.colorScheme.outlineVariant),
+) {
+    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val size = Formatter.formatShortFileSize(LocalContext.current, log.bytes)
+        Column {
+            Text(log.name, style = MaterialTheme.typography.titleMedium)
+            Text(if (isRecording) "$size · grabando" else size, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            QuietButton("Descargar", Modifier.weight(1f), KailuaIcons.Download) { actions.download(log) }
+            QuietButton("Compartir", Modifier.weight(1f), KailuaIcons.Share) { actions.share(log) }
+        }
         if (!isRecording) {
-            if (!log.isTrack) OutlinedButton(onClick = { actions.replay(log) }) { Text("Reproducir") }
-            OutlinedButton(onClick = onDelete) { Text("Borrar") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!log.isTrack) QuietButton("Reproducir", Modifier.weight(1f), KailuaIcons.Play) { actions.replay(log) }
+                QuietButton("Borrar", Modifier.weight(1f), KailuaIcons.Trash, onClick = onDelete)
+            }
         }
     }
 }
