@@ -228,7 +228,13 @@ def expect_live_panel(when):
     return frame
 
 
-def expect_no_gaps(name, seconds):
+def received_sogs(name):
+    """(hora en que llegó, SOG) de cada posición, según el NMEA crudo."""
+    return [(datetime.datetime.fromisoformat(line[:23]), float(line.split(",")[7]))
+            for line in read(name).split("\n")[:-1] if "$GNRMC" in line]
+
+
+def expect_no_gaps(name, nmea, seconds):
     data = rows(name)
     steps = [(b[0] - a[0]).total_seconds() for a, b in zip(data, data[1:])]
     step(f"  {len(data)} renglones en {seconds:.0f} s; entre renglones de {min(steps):.3f} a {max(steps):.3f} s")
@@ -236,11 +242,18 @@ def expect_no_gaps(name, seconds):
     expect(len(data) >= seconds - 3, "un renglón por segundo")
     late = [row for _, row in data[3:] if not row[1] or not row[3] or not row[5]]
     expect(not late, f"posición, velocidad y viento en todos los renglones {late[:3]}")
-    for (_, a), (_, b) in zip(data[3:], data[4:]):
-        jump = round((float(b[3]) - float(a[3])) * 10) % 60
-        if jump not in (0, 1, 2):
-            raise AssertionError(f"la velocidad no es la que se mandó: {a} {b}")
-    step("  bien: las velocidades son las que mandó el gateway")
+    received = received_sogs(nmea)
+    blink = datetime.timedelta(milliseconds=100)  # entre que llega la frase y se escribe el renglón
+    for at, row in data[3:]:
+        at = at.replace(tzinfo=None)
+        known = [sog for when, sog in received if when <= at - blink][-1:]
+        known += [sog for when, sog in received if at - blink < when <= at + blink]
+        if float(row[3]) not in known:
+            raise AssertionError(f"la velocidad no es la última que llegó, {known}: {row}")
+    step("  bien: cada renglón tiene la última velocidad que había llegado")
+    delay, when = max(((b - a).total_seconds(), a) for (a, _), (b, _) in zip(received, received[1:]))
+    step(f"  lo más que tardó la red entre dos posiciones: {delay:.1f} s, a las {when:%H:%M:%S}")
+    expect(delay < 6, "nunca tanto como para que un dato venciera")
 
 
 def memory_mb():
@@ -329,7 +342,7 @@ def sail(gateway, minutes):
     saved = raw_lines(nmea)
     expect(saved[:len(sent)] == sent, f"las {len(sent)} frases que se mandaron, todas y en orden")
     data = rows(track)
-    expect_no_gaps(track, (data[-1][0] - data[0][0]).total_seconds())
+    expect_no_gaps(track, nmea, (data[-1][0] - data[0][0]).total_seconds())
 
     _, _, samples = trip_tables()
     calm = [round((b - a) / 1000, 1) for (a, *_), (b, *_) in zip(samples, samples[1:]) if b - a > 1500]

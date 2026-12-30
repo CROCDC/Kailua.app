@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Looper
 import android.os.PowerManager
 import android.view.WindowManager
@@ -157,6 +158,8 @@ class AppIntegrationTest {
         waitForText("Conectado al gateway · Grabando")
         assertNotNull(shadowOf(running.get()).lastForegroundNotification)
         assertTrue("sigue con la pantalla apagada", ShadowPowerManager.getLatestWakeLock().isHeld)
+        val wifi = shadowOf(app.getSystemService(WifiManager::class.java))
+        assertEquals("y con la WiFi despierta", 1, wifi.activeLockCount)
         assertEquals("si el sistema lo mata, vuelve", Service.START_STICKY, running.get().onStartCommand(null, 0, 2))
 
         compose.onNodeWithText("Estado").performClick()
@@ -165,6 +168,7 @@ class AppIntegrationTest {
         running.destroy()
         waitForText("Desconectado")
         assertFalse(ShadowPowerManager.getLatestWakeLock().isHeld)
+        assertEquals(0, wifi.activeLockCount)
         assertEquals(-1, client.getInputStream().read())
         compose.onNodeWithText("Conectar").performClick()
         assertNotNull(shadowOf(app).nextStartedService)

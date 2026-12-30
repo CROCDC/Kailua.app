@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
@@ -52,6 +53,14 @@ class BoatService : Service() {
         getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kailua:grabacion")
     }
 
+    /** Con la pantalla apagada Android duerme la WiFi, y las frases llegan juntas y tarde. */
+    private val wifiLock by lazy {
+        // Desde Android 14 la reemplaza sola por la de baja latencia. Antes, es la única que sirve
+        // con la pantalla apagada.
+        @Suppress("DEPRECATION")
+        getSystemService(WifiManager::class.java).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "kailua:grabacion")
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -78,6 +87,7 @@ class BoatService : Service() {
             return START_NOT_STICKY
         }
         if (!wakeLock.isHeld) wakeLock.acquire()
+        if (!wifiLock.isHeld) wifiLock.acquire()
         repository.connect()
         return START_STICKY // si el sistema mata el proceso, vuelve y se reconecta
     }
@@ -86,6 +96,7 @@ class BoatService : Service() {
         scope.cancel()
         repository.disconnect()
         if (wakeLock.isHeld) wakeLock.release()
+        if (wifiLock.isHeld) wifiLock.release()
         super.onDestroy()
     }
 
