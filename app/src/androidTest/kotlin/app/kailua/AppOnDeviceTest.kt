@@ -21,6 +21,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.regex.Pattern
 
 /** Lo que Robolectric no puede asegurar: el servicio con la app atrás, el panel sobre otra app y Descargas. */
 @RunWith(AndroidJUnit4::class)
@@ -135,6 +136,33 @@ class AppOnDeviceTest {
         checkNotNull(device.wait(Until.findObject(By.desc("Minimizar")), 15_000)) { "No aparece el panel" }
 
     @Test
+    fun unaSalidaSeMiraSeExportaYSeBorra() {
+        launchApp()
+        setSimulator(true)
+        find("Salidas").click()
+        find("Empezar salida").click()
+        find("Terminar salida")
+        Thread.sleep(5_000)
+        scrollTo("Terminar salida").click()
+        find("SIMULADA")
+        find("Ver").click()
+        find("Volver")
+        scrollTo("Traza GPX").click()
+        checkNotNull(device.wait(Until.findObject(By.pkg(Pattern.compile("android|.*intentresolver"))), 15_000)) { "No ofrece compartir" }
+        device.pressBack()
+        val name = scrollTo("Guardado en Descargas").text.substringAfter(": ")
+        assertTrue(name, name.endsWith("-SIMULADO.gpx"))
+        val gpx = readFromDownloads(name)
+        assertTrue(gpx, "<trkpt " in gpx && gpx.trimEnd().endsWith("</gpx>"))
+        app.contentResolver.delete(MediaStore.Downloads.EXTERNAL_CONTENT_URI, "${MediaColumns.DISPLAY_NAME} = ?", arrayOf(name))
+        scrollTo("Borrar la salida").click()
+        find("Borrarla").click()
+        find("Empezar salida")
+        assertTrue("se fue de la lista", device.wait(Until.gone(By.textContains("SIMULADA")), 10_000))
+        setSimulator(false)
+    }
+
+    @Test
     fun elRegistroLlegaEnteroADescargas() {
         val content = "2026-12-26 15:00:00.000 \$WIMWV,45,R,6.2,M,A*0B\n"
         File(app.filesDir, "registros").apply { mkdirs() }.resolve(logName).run {
@@ -148,13 +176,13 @@ class AppOnDeviceTest {
         assertEquals(content, readFromDownloads())
     }
 
-    private fun readFromDownloads(): String {
+    private fun readFromDownloads(name: String = logName): String {
         val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
         val id = app.contentResolver.query(
             collection,
             arrayOf(MediaColumns._ID),
             "${MediaColumns.DISPLAY_NAME} = ?",
-            arrayOf(logName),
+            arrayOf(name),
             null,
         )!!.use {
             assertTrue("no está en Descargas", it.moveToFirst())

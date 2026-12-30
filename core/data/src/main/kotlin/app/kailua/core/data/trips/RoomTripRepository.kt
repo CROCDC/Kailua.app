@@ -2,8 +2,11 @@ package app.kailua.core.data.trips
 
 import app.kailua.core.data.AppScope
 import app.kailua.core.domain.BoatSource
+import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.domain.trips.CurrentTrip
+import app.kailua.core.domain.trips.ExportedTrip
+import app.kailua.core.domain.trips.RecentTrack
 import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.trips.Sample
 import app.kailua.core.domain.trips.TripAnalysis
@@ -12,6 +15,7 @@ import app.kailua.core.domain.trips.TripExport
 import app.kailua.core.domain.trips.TripRecord
 import app.kailua.core.domain.trips.TripRepository
 import app.kailua.core.domain.trips.TripSummary
+import app.kailua.core.domain.trips.berths
 import app.kailua.core.domain.trips.milesBetween
 import app.kailua.core.nmea.GeoPoint
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +44,7 @@ internal class RoomTripRepository @Inject constructor(
     private val settings: SettingsRepository,
     private val clock: TripClock,
     private val files: TripFiles,
+    private val recent: RecentTrack,
     @AppScope scope: CoroutineScope,
 ) : TripRepository {
 
@@ -80,8 +85,24 @@ internal class RoomTripRepository @Inject constructor(
         }
     }
 
-    override suspend fun start() = lock.withLock {
-        if (dao.current() == null) dao.insert(TripRow(startedMs = clock.nowMs(), source = boat.session.value.source.name))
+    /** Solo mira las últimas: de donde se mudó hace años no hace falta acordarse. */
+    override val berths: Flow<List<GeoPoint>> = dao.observeFinished().distinctUntilChanged().map { rows ->
+        rows.filter { it.source == DataSource.LIVE.name }.take(BERTH_TRIPS)
+            .flatMap { listOfNotNull(dao.firstFix(it.id), dao.lastFix(it.id)) }
+            .map(SampleRow::toSample)
+            .berths()
+    }
+
+    override suspend fun start(agoMs: Long) = lock.withLock {
+        if (dao.current() == null) {
+            val source = boat.session.value.source
+            val nowMs = clock.nowMs()
+            // Lo que ya es de la anterior no entra en ésta.
+            val freeMs = if (agoMs > 0) dao.lastFinished()?.endedMs ?: 0 else 0
+            val startedMs = (nowMs - agoMs).coerceAtLeast(freeMs + 1).coerceAtMost(nowMs)
+            val sailed = if (agoMs > 0) recent.since(startedMs, source) else emptyList()
+            dao.insert(TripRow(startedMs = startedMs, source = source.name), sailed.map { it.toRow(tripId = 0) })
+        }
     }
 
     /** Una olvidada termina con su último dato, no cuando se la encontró. */
@@ -117,12 +138,13 @@ internal class RoomTripRepository @Inject constructor(
 
     override suspend fun delete(tripId: Long) = dao.delete(tripId)
 
-    override suspend fun export(tripId: Long, format: TripExport): String {
+    override suspend fun export(tripId: Long, format: TripExport): ExportedTrip {
         val record = load(tripId) ?: throw FileNotFoundException("No existe la salida $tripId")
         return files.export(TripAnalysis(record, settings.settings.first().alignmentDeg), format)
     }
 
     private companion object {
         const val STOP_AFTER_MS = 5_000L
+        const val BERTH_TRIPS = 50
     }
 }

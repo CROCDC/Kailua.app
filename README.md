@@ -55,6 +55,14 @@ velas, motor y notas. El viento real, las distancias y los tramos estables se ca
 así que corregir un cálculo corrige también las salidas viejas. Un rato sin datos queda como hueco: no
 se inventa. Las del simulador se marcan y no cuentan.
 
+Las amarras se aprenden de las salidas: son los lugares donde el barco estaba quieto al empezar o al
+terminar. De una conocida, la salida empieza sola al alejarse más de media milla e incluye lo navegado
+desde que se soltó; termina sola a los diez minutos de volver y quedarse quieto. De un lugar que no
+conoce, pregunta. No hay ninguna posición escrita en el código.
+
+Del AIS solo se mira si anda, en Estado: cuántos barcos escuchó y cuántas veces emitió. Un `VDO` cuenta
+como emisión si trae canal de radio; sin canal es solo la posición que el equipo informa por el cable.
+
 Cada versión nueva de la base necesita su migración y su test: los esquemas están en
 `core/data/schemas`.
 

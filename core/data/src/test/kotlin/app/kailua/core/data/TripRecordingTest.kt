@@ -1,7 +1,10 @@
 package app.kailua.core.data
 
 import android.database.sqlite.SQLiteFullException
+import android.provider.MediaStore
+import android.provider.MediaStore.MediaColumns
 import androidx.room.Room
+import app.kailua.core.data.logs.Downloads
 import app.kailua.core.data.trips.BoatTripRecorder
 import app.kailua.core.data.trips.RoomTripRepository
 import app.kailua.core.data.trips.SampleRow
@@ -15,9 +18,11 @@ import app.kailua.core.domain.RawLine
 import app.kailua.core.domain.SourceEvent
 import app.kailua.core.domain.trips.CurrentTrip
 import app.kailua.core.domain.trips.Mainsail
+import app.kailua.core.domain.trips.RecentTrack
 import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.trips.TripEvent
 import app.kailua.core.domain.trips.TripExport
+import app.kailua.core.domain.trips.milesBetween
 import app.kailua.core.nmea.GeoPoint
 import app.kailua.core.nmea.NmeaWriter
 import app.kailua.core.testing.FakeAppLog
@@ -38,6 +43,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import java.io.File
@@ -57,6 +63,8 @@ class TripRecordingTest {
         .allowMainThreadQueries()
         .setQueryExecutor { it.run() }.setTransactionExecutor { it.run() }
         .build()
+    private val media = Robolectric.buildContentProvider(DownloadsTest.FakeMedia::class.java).create(MediaStore.AUTHORITY).get()
+        .apply { target = File(app.cacheDir, "descargas") }
     private var fullDisk = false
     private val dao = database.trips().let { real ->
         object : TripDao by real {
@@ -82,8 +90,9 @@ class TripRecordingTest {
     private inner class Process(private val test: TestScope, upMs: Long = 0) {
         private val monotonic = MonotonicClock { test.currentTime - upMs }
         private val clock = TripClock({ START.plusMillis(test.currentTime + wallJumpMs) }, monotonic)
-        val trips = RoomTripRepository(dao, boat, settings, clock, TripFiles(app), test.backgroundScope)
-        private val job: Job = test.backgroundScope.launch { BoatTripRecorder(boat, dao, trips, clock, monotonic, log).run() }
+        private val recent = RecentTrack()
+        val trips = RoomTripRepository(dao, boat, settings, clock, TripFiles(app, Downloads(app.contentResolver)), recent, test.backgroundScope)
+        private val job: Job = test.backgroundScope.launch { BoatTripRecorder(boat, dao, trips, clock, monotonic, recent, log).run() }
 
         fun kill() = job.cancel()
     }
@@ -267,12 +276,55 @@ class TripRecordingTest {
         assertEquals(0, dao.samples(1).size + dao.events(1).size)
     }
 
+    // --- la amarra ---
+
+    @Test
+    fun `lo navegado antes de empezar entra en la salida, y de ahi se aprende la amarra`() = runTest {
+        val trips = Process(this).trips
+        sail(60, sog = 0.0)
+        sail(120)
+        trips.start(agoMs = 150_000)
+        sail(60)
+        val first = trips.load(1)!!
+        assertEquals(210.0, first.samples.size.toDouble(), 2.0)
+        assertEquals(0.0, first.samples.first().sogKnots!!, 0.0)
+        assertEquals("sin repetir ni desordenar", first.samples.map { it.atMs }.distinct().sorted(), first.samples.map { it.atMs })
+        assertEquals("en curso todavía no enseña", 0, trips.berths.first().size)
+        trips.finish()
+        assertEquals(0.0, milesBetween(GeoPoint(-34.675, -57.92), trips.berths.first().single()), 0.001)
+
+        sail(10)
+        trips.start(agoMs = 3_600_000)
+        assertTrue("no pisa la anterior", trips.now()!!.trip.startedMs > trips.load(1)!!.trip.endedMs!!)
+        assertEquals(10.0, trips.load(2)!!.samples.size.toDouble(), 1.0)
+    }
+
+    @Test
+    fun `lo simulado no entra en una salida del barco, ni deja amarras`() = runTest {
+        val trips = Process(this).trips
+        sail(60, sog = 0.0, source = DataSource.SIMULATOR)
+        sail(5, sog = 0.0)
+        trips.start(agoMs = 60_000)
+        assertEquals(5.0, trips.load(1)!!.samples.size.toDouble(), 1.0)
+        trips.delete(1)
+        sail(5, sog = 0.0, source = DataSource.SIMULATOR)
+        trips.start()
+        sail(10, sog = 0.0, source = DataSource.SIMULATOR)
+        trips.finish()
+        assertEquals(0, trips.berths.first().size)
+    }
+
     // --- exportar ---
 
     private suspend fun RoomTripRepository.exported(format: TripExport, id: Long = 1): Pair<String, List<String>> {
-        val uri = export(id, format)
+        val exported = export(id, format)
+        val uri = exported.uri
         assertTrue(uri, uri.startsWith("content://${app.packageName}.registros/salidas/"))
         val file = File(app.cacheDir, "salidas/${uri.substringAfterLast('/')}")
+        assertEquals(exported.name, file.name)
+        assertEquals("también queda en Descargas", file.readText(), media.target.readText())
+        assertEquals(exported.name, media.row!!.getAsString(MediaColumns.DISPLAY_NAME))
+        assertEquals(format.mimeType, media.row!!.getAsString(MediaColumns.MIME_TYPE))
         return file.name to file.readLines()
     }
 

@@ -59,8 +59,9 @@ class TripPrompts @Inject constructor(
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setContentIntent(open)
                 .addAction(0, advice.accept, answer(advice, accepted = true))
-                .addAction(0, "No", answer(advice, accepted = false))
-                .setDeleteIntent(answer(advice, accepted = false))
+                .addAction(0, advice.reject, answer(advice, accepted = false))
+                // Correr el aviso no puede borrar la salida que empezó sola.
+                .setDeleteIntent(answer(advice, accepted = advice == TripAdvice.STARTED))
                 .build(),
         )
     }
@@ -88,11 +89,10 @@ class TripAnswerReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val advice = TripAdvice.valueOf(intent.getStringExtra(ADVICE)!!)
-        if (!intent.getBooleanExtra(ACCEPTED, false)) return guide.reject()
         val pending = goAsync()
         MainScope().launch {
             try {
-                guide.accept(advice)
+                if (intent.getBooleanExtra(ACCEPTED, false)) guide.accept(advice) else guide.reject(advice)
             } finally {
                 pending?.finish() // null si la llamada no vino del sistema
             }

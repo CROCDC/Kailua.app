@@ -1,7 +1,7 @@
 package app.kailua.feature.trips
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -17,11 +17,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -49,15 +51,22 @@ data class TripsActions(
     val setEngine: (Boolean) -> Unit = {},
     val addNote: (String) -> Unit = {},
     val accept: (TripAdvice) -> Unit = {},
-    val reject: () -> Unit = {},
+    val reject: (TripAdvice) -> Unit = {},
     val open: (tripId: Long) -> Unit = {},
+    val exportGpx: (tripId: Long) -> Unit = {},
+    val delete: (tripId: Long) -> Unit = {},
 )
 
 /** Mientras se puede haber terminado sin querer. */
 private const val RESUMABLE_MS = 30 * 60_000L
 
 @Composable
-fun TripsScreen(state: TripsState, advice: TripAdvice?, actions: TripsActions) = LazyColumn(
+fun TripsScreen(
+    state: TripsState,
+    advice: TripAdvice?,
+    actions: TripsActions,
+    exporting: TripExporting? = null,
+) = LazyColumn(
     modifier = Modifier.padding(horizontal = 16.dp).testTag("salidas"),
     verticalArrangement = Arrangement.spacedBy(12.dp),
 ) {
@@ -71,9 +80,9 @@ fun TripsScreen(state: TripsState, advice: TripAdvice?, actions: TripsActions) =
         }
         if (state.finished.isEmpty()) item { Text("Acá quedan tus salidas: la traza, las velas, el viento y los tiempos.") }
     } else {
-        item { CurrentTripControls(current, state, actions) }
+        item { CurrentTripControls(current, state, actions, exporting) }
     }
-    items(state.finished, key = { it.trip.id }) { TripCard(it, onClick = { actions.open(it.trip.id) }) }
+    items(state.finished, key = { it.trip.id }) { TripCard(it, actions, exporting) }
 }
 
 @Composable
@@ -84,12 +93,12 @@ private fun Advice(advice: TripAdvice, actions: TripsActions) = Column(
     Text(advice.question, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BigButton(advice.accept, selected = true, Modifier.weight(1f)) { actions.accept(advice) }
-        BigButton("No", selected = false, Modifier.weight(1f), actions.reject)
+        BigButton(advice.reject, selected = false, Modifier.weight(1f)) { actions.reject(advice) }
     }
 }
 
 @Composable
-private fun CurrentTripControls(current: CurrentTrip, state: TripsState, actions: TripsActions) =
+private fun CurrentTripControls(current: CurrentTrip, state: TripsState, actions: TripsActions, exporting: TripExporting?) =
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val rig = current.rig
         val lastMs = current.last?.atMs ?: current.trip.startedMs
@@ -110,6 +119,7 @@ private fun CurrentTripControls(current: CurrentTrip, state: TripsState, actions
         SailChoice(rig.sails, state.headsails, actions.setSails)
         NoteEditor(actions.addNote)
         FinishButton(actions.finish)
+        TripButtons(current.trip.id, actions, exporting)
         HorizontalDivider()
     }
 
@@ -195,8 +205,12 @@ private fun FinishButton(onFinish: () -> Unit) =
     BigButton("Terminar salida", selected = false, Modifier.fillMaxWidth(), onFinish)
 
 @Composable
-private fun TripCard(summary: TripSummary, onClick: () -> Unit) =
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp)) {
+private fun TripCard(summary: TripSummary, actions: TripsActions, exporting: TripExporting?) = OutlinedCard(
+    onClick = { actions.open(summary.trip.id) },
+    modifier = Modifier.fillMaxWidth(),
+    border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
+) {
+    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(startText(summary.trip.startedMs), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(listOfNotNull(
             "${decimal(summary.miles)} mn",
@@ -204,4 +218,20 @@ private fun TripCard(summary: TripSummary, onClick: () -> Unit) =
             "a vela ${duration(summary.sailingMs)}".takeIf { summary.sailingMs > 0 },
             "SIMULADA".takeIf { summary.trip.source != DataSource.LIVE },
         ).joinToString(" · "))
+        TripButtons(summary.trip.id, actions, exporting)
+    }
+}
+
+/** Lo que se puede hacer con una salida, en curso o terminada. */
+@Composable
+private fun TripButtons(tripId: Long, actions: TripsActions, exporting: TripExporting?) =
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        var asking by remember { mutableStateOf(false) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BigButton("Ver", selected = true, Modifier.weight(1f)) { actions.open(tripId) }
+            BigButton("GPX", selected = false, Modifier.weight(1f)) { actions.exportGpx(tripId) }
+            BigButton("Borrar", selected = false, Modifier.weight(1f)) { asking = true }
+        }
+        if (exporting?.tripId == tripId) Text(exporting.message)
+        if (asking) DeleteTripDialog(onDelete = { actions.delete(tripId) }, onDismiss = { asking = false })
     }

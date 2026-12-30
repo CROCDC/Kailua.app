@@ -102,8 +102,6 @@ class NmeaParserTest {
     fun `lo que no se usa pasa sin interpretar`() {
         assertEquals(OtherSentence("MDA"), sentence(signed("WIMDA,29.8,I,1.010,B,28.4,C,,,,,,,45.0,T,,M,12.0,N,6.2,M")))
         assertEquals(OtherSentence("GGA"), sentence(signed("GNGGA,150000.00,,,,,0,00,99.99,,,,,,")))
-        val ais = "AIVDM,1,1,,A,15M67F0000G?ufbE`FepT@3n00Sa,0"
-        assertEquals(OtherSentence("VDM"), sentence("!$ais*%02X".format(NmeaParser.checksum(ais))))
     }
 
     @Test

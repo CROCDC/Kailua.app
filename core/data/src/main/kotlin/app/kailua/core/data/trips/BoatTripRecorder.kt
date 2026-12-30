@@ -8,6 +8,7 @@ import app.kailua.core.domain.BoatSource
 import app.kailua.core.domain.Measurement
 import app.kailua.core.domain.logs.AppLog
 import app.kailua.core.domain.normalize180
+import app.kailua.core.domain.trips.RecentTrack
 import app.kailua.core.domain.trips.Sample
 import app.kailua.core.domain.trips.TripRecorder
 import app.kailua.core.domain.trips.TripRepository
@@ -20,6 +21,7 @@ internal class BoatTripRecorder @Inject constructor(
     private val trips: TripRepository,
     private val clock: TripClock,
     private val monotonic: MonotonicClock,
+    private val recent: RecentTrack,
     private val log: AppLog,
 ) : TripRecorder {
     private var failing = false
@@ -37,7 +39,12 @@ internal class BoatTripRecorder @Inject constructor(
     }
 
     private suspend fun record() {
-        val trip = dao.current() ?: return
+        val session = boat.session.value
+        val trip = dao.current()
+        if (trip == null) {
+            session.sample(clock.nowMs()).takeUnless { it.isEmpty() }?.let { recent.add(session.source, it) }
+            return
+        }
         val lastMs = dao.lastSample(trip.id)?.atMs ?: trip.startedMs
         clock.continueAfter(lastMs)
         val nowMs = clock.nowMs()
@@ -45,11 +52,10 @@ internal class BoatTripRecorder @Inject constructor(
             trips.finish()
             return
         }
-        val session = boat.session.value
         // Lo simulado no se mezcla con lo navegado, ni al revés.
         if (session.source.name != trip.source) return
         val sample = session.sample(nowMs)
-        if (sample != Sample(nowMs)) dao.insert(sample.toRow(trip.id))
+        if (!sample.isEmpty()) dao.insert(sample.toRow(trip.id))
     }
 
     private fun BoatSession.sample(atMs: Long): Sample {
@@ -63,6 +69,8 @@ internal class BoatTripRecorder @Inject constructor(
             awsKnots = boat.aws.fresh(),
         )
     }
+
+    private fun Sample.isEmpty() = this == Sample(atMs)
 
     companion object {
         /** Tanto tiempo sin datos es que se olvidó de terminarla. */

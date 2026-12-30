@@ -33,7 +33,7 @@ object NmeaParser {
 
         val fields = body.split(',')
         val type = fields.first().takeLast(3)
-        val parsed = if (sentence[0] == '!') null else interpret(type, fields.drop(1))
+        val parsed = if (sentence[0] == '!') AisParser.parse(type, fields.drop(1)) else interpret(type, fields.drop(1))
         return ParseResult.Valid(parsed ?: OtherSentence(type))
     }
 

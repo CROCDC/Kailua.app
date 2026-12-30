@@ -40,7 +40,23 @@ data class Atmosphere(
     override val type: String get() = "XDR"
 }
 
-/** Frase sana que la app no interpreta: AIS, satélites, `MDA`, `MWV` sin validez. */
+/**
+ * `VDM`, lo que el AIS escuchó de otro, o `VDO`, lo propio. Solo lo que sirve para saber si anda.
+ *
+ * @property mmsi quién lo emitió.
+ * @property position null si el mensaje no es de posición, o si el barco no la tenía.
+ * @property channel el canal de radio, `A` o `B`. En un `VDO` es null si no salió por radio.
+ */
+data class AisReport(
+    val own: Boolean,
+    val mmsi: Int,
+    val position: GeoPoint?,
+    val channel: String?,
+) : NmeaSentence {
+    override val type: String get() = if (own) "VDO" else "VDM"
+}
+
+/** Frase sana que la app no interpreta: satélites, `MDA`, `MWV` sin validez. */
 data class OtherSentence(override val type: String) : NmeaSentence
 
 /** Grados decimales; sur y oeste negativos. */

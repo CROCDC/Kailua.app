@@ -14,12 +14,14 @@ import app.kailua.core.domain.panel.PanelSize
 import app.kailua.core.domain.settings.Settings
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.domain.trips.CurrentTrip
+import app.kailua.core.domain.trips.ExportedTrip
 import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.trips.TripExport
 import app.kailua.core.domain.trips.TripRecord
 import app.kailua.core.domain.trips.TripRepository
 import app.kailua.core.domain.trips.TripSummary
 import app.kailua.core.domain.update.Release
+import app.kailua.core.nmea.GeoPoint
 import app.kailua.core.domain.update.UpdateProgress
 import app.kailua.core.domain.update.Updater
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,13 +70,21 @@ class FakeUpdater : Updater {
 class FakeTripRepository : TripRepository {
     override val current = MutableStateFlow<CurrentTrip?>(null)
     override val finished = MutableStateFlow(emptyList<TripSummary>())
+    override val berths = MutableStateFlow(emptyList<GeoPoint>())
     val records = mutableMapOf<Long, TripRecord>()
     val calls = CopyOnWriteArrayList<String>()
 
     @Volatile
     var fails = false
 
-    override suspend fun start() { calls += "empezar" }
+    /** Como un disco lleno. */
+    @Volatile
+    var broken = false
+
+    override suspend fun start(agoMs: Long) {
+        check(!broken) { "falla pedida" }
+        calls += if (agoMs == 0L) "empezar" else "empezar hace ${agoMs / 1000} s"
+    }
     override suspend fun finish() { calls += "terminar" }
     override suspend fun resumeLast() { calls += "seguir" }
     override suspend fun setSails(sails: Sails) { calls += sails.label }
@@ -82,9 +92,9 @@ class FakeTripRepository : TripRepository {
     override suspend fun addNote(text: String) { calls += "nota $text" }
     override suspend fun load(tripId: Long): TripRecord? = records[tripId]
     override suspend fun delete(tripId: Long) { calls += "borrar $tripId" }
-    override suspend fun export(tripId: Long, format: TripExport): String {
+    override suspend fun export(tripId: Long, format: TripExport): ExportedTrip {
         if (fails) throw IOException("falla pedida")
-        return "content://salidas/$tripId.${format.name}"
+        return ExportedTrip("$tripId.${format.name}", "content://salidas/$tripId.${format.name}", format.mimeType)
     }
 }
 

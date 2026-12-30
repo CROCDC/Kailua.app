@@ -18,9 +18,12 @@ data class CurrentTrip(
 
 data class TripRecord(val trip: Trip, val samples: List<Sample>, val events: List<TripEvent>)
 
-enum class TripExport(val label: String) {
-    GPX("Traza GPX"), SAMPLES("Muestras CSV"), POLAR("Tramos CSV")
+enum class TripExport(val label: String, val mimeType: String) {
+    GPX("Traza GPX", "application/gpx+xml"), SAMPLES("Muestras CSV", "text/csv"), POLAR("Tramos CSV", "text/csv")
 }
+
+/** @property uri con la que otra app puede leerlo. */
+data class ExportedTrip(val name: String, val uri: String, val mimeType: String)
 
 /** Las salidas guardadas. A lo sumo una está en curso, aunque la app se cierre. */
 interface TripRepository {
@@ -29,8 +32,15 @@ interface TripRepository {
     /** Las terminadas, de la más nueva a la más vieja. */
     val finished: Flow<List<TripSummary>>
 
-    /** No hace nada si ya hay una en curso. */
-    suspend fun start()
+    /** Las amarras aprendidas de las salidas terminadas: ver [berths]. */
+    val berths: Flow<List<GeoPoint>>
+
+    /**
+     * No hace nada si ya hay una en curso.
+     *
+     * @param agoMs hace cuánto empezó de verdad. Lo navegado desde entonces entra en la salida.
+     */
+    suspend fun start(agoMs: Long = 0)
     suspend fun finish()
 
     /** Sigue la última que se terminó, por si fue sin querer. */
@@ -44,9 +54,9 @@ interface TripRepository {
     suspend fun load(tripId: Long): TripRecord?
     suspend fun delete(tripId: Long)
 
-    /** Prepara el archivo y da la URI con la que otra app puede leerlo. */
+    /** Deja el archivo en Descargas, y listo para compartir. */
     @Throws(IOException::class)
-    suspend fun export(tripId: Long, format: TripExport): String
+    suspend fun export(tripId: Long, format: TripExport): ExportedTrip
 }
 
 /** Graba la salida en curso, una muestra por segundo, mientras dure la llamada. */

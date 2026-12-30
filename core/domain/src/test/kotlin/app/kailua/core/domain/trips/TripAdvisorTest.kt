@@ -25,9 +25,10 @@ class TripAdvisorTest {
         trip: CurrentTrip? = null,
         position: GeoPoint? = mooring,
         wind: TrueWind? = breeze,
+        berths: List<GeoPoint> = emptyList(),
     ): TripAdvice? {
         repeat(seconds) {
-            advisor = advisor.next(Situation(second++ * 1000L, position, sog, wind, trip))
+            advisor = advisor.next(Situation(second++ * 1000L, position, sog, wind, trip, berths))
         }
         return advisor.advice
     }
@@ -45,7 +46,7 @@ class TripAdvisorTest {
     @Test
     fun `un no vale hasta que vuelva a frenar`() {
         pass(61, sog = 3.0)
-        advisor = advisor.reject()
+        advisor = advisor.answered()
         assertNull(pass(3600, sog = 3.0))
         pass(1, sog = 0.0)
         assertEquals(TripAdvice.START, pass(61, sog = 3.0))
@@ -79,7 +80,7 @@ class TripAdvisorTest {
         assertEquals(TripAdvice.ENGINE, pass(1, sog = 5.0, sailing, river, close))
         assertNull(pass(1, sog = 5.0, sailing, river))
         assertEquals(TripAdvice.ENGINE, pass(61, sog = 5.0, sailing, river, calm))
-        advisor = advisor.reject()
+        advisor = advisor.answered()
         assertNull(pass(600, sog = 5.0, sailing, river, calm))
     }
 
