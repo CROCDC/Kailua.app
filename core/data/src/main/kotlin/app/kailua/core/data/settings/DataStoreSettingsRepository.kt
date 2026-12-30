@@ -9,6 +9,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.kailua.core.domain.settings.Settings
 import app.kailua.core.domain.settings.SettingsRepository
+import app.kailua.core.domain.trips.Mainsail
+import app.kailua.core.domain.trips.Sails
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -20,6 +22,7 @@ internal class DataStoreSettingsRepository @Inject constructor(
 
     override val settings: Flow<Settings> = store.data.map { saved ->
         val default = Settings()
+        val headsails = saved[HEADSAILS]?.lines()?.filter(String::isNotEmpty) ?: default.headsails
         Settings(
             host = saved[HOST] ?: default.host,
             port = saved[PORT] ?: default.port,
@@ -27,7 +30,11 @@ internal class DataStoreSettingsRepository @Inject constructor(
             alignmentDeg = saved[ALIGNMENT] ?: default.alignmentDeg,
             night = saved[NIGHT] ?: default.night,
             fullBrightness = saved[FULL_BRIGHTNESS] ?: default.fullBrightness,
-            headsails = saved[HEADSAILS]?.lines()?.filter(String::isNotEmpty) ?: default.headsails,
+            headsails = headsails,
+            usualSails = Sails(
+                mainsail = saved[USUAL_MAINSAIL]?.let(Mainsail::valueOf) ?: default.usualSails.mainsail,
+                headsail = saved[USUAL_HEADSAIL]?.takeIf { it in headsails }, // si ya no está a bordo, ninguna
+            ),
         )
     }.distinctUntilChanged()
 
@@ -58,6 +65,13 @@ internal class DataStoreSettingsRepository @Inject constructor(
         store.edit { it[HEADSAILS] = names.joinToString("\n") }
     }
 
+    override suspend fun setUsualSails(sails: Sails) {
+        store.edit {
+            it[USUAL_MAINSAIL] = sails.mainsail.name
+            it[USUAL_HEADSAIL] = sails.headsail.orEmpty()
+        }
+    }
+
     private companion object {
         val HOST = stringPreferencesKey("host")
         val PORT = intPreferencesKey("port")
@@ -66,5 +80,7 @@ internal class DataStoreSettingsRepository @Inject constructor(
         val NIGHT = booleanPreferencesKey("night")
         val FULL_BRIGHTNESS = booleanPreferencesKey("full_brightness")
         val HEADSAILS = stringPreferencesKey("headsails")
+        val USUAL_MAINSAIL = stringPreferencesKey("usual_mainsail")
+        val USUAL_HEADSAIL = stringPreferencesKey("usual_headsail")
     }
 }

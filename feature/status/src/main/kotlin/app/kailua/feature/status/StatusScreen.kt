@@ -33,6 +33,7 @@ import app.kailua.core.ui.bearing
 import app.kailua.core.ui.color
 import app.kailua.core.ui.coordinates
 import app.kailua.core.ui.decimal
+import app.kailua.core.ui.duration
 import app.kailua.core.ui.knots
 import app.kailua.core.ui.linkHint
 import app.kailua.core.ui.linkTitle
@@ -138,7 +139,7 @@ private fun AisCard(session: BoatSession) = Card("AIS") {
     val last = ais.lastTransmission
     when {
         last != null -> {
-            Text("Última: hace ${age(session.nowMs - last.atMs)}, canal ${last.channel}")
+            Text("Última: hace ${duration(session.nowMs - last.atMs)}, canal ${last.channel}")
             Text(coordinates(last.position), style = MaterialTheme.typography.titleMedium)
         }
         ais.ownReports > 0 -> Text("El AIS informó tu posición ${times(ais.ownReports)}, pero sin decir que haya salido por radio.")
@@ -157,8 +158,6 @@ private fun Figure(label: String, value: String) = Row(
 }
 
 private fun times(count: Int) = if (count == 1) "1 vez" else "$count veces"
-
-private fun age(ms: Long): String = if (ms < 120_000) "${ms / 1000} s" else "${ms / 60_000} min"
 
 @Composable
 private fun DiagnosticsCard(session: BoatSession) = Card("Qué llega") {

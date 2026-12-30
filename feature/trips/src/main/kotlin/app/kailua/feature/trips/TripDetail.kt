@@ -32,12 +32,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.kailua.core.domain.DataSource
+import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.trips.SteadyLeg
 import app.kailua.core.domain.trips.TripAnalysis
 import app.kailua.core.domain.trips.TripEvent
 import app.kailua.core.domain.trips.TripExport
 import app.kailua.core.ui.NO_DATA
+import app.kailua.core.ui.SailChoice
 import app.kailua.core.ui.decimal
+import app.kailua.core.ui.duration
 import app.kailua.core.ui.knots
 import app.kailua.core.ui.sideAngle
 import app.kailua.core.ui.stale
@@ -46,6 +49,8 @@ import app.kailua.core.ui.stale
 internal fun TripDetail(
     trip: OpenTrip,
     message: String?,
+    headsails: List<String>,
+    onCorrectSails: (Sails) -> Unit,
     onClose: () -> Unit,
     onExport: (TripExport) -> Unit,
     onDelete: () -> Unit,
@@ -65,6 +70,7 @@ internal fun TripDetail(
     Track(analysis)
     Summary(analysis)
     Section("Llevármela") { Exports(message, onExport) }
+    if (record.trip.endedMs != null) Section("Velas") { SailCorrection(record.events, headsails, onCorrectSails) }
     if (record.events.isNotEmpty()) Section("Lo que pasó") { record.events.forEach { Text("${hour(it.atMs)}  ${it.text()}") } }
     Section("Tramos estables") {
         if (analysis.legs.isEmpty()) {
@@ -76,6 +82,25 @@ internal fun TripDetail(
     var asking by remember { mutableStateOf(false) }
     OutlinedButton(onClick = { asking = true }) { Text("Borrar la salida") }
     if (asking) DeleteTripDialog(onDelete, onDismiss = { asking = false })
+}
+
+/** Para la que se navegó sin marcarlas, o con las equivocadas. */
+@Composable
+private fun SailCorrection(events: List<TripEvent>, headsails: List<String>, onCorrect: (Sails) -> Unit) {
+    val marked = events.filterIsInstance<TripEvent.SailsChanged>()
+    var chosen by remember(events) { mutableStateOf<Sails?>(null) }
+    val sails = chosen
+    if (sails == null) {
+        Text(marked.map { it.sails.label }.distinct().joinToString(", después ").ifEmpty { "No se marcó ninguna." })
+        OutlinedButton(onClick = { chosen = marked.lastOrNull()?.sails ?: Sails() }) { Text("Corregir las velas") }
+        return
+    }
+    SailChoice(sails, headsails) { chosen = it }
+    Text("Quedan para toda la salida" + if (marked.size > 1) ", en lugar de los ${marked.size} cambios marcados." else ".")
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { onCorrect(sails) }) { Text("Guardar velas") }
+        OutlinedButton(onClick = { chosen = null }) { Text("Cancelar") }
+    }
 }
 
 @Composable

@@ -34,4 +34,12 @@ class FormatTest {
         assertEquals("34° 40,500' S  57° 55,250' O", coordinates(GeoPoint(-34.675, -57.9208333)))
         assertEquals("35° 00,000' N  0° 30,000' E", coordinates(GeoPoint(34.9999999, 0.5)))
     }
+
+    @Test
+    fun `las duraciones se leen`() {
+        assertEquals(
+            listOf("0 s", "59 s", "1 min", "59 min", "1 h 00 min", "26 h 05 min"),
+            listOf(-5L, 59L, 60L, 3599L, 3600L, 93_900L).map { duration(it * 1000) },
+        )
+    }
 }

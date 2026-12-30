@@ -14,13 +14,3 @@ private fun DateTimeFormatter.of(ms: Long) = format(Instant.ofEpochMilli(ms).atZ
 internal fun startText(ms: Long): String = START.of(ms).replaceFirstChar { it.uppercase(SPANISH) }
 
 internal fun hour(ms: Long): String = HOUR.of(ms)
-
-internal fun duration(ms: Long): String {
-    val seconds = ms.coerceAtLeast(0) / 1000
-    val minutes = seconds / 60
-    return when {
-        minutes >= 60 -> "${minutes / 60} h ${"%02d".format(minutes % 60)} min"
-        minutes > 0 -> "$minutes min"
-        else -> "$seconds s"
-    }
-}

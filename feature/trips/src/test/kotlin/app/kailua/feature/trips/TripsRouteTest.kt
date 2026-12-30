@@ -190,7 +190,7 @@ class TripsRouteTest {
             val (label, value) = line.replaceFirst(Regex("(?=\\d)"), "|").split("|")
             compose.onNode(hasText(label) and hasText(value)).assertExists()
         }
-        compose.onNodeWithText("Mayor y Génova 1", substring = false).assertDoesNotExist()
+        compose.onNodeWithText("Mayor y Génova 1", substring = false).assertExists()
         compose.onNodeWithText("«delfines»", substring = true).assertExists()
         compose.onNodeWithText("Motor apagado", substring = true).assertExists()
         assertEquals(2, compose.onAllNodesWithText("a 58° estribor", substring = true).fetchSemanticsNodes().size)
@@ -260,6 +260,34 @@ class TripsRouteTest {
         compose.onNodeWithText("Borrarla").performClick()
         compose.waitForIdle()
         assertEquals(listOf("borrar 1"), trips.calls)
+    }
+
+    @Test
+    fun `las velas de una salida vieja se corrigen desde el detalle`() {
+        trips.records[7] = record()
+        trips.finished.value = listOf(TripSummary(record().trip))
+        start()
+        waitForText("Ver")
+        tap("Ver")
+        waitForText("Corregir las velas")
+        tap("Corregir las velas")
+        compose.onNodeWithText("Mayor").assertIsSelected()
+        tap("Cancelar")
+        tap("Corregir las velas")
+        tap("Génova 2")
+        compose.onNodeWithText("Quedan para toda la salida.").assertExists()
+        tap("Guardar velas")
+        waitForText("Mayor y Génova 2")
+        assertEquals(listOf("corregir 7: Mayor y Génova 2"), trips.calls)
+
+        val twice = listOf(TripEvent.SailsChanged(1, Sails(Mainsail.FULL)), TripEvent.SailsChanged(2, Sails(Mainsail.REEF_1)))
+        trips.records[7] = record().copy(events = twice)
+        tap("Volver")
+        waitForText("Ver")
+        tap("Ver")
+        waitForText("Mayor, después 1 rizo")
+        tap("Corregir las velas")
+        compose.onNodeWithText("en lugar de los 2 cambios marcados", substring = true).assertExists()
     }
 
     @Test

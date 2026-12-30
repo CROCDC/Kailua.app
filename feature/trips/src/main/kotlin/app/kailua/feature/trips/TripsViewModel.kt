@@ -90,10 +90,19 @@ class TripsViewModel @Inject constructor(
 
     fun open(tripId: Long) {
         _open.value = OpenTrip(tripId)
+        viewModelScope.launch { analyze(tripId) }
+    }
+
+    private suspend fun analyze(tripId: Long) {
+        val alignment = appSettings.first().alignmentDeg
+        val analysis = withContext(Dispatchers.Default) { trips.load(tripId)?.let { TripAnalysis(it, alignment) } }
+        _open.update { if (it?.id == tripId) analysis?.let { ready -> it.copy(analysis = ready) } else it }
+    }
+
+    fun correctSails(tripId: Long, sails: Sails) {
         viewModelScope.launch {
-            val alignment = appSettings.first().alignmentDeg
-            val analysis = withContext(Dispatchers.Default) { trips.load(tripId)?.let { TripAnalysis(it, alignment) } }
-            _open.update { if (it?.id == tripId) analysis?.let { ready -> it.copy(analysis = ready) } else it }
+            trips.correctSails(tripId, sails)
+            analyze(tripId)
         }
     }
 

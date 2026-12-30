@@ -60,6 +60,12 @@ terminar. De una conocida, la salida empieza sola al alejarse más de media mill
 desde que se soltó; termina sola a los diez minutos de volver y quedarse quieto. De un lugar que no
 conoce, pregunta. No hay ninguna posición escrita en el código.
 
+Cada salida empieza con las velas de siempre, elegidas en Ajustes, y se cambian ahí con un toque. Si se
+marcaron mal, se corrigen después desde el detalle.
+
+El aviso fijo del servicio (`BoatNotification`) muestra los datos del barco con cualquier app y con la
+pantalla bloqueada. Un dato vencido tampoco se muestra ahí.
+
 Del AIS solo se mira si anda, en Estado: cuántos barcos escuchó y cuántas veces emitió. Un `VDO` cuenta
 como emisión si trae canal de radio; sin canal es solo la posición que el equipo informa por el cable.
 

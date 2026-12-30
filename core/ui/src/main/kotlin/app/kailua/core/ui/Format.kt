@@ -34,6 +34,17 @@ fun side(degrees: Double): Side {
 fun sideAngle(degrees: Double): String =
     listOfNotNull("${abs(degrees.roundToInt())}°", side(degrees).label?.lowercase()).joinToString(" ")
 
+/** Cuánto duró o hace cuánto fue. */
+fun duration(ms: Long): String {
+    val seconds = ms.coerceAtLeast(0) / 1000
+    val minutes = seconds / 60
+    return when {
+        minutes >= 60 -> "${minutes / 60} h ${"%02d".format(minutes % 60)} min"
+        minutes > 0 -> "$minutes min"
+        else -> "$seconds s"
+    }
+}
+
 fun coordinates(point: GeoPoint): String =
     "${coordinate(point.latitude, 'N', 'S')}  ${coordinate(point.longitude, 'E', 'O')}"
 

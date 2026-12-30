@@ -2,11 +2,16 @@ package app.kailua.feature.settings
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import app.kailua.core.domain.settings.Settings
+import app.kailua.core.domain.trips.Mainsail
+import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.update.CheckForUpdate
 import app.kailua.core.domain.update.InstalledVersion
 import app.kailua.core.domain.update.Release
@@ -55,9 +60,13 @@ class SettingsRouteTest {
         tap("1° a estribor")
         compose.onNodeWithText("10110").performScrollTo().performTextReplacement("2000")
         tap("Guardar gateway")
-        compose.onNodeWithText("Génova 1", substring = true).performScrollTo().performTextReplacement(" Génova 1 \n\nTormentín\nTormentín")
+        compose.onNode(hasText("Génova 1", substring = true) and hasSetTextAction()).performScrollTo().performTextReplacement(" Génova 1 \n\nTormentín\nTormentín")
         tap("Guardar velas")
         compose.waitForIdle()
-        assertEquals(Settings(port = 2000, simulator = true, alignmentDeg = 1.0, night = true, fullBrightness = true, headsails = listOf("Génova 1", "Tormentín")), repository.settings.value)
+        tap("Mayor")
+        compose.waitForIdle()
+        compose.onNode(hasText("Tormentín") and hasClickAction() and !hasSetTextAction()).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(Settings(port = 2000, simulator = true, alignmentDeg = 1.0, night = true, fullBrightness = true, headsails = listOf("Génova 1", "Tormentín"), usualSails = Sails(Mainsail.FULL, "Tormentín")), repository.settings.value)
     }
 }
