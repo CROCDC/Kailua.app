@@ -221,6 +221,7 @@ def prepare(apk):
         return shell("id -u", check=False) == "0"
 
     wait_for("el emulador da acceso de administrador", is_root, 60)
+    wait_for("el emulador tiene WiFi", lambda: "Wifi is connected to" in shell("cmd wifi status", check=False), 90)
     here = "-d 192.168.4.1 -p tcp --dport 10110"
     shell(f"iptables -t nat -A OUTPUT {here} -j DNAT --to-destination 10.0.2.2:{PORT}")
     adb("uninstall", APP, check=False)
@@ -324,6 +325,8 @@ def report(title, error, gateway):
     """Todo lo que hace falta para entender una falla sin tener el emulador a mano."""
     print(f"### {title}\n{type(error).__name__}: {error}")
     print(f"conexiones: {gateway.connections}, archivos: {files()}")
+    for name in sum(files(), []):
+        print(f"--- {name}\n{shell(f'tail -n 8 {LOGS}/{name}', check=False)}")
     print(shell(f"dumpsys activity services {APP}", check=False)[:3000])
     log = adb("logcat", "-d", check=False).splitlines()
     print("\n".join(line for line in log if APP in line or "AndroidRuntime" in line)[-6000:])

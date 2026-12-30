@@ -84,7 +84,7 @@ def updates(gateway, github):
     open_app()
     wait_for("se conectó al barco", lambda: gateway.connections == 1, 60)
     tap("Actualizar")
-    wait_for("pide permiso para instalar", lambda: "ManageExternalSources" in shell("dumpsys activity activities"), 30)
+    wait_for("pide permiso para instalar", lambda: "ExternalSources" in shell("dumpsys activity activities"), 30)
     before = shell(f"pidof {APP}")
     shell(f"appops set {APP} REQUEST_INSTALL_PACKAGES allow")  # «Permitir de esta fuente»
     shell("input keyevent BACK")
