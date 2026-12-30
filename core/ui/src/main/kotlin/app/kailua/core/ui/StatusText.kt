@@ -1,15 +1,30 @@
-package app.kailua.feature.status
+package app.kailua.core.ui
 
 import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.LinkStatus
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import app.kailua.core.domain.AnemometerStatus
 import app.kailua.core.domain.DataSource
 
-internal enum class Level { GOOD, PARTIAL, BAD, UNKNOWN }
+/** Cómo está un equipo: elige el color. */
+enum class Level { GOOD, PARTIAL, BAD, UNKNOWN }
 
-internal data class AnemometerText(val level: Level, val title: String, val hint: String)
+data class AnemometerText(val level: Level, val title: String, val hint: String)
 
-internal fun BoatSession.linkTitle(): String = when (link) {
+/** El estado del anemómetro ahora mismo, explicado. */
+fun BoatSession.anemometerText(): AnemometerText = diagnostics.anemometer.status(connectedMs, nowMs).text()
+
+@Composable
+fun Level.color(): Color = when (this) {
+    Level.GOOD -> MaterialTheme.colorScheme.good
+    Level.PARTIAL -> MaterialTheme.colorScheme.warning
+    Level.BAD -> MaterialTheme.colorScheme.error
+    Level.UNKNOWN -> MaterialTheme.colorScheme.onSurface
+}
+
+fun BoatSession.linkTitle(): String = when (link) {
     LinkStatus.DISCONNECTED -> "Desconectado"
     LinkStatus.WAITING_WIFI -> "Esperando la WiFi"
     LinkStatus.CONNECTING -> "Conectando…"
@@ -17,14 +32,14 @@ internal fun BoatSession.linkTitle(): String = when (link) {
     LinkStatus.RETRYING -> "Reintentando"
 }
 
-internal fun BoatSession.linkHint(): String? = when {
+fun BoatSession.linkHint(): String? = when {
     link == LinkStatus.WAITING_WIFI -> "Conectá el equipo a la WiFi del KC-2W."
     link == LinkStatus.RETRYING || link == LinkStatus.CONNECTING -> lastDrop?.let { "Último corte: ${it.label}." }
     recording != null -> "Grabando el registro."
     else -> null
 }
 
-internal fun AnemometerStatus.text(): AnemometerText = when (this) {
+fun AnemometerStatus.text(): AnemometerText = when (this) {
     AnemometerStatus.NO_LINK -> AnemometerText(Level.UNKNOWN, "Sin conexión", "Hace falta estar conectado al gateway.")
     AnemometerStatus.WAITING -> AnemometerText(Level.UNKNOWN, "Escuchando…", "Unos segundos.")
     AnemometerStatus.NO_DATA ->

@@ -1,7 +1,9 @@
 package app.kailua.core.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -9,6 +11,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
+import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.BoatState
 import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.Measurement
@@ -72,5 +76,33 @@ class ComponentsTest {
         }
         compose.waitForIdle()
         assertTrue(night.isNotEmpty() && night.all { it.red > 0.4f && it.green < 0.3f && it.blue < 0.3f })
+    }
+
+    @Test
+    fun `el numero grande ocupa su lugar y respeta las mismas reglas`() {
+        val boat = BoatState(nowMs = 5_000)
+        compose.setContent {
+            KailuaTheme(night = false) {
+                Column(Modifier.size(300.dp)) {
+                    LargeReading("COG", null, boat, Modifier.weight(1f), ::bearing)
+                    LargeReading("SOG", Measurement(5.0, 1_000, DataSource.LIVE), boat, Modifier.weight(1f), ::knots)
+                    LargeReading(
+                        "VMG", Measurement(1.9, 5_000, DataSource.LIVE, Quality.ESTIMATED), boat, Modifier.weight(1f), ::knots,
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("--", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("VMG (est.)", useUnmergedTree = true).assertIsDisplayed()
+        assertNotEquals("4 s sin llegar: atenuado", colorOf("1,9 kn"), colorOf("5,0 kn"))
+    }
+
+    @Test
+    fun `cada nivel tiene su color, y sin conexion no acusa al anemometro`() {
+        val colors = mutableSetOf<Color>()
+        compose.setContent { KailuaTheme(night = false) { Level.entries.forEach { colors += it.color() } } }
+        compose.waitForIdle()
+        assertEquals(Level.entries.size, colors.size)
+        assertEquals(Level.UNKNOWN, BoatSession().anemometerText().level)
     }
 }

@@ -21,6 +21,10 @@ val ColorScheme.stale: Color get() = if (isNight) Color(0xFF7A1F16) else Color(0
 val ColorScheme.good: Color get() = if (isNight) onBackground else Color(0xFF1B5E20)
 val ColorScheme.warning: Color get() = if (isNight) onBackground else Color(0xFF8A4B00)
 
+/** Las bandas. De noche no hay verde: la rosa las distingue también por el trazo. */
+val ColorScheme.port: Color get() = if (isNight) onBackground else Color(0xFFC62828)
+val ColorScheme.starboard: Color get() = if (isNight) stale else Color(0xFF1B7A2B)
+
 private val Day = lightColorScheme(
     primary = Color.Black,
     onPrimary = Color.White,

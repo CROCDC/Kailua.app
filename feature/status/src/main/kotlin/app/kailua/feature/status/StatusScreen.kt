@@ -26,13 +26,15 @@ import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.LinkStatus
 import app.kailua.core.domain.BoatState
 import app.kailua.core.ui.ReadingRow
+import app.kailua.core.ui.anemometerText
 import app.kailua.core.ui.bearing
+import app.kailua.core.ui.color
 import app.kailua.core.ui.coordinates
 import app.kailua.core.ui.decimal
-import app.kailua.core.ui.good
 import app.kailua.core.ui.knots
+import app.kailua.core.ui.linkHint
+import app.kailua.core.ui.linkTitle
 import app.kailua.core.ui.sideAngle
-import app.kailua.core.ui.warning
 import java.time.format.DateTimeFormatter
 
 @Composable
@@ -74,13 +76,8 @@ private fun LinkCard(session: BoatSession, onConnect: () -> Unit, onDisconnect: 
 @Composable
 private fun AnemometerCard(session: BoatSession) {
     val check = session.diagnostics.anemometer
-    val text = check.status(session.connectedMs, session.nowMs).text()
-    val color = when (text.level) {
-        Level.GOOD -> MaterialTheme.colorScheme.good
-        Level.PARTIAL -> MaterialTheme.colorScheme.warning
-        Level.BAD -> MaterialTheme.colorScheme.error
-        Level.UNKNOWN -> MaterialTheme.colorScheme.onSurface
-    }
+    val text = session.anemometerText()
+    val color = text.level.color()
     Card("Anemómetro", color) {
         Text(text.title, color = color, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(text.hint)

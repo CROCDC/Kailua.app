@@ -119,12 +119,13 @@ class AppIntegrationTest {
         val running = runRequestedService()
         val client = gateway.awaitClient()
         client.sendLines(WIND, FIX)
-        waitForText("12,1 kn")
-        waitForText("Grabando el registro.")
+        waitForText("45° estribor")
+        waitForText("Conectado al gateway · Grabando")
         assertNotNull(shadowOf(running.get()).lastForegroundNotification)
         assertTrue("sigue con la pantalla apagada", ShadowPowerManager.getLatestWakeLock().isHeld)
         assertEquals("si el sistema lo mata, vuelve", Service.START_STICKY, running.get().onStartCommand(null, 0, 2))
 
+        compose.onNodeWithText("Estado").performClick()
         compose.onNodeWithText("Desconectar").performClick()
         assertNotNull(shadowOf(app).nextStoppedService)
         running.destroy()
@@ -200,7 +201,7 @@ class AppIntegrationTest {
         compose.onNodeWithText("Ajustes").performClick()
         waitForText("Simulador")
         compose.onNodeWithText("Simulador").performScrollTo().performClick()
-        listOf("Ajustes", "Registro", "Estado").forEach {
+        listOf("Ajustes", "Registro", "Viento", "Estado").forEach {
             compose.onNodeWithText(it).performClick()
             waitForText("SIMULADO")
         }

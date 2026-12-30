@@ -68,8 +68,8 @@ class AppOnDeviceTest {
         find("Ajustes").click()
         scrollTo("Simulador").click()
         find("SIMULADO")
-        find("Estado").click()
-        scrollTo("Velocidad (est.)")
+        find("Viento").click()
+        find("Viento real (est.)")
 
         device.pressHome()
         assertTrue(device.wait(Until.gone(By.text("Registro")), 10_000))

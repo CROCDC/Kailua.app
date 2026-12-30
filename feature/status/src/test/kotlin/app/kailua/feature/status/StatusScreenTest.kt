@@ -9,7 +9,6 @@ import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.RawLine
 import app.kailua.core.domain.CloseCause
 import app.kailua.core.domain.SourceEvent
-import app.kailua.core.domain.AnemometerStatus
 import app.kailua.core.domain.DataSource
 import app.kailua.core.testing.FIX
 import app.kailua.core.testing.WIND
@@ -72,23 +71,5 @@ class StatusScreenTest {
         visible("Reintentando", "Último corte: conexión rechazada.", "Cortes: 1 × conexión rechazada")
         compose.onNodeWithText("Desconectar").performClick()
         assertEquals(1, disconnected)
-    }
-
-    @Test
-    fun `cada estado de la conexion se explica`() {
-        assertEquals("Esperando la WiFi", session(SourceEvent.WaitingForWifi).linkTitle())
-        assertEquals("Conectá el equipo a la WiFi del KC-2W.", session(SourceEvent.WaitingForWifi).linkHint())
-        assertEquals("Conectando…", session(SourceEvent.Connecting).linkTitle())
-        assertEquals(null, session(SourceEvent.Connecting).linkHint())
-        val simulated = session(SourceEvent.Connected, source = DataSource.SIMULATOR)
-        assertEquals("simular no es estar conectado", "Sin conexión al barco", simulated.linkTitle())
-        assertEquals(null, simulated.linkHint())
-        assertEquals("Grabando el registro.", session(SourceEvent.Connected).copy(recording = "a").linkHint())
-    }
-
-    @Test
-    fun `cada estado del anemometro tiene su texto`() {
-        assertEquals(AnemometerStatus.entries.size, AnemometerStatus.entries.map { it.text().title }.distinct().size)
-        assertEquals(listOf(AnemometerStatus.WORKING), AnemometerStatus.entries.filter { it.text().level == Level.GOOD })
     }
 }

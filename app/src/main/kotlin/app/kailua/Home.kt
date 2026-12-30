@@ -19,12 +19,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.kailua.core.domain.DataSource
 import app.kailua.core.ui.SimulatedBanner
+import app.kailua.feature.instruments.InstrumentsRoute
 import app.kailua.feature.logs.LogsRoute
 import app.kailua.feature.settings.SettingsRoute
 import app.kailua.feature.status.StatusRoute
 
 /** Los módulos de la app. Sumar uno es agregar su entrada acá. */
 private enum class Destination(val title: String, val content: @Composable () -> Unit) {
+    INSTRUMENTS("Viento", { InstrumentsRoute() }),
     STATUS("Estado", { StatusRoute() }),
     LOGS("Registro", { LogsRoute() }),
     SETTINGS("Ajustes", { SettingsRoute() }),
@@ -33,7 +35,7 @@ private enum class Destination(val title: String, val content: @Composable () ->
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Home(source: DataSource) = Surface(Modifier.fillMaxSize()) {
-    var current by rememberSaveable { mutableStateOf(Destination.STATUS) }
+    var current by rememberSaveable { mutableStateOf(Destination.INSTRUMENTS) }
     Column(Modifier.safeDrawingPadding()) {
         SimulatedBanner(source) // arriba de todo y en todas las pantallas
         PrimaryTabRow(selectedTabIndex = current.ordinal) {
