@@ -156,11 +156,7 @@ jobs:
             gh release create ultima --prerelease --title "Kailua, última versión" --notes "" --target "$GITHUB_SHA"
           gh release upload ultima "$APK" --clobber
           gh release edit ultima --notes "Build $GITHUB_RUN_NUMBER, commit $GITHUB_SHA. Se instala encima de la anterior, sin perder datos."
-          # Recién con la nueva arriba se borran las anteriores. Las posteriores no: dos builds
-          # seguidos pueden terminar en cualquier orden.
-          for asset in $(gh release view ultima --json assets -q '.assets[].name'); do
-            build=$(echo "$asset" | sed -nE 's/^kailua-([0-9]+)\.apk$/\1/p')
-            if [ -n "$build" ] && [ "$build" -lt "$GITHUB_RUN_NUMBER" ]; then
-              gh release delete-asset ultima "$asset" --yes
-            fi
-          done
+          # Quedan las tres más nuevas: una app abierta de antes puede estar por bajar la anterior.
+          gh release view ultima --json assets -q '.assets[].name' |
+            sed -nE 's/^kailua-([0-9]+)\.apk$/\1/p' | sort -n | head -n -3 |
+            while read -r build; do gh release delete-asset ultima "kailua-$build.apk" --yes; done
