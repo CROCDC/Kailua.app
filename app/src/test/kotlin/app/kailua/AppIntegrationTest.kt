@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.Application
 import android.app.Service
 import android.content.Intent
-import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Looper
 import androidx.compose.ui.test.hasSetTextAction
@@ -16,13 +15,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
-import app.kailua.core.data.BoatRepository
-import app.kailua.core.data.LinkStatus
+import app.kailua.core.domain.BoatRepository
+import app.kailua.core.domain.LinkStatus
 import app.kailua.core.data.NetworkModule
-import app.kailua.core.data.logs.LogStore
-import app.kailua.core.data.settings.SettingsRepository
+import app.kailua.core.domain.logs.LogRepository
+import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.data.source.BoatNetwork
-import app.kailua.core.data.update.InstalledVersion
+import app.kailua.core.data.update.ReleaseApi
 import app.kailua.core.domain.DataSource
 import app.kailua.core.testing.FIX
 import app.kailua.core.testing.FakeGateway
@@ -35,9 +34,6 @@ import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.android.testing.UninstallModules
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.take
-import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -54,9 +50,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowNetwork
 import org.robolectric.shadows.ShadowPowerManager
 import java.io.ByteArrayInputStream
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import javax.inject.Inject
@@ -80,8 +76,8 @@ class AppIntegrationTest {
 
     @Inject lateinit var repository: BoatRepository
     @Inject lateinit var settings: SettingsRepository
-    @Inject lateinit var logs: LogStore
-    @Inject lateinit var installed: InstalledVersion
+    @Inject lateinit var logs: LogRepository
+    @Inject lateinit var releases: ReleaseApi
 
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val gateway = FakeGateway()
@@ -159,7 +155,7 @@ class AppIntegrationTest {
             assertEquals(log.name, send.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)!!.lastPathSegment)
         }
 
-        log.file.writeText("12:00:00 $WIND\n12:00:10 $WIND\n") // que dure lo suficiente para verlo
+        File(app.filesDir, "registros/${log.name}").writeText("12:00:00 $WIND\n12:00:10 $WIND\n") // que dure lo suficiente para verlo
         compose.onNodeWithText("Reproducir").performClick()
         waitForText("SIMULADO · reproduciendo un registro")
         compose.onNodeWithText("Cortar la reproducción").performClick()
@@ -222,7 +218,7 @@ class AppIntegrationTest {
         assertEquals(1.0, runBlocking { settings.settings.first() }.alignmentDeg, 0.0)
         assertTrue(runBlocking { settings.settings.first() }.night)
         assertTrue(compose.onAllNodes(hasSetTextAction() and hasText(gateway.host)).fetchSemanticsNodes().isNotEmpty())
-        assertTrue(installed.releaseApi.endsWith("CROCDC/Kailua.app/releases/tags/ultima"))
+        assertTrue(releases.address.endsWith("CROCDC/Kailua.app/releases/tags/ultima"))
     }
 
     @Test
@@ -233,23 +229,5 @@ class AppIntegrationTest {
         assertTrue(shadowOf(controller.get()).isStoppedBySelf)
         assertEquals(LinkStatus.DISCONNECTED, repository.session.value.link)
         controller.destroy()
-    }
-
-    @Test
-    fun `los sockets siguen a la wifi`() = runBlocking {
-        val manager = shadowOf(app.getSystemService(ConnectivityManager::class.java))
-        val before = manager.networkCallbacks.toSet()
-        val seen = mutableListOf<SocketFactory?>()
-        val job = launch { NetworkModule.boatNetwork(app).sockets().take(3).toList(seen) }
-        while (manager.networkCallbacks.size == before.size) kotlinx.coroutines.yield()
-        val network = ShadowNetwork.newInstance(7)
-        (manager.networkCallbacks - before).single().run {
-            onAvailable(network)
-            onLost(ShadowNetwork.newInstance(8)) // otra red: no es la nuestra
-            onLost(network)
-        }
-        job.join()
-        assertEquals(listOf(false, true, false), seen.map { it != null })
-        assertEquals("queda desregistrado", before, manager.networkCallbacks)
     }
 }

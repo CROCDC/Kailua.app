@@ -2,11 +2,11 @@ package app.kailua.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.kailua.core.data.settings.Settings
-import app.kailua.core.data.settings.SettingsRepository
-import app.kailua.core.data.update.InstalledVersion
-import app.kailua.core.data.update.UpdateChecker
-import app.kailua.core.data.update.UpdateStatus
+import app.kailua.core.domain.settings.Settings
+import app.kailua.core.domain.settings.SettingsRepository
+import app.kailua.core.domain.update.InstalledVersion
+import app.kailua.core.domain.update.CheckForUpdate
+import app.kailua.core.domain.update.UpdateStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,7 +19,7 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val repository: SettingsRepository,
-    private val updates: UpdateChecker,
+    private val findUpdate: CheckForUpdate,
     val installed: InstalledVersion,
 ) : ViewModel() {
 
@@ -37,7 +37,7 @@ class SettingsViewModel @Inject constructor(
 
     fun checkForUpdate() {
         _update.value = null
-        viewModelScope.launch { _update.value = updates.check() }
+        viewModelScope.launch { _update.value = findUpdate() }
     }
 
     fun setGateway(host: String, port: Int) = save { setGateway(host, port) }

@@ -1,4 +1,4 @@
-package app.kailua.core.data.source
+package app.kailua.core.domain
 
 /** Lo que cuenta una fuente de datos, sea el gateway, una reproducción o el simulador. */
 sealed interface SourceEvent {

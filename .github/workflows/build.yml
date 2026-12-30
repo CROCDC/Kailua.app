@@ -21,7 +21,7 @@ jobs:
           cache: gradle
       - name: Aceptar licencias del SDK
         run: yes | "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
-      - name: Tests y piso de cobertura del 90 %
+      - name: Tests y piso de cobertura del 90 % por módulo
         run: ./gradlew test koverLog koverHtmlReport koverVerify
       - name: Tests que fallaron
         if: failure()

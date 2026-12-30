@@ -1,6 +1,8 @@
 package app.kailua.core.data
 
 import app.kailua.core.data.logs.LogStore
+import app.kailua.core.domain.RawLine
+import app.kailua.core.domain.logs.LogFile
 import app.kailua.core.testing.WIND
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -48,18 +50,19 @@ class LogStoreTest {
     fun `lista del mas nuevo al mas viejo, y borra`() {
         assertTrue(store.list().isEmpty())
         val old = store.create().file.apply { setLastModified(1_000) }
-        val recent = store.import("x", WIND.byteInputStream()).apply { setLastModified(5_000) }
-        assertEquals(listOf(recent, old), store.list().map { it.file })
+        val recent = store.file(store.import("x", WIND.byteInputStream())).apply { setLastModified(5_000) }
+        assertEquals(listOf(recent, old), store.list().map(store::file))
         assertEquals(WIND.length.toLong(), store.list().first().bytes)
         store.delete(store.list().first())
-        assertEquals(listOf(old), store.list().map { it.file })
+        assertEquals(listOf(old), store.list().map(store::file))
     }
 
     @Test
     fun `importa con un nombre seguro`() {
         assertEquals("importado-_registro_19_12.txt", store.import("../registro 19:12.log", WIND.byteInputStream()).name)
         assertEquals("importado-registro.txt", store.import(".txt", WIND.byteInputStream()).name)
-        assertTrue(store.list().all { it.file.parentFile == dir })
+        assertEquals(2, store.list().size)
+        assertEquals("ni un nombre raro sale de la carpeta", File(dir, "ajustes"), store.file(LogFile("../ajustes", 0, 0)))
     }
 
     @Test

@@ -1,5 +1,7 @@
 package app.kailua.core.data.update
 
+import app.kailua.core.domain.update.Release
+import app.kailua.core.domain.update.ReleaseRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONException
@@ -9,43 +11,19 @@ import java.net.HttpURLConnection
 import java.net.URL
 import javax.inject.Inject
 
-/**
- * La versión instalada y dónde preguntar por la nueva. Lo pone el módulo `app`.
- *
- * @property releaseApi la dirección de la API de GitHub que describe la última publicación.
- * @property releasePage la misma publicación, para abrirla en el navegador.
- */
-data class InstalledVersion(
-    val name: String,
-    val build: Int,
-    val commit: String,
-    val releaseApi: String,
-    val releasePage: String,
-)
+/** La dirección de la API de GitHub que describe la última publicación. La pone el módulo `app`. */
+data class ReleaseApi(val address: String)
 
-sealed interface UpdateStatus {
-    data class Available(val build: Int, val url: String) : UpdateStatus
-    data object UpToDate : UpdateStatus
+/** Las versiones publicadas en GitHub. */
+internal class GithubReleaseRepository @Inject constructor(private val api: ReleaseApi) : ReleaseRepository {
 
-    /** No se pudo averiguar, que no es lo mismo que estar al día. */
-    data object Unknown : UpdateStatus
-}
-
-/** Pregunta en GitHub si hay un APK más nuevo que el instalado. */
-class UpdateChecker @Inject constructor(private val installed: InstalledVersion) {
-
-    suspend fun check(): UpdateStatus = withContext(Dispatchers.IO) {
+    override suspend fun latest(): Release? = withContext(Dispatchers.IO) {
         try {
-            val newest = newestApk(download(installed.releaseApi))
-            when {
-                newest == null -> UpdateStatus.Unknown
-                newest.build > installed.build -> newest
-                else -> UpdateStatus.UpToDate
-            }
+            newestApk(download(api.address))
         } catch (_: IOException) {
-            UpdateStatus.Unknown // sin internet, que a bordo es lo normal
+            null // sin internet, que a bordo es lo normal
         } catch (_: JSONException) {
-            UpdateStatus.Unknown
+            null
         }
     }
 
@@ -63,11 +41,11 @@ class UpdateChecker @Inject constructor(private val installed: InstalledVersion)
     }
 
     /** El build viaja en el nombre del archivo: `kailua-74.apk`. */
-    private fun newestApk(json: String): UpdateStatus.Available? {
+    private fun newestApk(json: String): Release? {
         val assets = JSONObject(json).getJSONArray("assets")
         return (0 until assets.length()).map(assets::getJSONObject).mapNotNull { asset ->
             val build = APK_NAME.matchEntire(asset.getString("name"))?.groupValues?.get(1)?.toIntOrNull()
-            build?.let { UpdateStatus.Available(it, asset.getString("browser_download_url")) }
+            build?.let { Release(it, asset.getString("browser_download_url")) }
         }.maxByOrNull { it.build }
     }
 

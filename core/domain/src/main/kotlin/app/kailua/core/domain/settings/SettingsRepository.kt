@@ -1,0 +1,21 @@
+package app.kailua.core.domain.settings
+
+import kotlinx.coroutines.flow.Flow
+
+data class Settings(
+    val host: String = "192.168.4.1",
+    val port: Int = 10110,
+    val simulator: Boolean = false,
+    /** Lo que hay que sumarle al ángulo del anemómetro si quedó girado respecto de la proa. */
+    val alignmentDeg: Double = 0.0,
+    val night: Boolean = false,
+)
+
+interface SettingsRepository {
+    val settings: Flow<Settings>
+
+    suspend fun setGateway(host: String, port: Int)
+    suspend fun setSimulator(on: Boolean)
+    suspend fun setAlignment(degrees: Double)
+    suspend fun setNight(on: Boolean)
+}

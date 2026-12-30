@@ -1,0 +1,65 @@
+package app.kailua.core.testing
+
+import app.kailua.core.domain.BoatRepository
+import app.kailua.core.domain.BoatSession
+import app.kailua.core.domain.Connection
+import app.kailua.core.domain.logs.LogFile
+import app.kailua.core.domain.logs.LogRepository
+import app.kailua.core.domain.settings.Settings
+import app.kailua.core.domain.settings.SettingsRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import java.io.IOException
+import java.util.concurrent.CopyOnWriteArrayList
+
+/** Anota lo que le piden y muestra la sesión que le pongan. */
+class FakeBoatRepository : BoatRepository {
+    override val session = MutableStateFlow(BoatSession())
+    val calls = CopyOnWriteArrayList<String>()
+
+    override fun connect() { calls += "conectar" }
+    override fun disconnect() { calls += "desconectar" }
+    override fun replay(log: LogFile) { calls += "reproducir ${log.name}" }
+    override fun stopReplay() { calls += "cortar" }
+}
+
+class FakeConnection : Connection {
+    val calls = CopyOnWriteArrayList<String>()
+
+    override fun start() { calls += "encender" }
+    override fun stop() { calls += "apagar" }
+}
+
+class FakeSettingsRepository : SettingsRepository {
+    override val settings = MutableStateFlow(Settings())
+
+    override suspend fun setGateway(host: String, port: Int) = settings.update { it.copy(host = host, port = port) }
+    override suspend fun setSimulator(on: Boolean) = settings.update { it.copy(simulator = on) }
+    override suspend fun setAlignment(degrees: Double) = settings.update { it.copy(alignmentDeg = degrees) }
+    override suspend fun setNight(on: Boolean) = settings.update { it.copy(night = on) }
+}
+
+class FakeLogRepository(vararg logs: LogFile) : LogRepository {
+    private val files = CopyOnWriteArrayList(logs.toList())
+    val downloaded = CopyOnWriteArrayList<LogFile>()
+
+    /** Como si no quedara lugar o el archivo no se pudiera leer. */
+    @Volatile
+    var fails = false
+
+    override fun list(): List<LogFile> = files.toList()
+    override fun delete(log: LogFile) { files -= log }
+    override fun download(log: LogFile) {
+        failIfAsked()
+        downloaded += log
+    }
+    override fun import(uri: String): LogFile {
+        failIfAsked()
+        return LogFile("importado", 1, 1).also { files += it }
+    }
+    override fun shareUri(log: LogFile) = "content://registros/${log.name}"
+
+    private fun failIfAsked() {
+        if (fails) throw IOException("falla pedida")
+    }
+}

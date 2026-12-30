@@ -7,23 +7,18 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import app.kailua.core.domain.settings.Settings
+import app.kailua.core.domain.settings.SettingsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
-data class Settings(
-    val host: String = "192.168.4.1",
-    val port: Int = 10110,
-    val simulator: Boolean = false,
-    /** Lo que hay que sumarle al ángulo del anemómetro si quedó girado respecto de la proa. */
-    val alignmentDeg: Double = 0.0,
-    val night: Boolean = false,
-)
+internal class DataStoreSettingsRepository @Inject constructor(
+    private val store: DataStore<Preferences>,
+) : SettingsRepository {
 
-class SettingsRepository @Inject constructor(private val store: DataStore<Preferences>) {
-
-    val settings: Flow<Settings> = store.data.map { saved ->
+    override val settings: Flow<Settings> = store.data.map { saved ->
         val default = Settings()
         Settings(
             host = saved[HOST] ?: default.host,
@@ -34,22 +29,22 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         )
     }.distinctUntilChanged()
 
-    suspend fun setGateway(host: String, port: Int) {
+    override suspend fun setGateway(host: String, port: Int) {
         store.edit {
             it[HOST] = host
             it[PORT] = port
         }
     }
 
-    suspend fun setSimulator(on: Boolean) {
+    override suspend fun setSimulator(on: Boolean) {
         store.edit { it[SIMULATOR] = on }
     }
 
-    suspend fun setAlignment(degrees: Double) {
+    override suspend fun setAlignment(degrees: Double) {
         store.edit { it[ALIGNMENT] = degrees }
     }
 
-    suspend fun setNight(on: Boolean) {
+    override suspend fun setNight(on: Boolean) {
         store.edit { it[NIGHT] = on }
     }
 

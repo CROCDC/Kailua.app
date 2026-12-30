@@ -1,7 +1,8 @@
 package app.kailua.core.data.logs
 
-import app.kailua.core.data.RawLine
 import app.kailua.core.data.WallClock
+import app.kailua.core.domain.RawLine
+import app.kailua.core.domain.logs.LogFile
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
@@ -10,12 +11,8 @@ import java.io.Writer
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-data class LogFile(val file: File, val bytes: Long, val modifiedMs: Long) {
-    val name: String get() = file.name
-}
-
 /** Los registros de NMEA crudo guardados en el equipo, uno por conexión. */
-class LogStore(
+internal class LogStore(
     private val dir: File,
     private val clock: WallClock,
     private val zone: ZoneId = ZoneId.systemDefault(),
@@ -28,16 +25,19 @@ class LogStore(
 
     /** Del más nuevo al más viejo. */
     fun list(): List<LogFile> = dir.listFiles { file -> file.extension == "txt" }.orEmpty()
-        .map { LogFile(it, it.length(), it.lastModified()) }
+        .map(::describe)
         .sortedByDescending { it.modifiedMs }
 
+    /** El nombre no puede sacar de la carpeta. */
+    fun file(log: LogFile): File = File(dir, File(log.name).name)
+
     fun delete(log: LogFile) {
-        log.file.delete()
+        file(log).delete()
     }
 
     /** Guarda un registro de otra app para poder reproducirlo. */
     @Throws(IOException::class)
-    fun import(name: String, input: InputStream): File {
+    fun import(name: String, input: InputStream): LogFile {
         dir.mkdirs()
         val clean = name.substringBeforeLast('.').replace(Regex("[^\\w-]+"), "_").take(60).ifBlank { "registro" }
         val target = freeFile("importado-$clean")
@@ -47,8 +47,10 @@ class LogStore(
             target.delete()
             throw e
         }
-        return target
+        return describe(target)
     }
+
+    private fun describe(file: File) = LogFile(file.name, file.length(), file.lastModified())
 
     private fun freeFile(name: String): File =
         generateSequence(1) { it + 1 }
@@ -62,7 +64,7 @@ class LogStore(
 }
 
 /** El registro en curso. Escribe cada línea en el momento: si se corta la energía, no se pierde. */
-class OpenLog(val file: File, private val time: DateTimeFormatter) : Closeable {
+internal class OpenLog(val file: File, private val time: DateTimeFormatter) : Closeable {
     private val writer: Writer? = try {
         file.bufferedWriter()
     } catch (_: IOException) {

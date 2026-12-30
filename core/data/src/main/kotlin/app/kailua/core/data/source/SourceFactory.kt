@@ -2,6 +2,7 @@ package app.kailua.core.data.source
 
 import app.kailua.core.data.WallClock
 import app.kailua.core.domain.DataSource
+import app.kailua.core.domain.SourceEvent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import java.io.File
@@ -10,7 +11,7 @@ import java.time.ZoneOffset
 import javax.inject.Inject
 import javax.net.SocketFactory
 
-sealed interface SourceConfig {
+internal sealed interface SourceConfig {
     val dataSource: DataSource
 
     data class Tcp(val host: String, val port: Int) : SourceConfig {
@@ -32,7 +33,7 @@ fun interface BoatNetwork {
 }
 
 /** Una fuente nueva se agrega acá: los módulos no se enteran. */
-class SourceFactory @Inject constructor(
+internal class SourceFactory @Inject constructor(
     private val network: BoatNetwork,
     private val clock: WallClock,
 ) {

@@ -1,0 +1,54 @@
+package app.kailua.core.data
+
+import app.kailua.core.data.update.GithubReleaseRepository
+import app.kailua.core.data.update.ReleaseApi
+import app.kailua.core.domain.update.Release
+import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class GithubReleaseRepositoryTest {
+
+    private val server = MockWebServer()
+
+    @Before
+    fun setUp() = server.start()
+
+    @After
+    fun tearDown() = server.close()
+
+    private fun latest() = runBlocking { GithubReleaseRepository(ReleaseApi(server.url("/release").toString())).latest() }
+
+    private fun answer(body: String, code: Int = 200) = server.enqueue(MockResponse(code = code, body = body))
+
+    private fun release(vararg names: String) =
+        """{"assets":[${names.joinToString { """{"name":"$it","browser_download_url":"https://x/$it"}""" }}]}"""
+
+    @Test
+    fun `elige el build mas nuevo, comparado como numero`() {
+        answer(release("kailua-9.apk", "kailua-10.apk", "notas.txt"))
+        assertEquals(Release(10, "https://x/kailua-10.apk"), latest())
+        assertEquals("application/vnd.github+json", server.takeRequest().headers["Accept"])
+    }
+
+    @Test
+    fun `sin publicar, sin APK, con un portal o sin red, no sabe`() {
+        answer("{}", code = 404)
+        assertNull(latest())
+        answer(release("notas.txt"))
+        assertNull(latest())
+        answer("<html>portal del WiFi</html>")
+        assertNull(latest())
+        val offline = GithubReleaseRepository(ReleaseApi(server.url("/").toString()))
+        server.close()
+        assertNull(runBlocking { offline.latest() })
+    }
+}

@@ -1,6 +1,7 @@
 plugins {
     id("kailua.android.library")
     id("kailua.compose")
+    id("kailua.coverage")
 }
 
 dependencies {

@@ -32,9 +32,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.kailua.core.data.settings.Settings
-import app.kailua.core.data.update.InstalledVersion
-import app.kailua.core.data.update.UpdateStatus
+import app.kailua.core.domain.settings.Settings
+import app.kailua.core.domain.update.InstalledVersion
+import app.kailua.core.domain.update.UpdateStatus
 import app.kailua.core.ui.sideAngle
 
 /** Lo que se puede cambiar en los ajustes. */
@@ -124,13 +124,13 @@ private fun VersionSection(installed: InstalledVersion, update: UpdateStatus?, o
     when (update) {
         null -> Text("Buscando actualización…")
         is UpdateStatus.Available -> {
-            Text("Hay una versión nueva: build ${update.build}. Se instala encima, sin perder datos.")
-            Button(onClick = { browser.openUri(update.url) }) { Text("Descargar build ${update.build}") }
+            Text("Hay una versión nueva: build ${update.release.build}. Se instala encima, sin perder datos.")
+            Button(onClick = { browser.openUri(update.release.url) }) { Text("Descargar build ${update.release.build}") }
         }
         UpdateStatus.UpToDate -> Text("Estás al día.")
         UpdateStatus.Unknown -> {
             Text("No se pudo averiguar si hay una versión nueva. ¿Hay internet?")
-            OutlinedButton(onClick = { browser.openUri(installed.releasePage) }) { Text("Abrir la página de descargas") }
+            OutlinedButton(onClick = { browser.openUri(installed.downloadPage) }) { Text("Abrir la página de descargas") }
         }
     }
     if (update != null) OutlinedButton(onClick = onCheck) { Text("Buscar de nuevo") }

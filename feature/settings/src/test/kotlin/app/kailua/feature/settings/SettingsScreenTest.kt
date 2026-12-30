@@ -9,9 +9,10 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
-import app.kailua.core.data.settings.Settings
-import app.kailua.core.data.update.InstalledVersion
-import app.kailua.core.data.update.UpdateStatus
+import app.kailua.core.domain.settings.Settings
+import app.kailua.core.domain.update.InstalledVersion
+import app.kailua.core.domain.update.Release
+import app.kailua.core.domain.update.UpdateStatus
 import app.kailua.core.ui.KailuaTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -35,7 +36,7 @@ class SettingsScreenTest {
         setNight = { calls += "noche $it" },
         checkForUpdate = { calls += "buscar" },
     )
-    private val installed = InstalledVersion("0.1", 7, "abc1234", "api", "https://pagina")
+    private val installed = InstalledVersion("0.1", 7, "abc1234", "https://pagina")
 
     private fun show(settings: Settings = Settings(), update: UpdateStatus? = UpdateStatus.UpToDate) = compose.setContent {
         val browser = object : UriHandler {
@@ -74,7 +75,7 @@ class SettingsScreenTest {
 
     @Test
     fun `con version nueva ofrece bajarla`() {
-        show(update = UpdateStatus.Available(9, "https://apk"))
+        show(update = UpdateStatus.Available(Release(9, "https://apk")))
         compose.onNodeWithText("0.1 · build 7 (abc1234)").assertIsDisplayed()
         tap("Descargar build 9")
         tap("Buscar de nuevo")

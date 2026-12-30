@@ -1,6 +1,5 @@
-package app.kailua.core.data
+package app.kailua.core.domain
 
-import app.kailua.core.data.source.CloseCause
 import app.kailua.core.nmea.NmeaParser
 import app.kailua.core.testing.FIX
 import app.kailua.core.testing.NO_FIX

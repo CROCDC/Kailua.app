@@ -1,5 +1,6 @@
 package app.kailua.core.data.source
 
+import app.kailua.core.domain.SourceEvent
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -11,7 +12,7 @@ import java.io.File
  * Reproduce un registro con el ritmo original. Entiende los de la app y los que exportan otras,
  * que ponen su propio prefijo antes de cada frase. Termina cuando termina el archivo.
  */
-fun replaySource(file: File, io: CoroutineDispatcher): Flow<SourceEvent> = flow {
+internal fun replaySource(file: File, io: CoroutineDispatcher): Flow<SourceEvent> = flow {
     emit(SourceEvent.Connected)
     var previousMs: Long? = null
     file.bufferedReader().use { reader ->

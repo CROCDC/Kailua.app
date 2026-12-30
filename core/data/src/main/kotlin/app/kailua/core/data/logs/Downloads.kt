@@ -10,7 +10,7 @@ import java.io.IOException
 import javax.inject.Inject
 
 /** La carpeta Descargas del equipo. */
-class Downloads @Inject constructor(private val resolver: ContentResolver) {
+internal class Downloads @Inject constructor(private val resolver: ContentResolver) {
 
     /** Copia el archivo. Si algo falla, no deja una copia a medias. */
     @Throws(IOException::class)

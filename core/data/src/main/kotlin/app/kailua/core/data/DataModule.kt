@@ -10,6 +10,15 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import app.kailua.core.data.logs.LogStore
 import app.kailua.core.data.source.BoatNetwork
 import app.kailua.core.data.source.wifiSockets
+import app.kailua.core.data.logs.FileLogRepository
+import app.kailua.core.data.settings.DataStoreSettingsRepository
+import app.kailua.core.data.update.GithubReleaseRepository
+import app.kailua.core.domain.BoatRepository
+import app.kailua.core.domain.BoatSource
+import app.kailua.core.domain.logs.LogRepository
+import app.kailua.core.domain.settings.SettingsRepository
+import app.kailua.core.domain.update.ReleaseRepository
+import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -25,11 +34,11 @@ import javax.inject.Singleton
 
 /** Vive lo que vive el proceso. */
 @Qualifier
-annotation class AppScope
+internal annotation class AppScope
 
 @Module
 @InstallIn(SingletonComponent::class)
-object DataModule {
+internal object DataModule {
 
     @Provides
     @Singleton
@@ -55,10 +64,22 @@ object DataModule {
     fun preferences(@ApplicationContext context: Context): DataStore<Preferences> =
         PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("ajustes") }
 
-    /** También es la carpeta que comparte el FileProvider de la app. */
-    const val LOGS_DIR = "registros"
+    /** También está en `res/xml/registros.xml`, para compartirla. */
+    private const val LOGS_DIR = "registros"
 }
 
+/** Qué implementación usa cada puerto del dominio. */
+@Module
+@InstallIn(SingletonComponent::class)
+internal interface RepositoriesModule {
+    @Binds fun boat(repository: DefaultBoatRepository): BoatRepository
+    @Binds fun boatSource(repository: BoatRepository): BoatSource
+    @Binds fun settings(repository: DataStoreSettingsRepository): SettingsRepository
+    @Binds fun logs(repository: FileLogRepository): LogRepository
+    @Binds fun releases(repository: GithubReleaseRepository): ReleaseRepository
+}
+
+/** Aparte y pública, para que los tests de la app la reemplacen. */
 @Module
 @InstallIn(SingletonComponent::class)
 object NetworkModule {

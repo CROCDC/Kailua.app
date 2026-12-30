@@ -1,7 +1,7 @@
 package app.kailua.feature.status
 
-import app.kailua.core.data.BoatSession
-import app.kailua.core.data.LinkStatus
+import app.kailua.core.domain.BoatSession
+import app.kailua.core.domain.LinkStatus
 import app.kailua.core.domain.AnemometerStatus
 import app.kailua.core.domain.DataSource
 

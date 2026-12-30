@@ -2,7 +2,7 @@ plugins {
     id("com.android.application")
     id("kailua.compose")
     id("kailua.hilt")
-    id("org.jetbrains.kotlinx.kover")
+    id("kailua.coverage")
 }
 
 android {
@@ -44,6 +44,7 @@ android {
 
 dependencies {
     implementation(project(":core:data"))
+    implementation(project(":core:domain"))
     implementation(project(":core:ui"))
     implementation(project(":feature:status"))
     implementation(project(":feature:logs"))

@@ -2,12 +2,15 @@ package app.kailua.core.data
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import app.kailua.core.data.logs.LogStore
-import app.kailua.core.data.settings.SettingsRepository
-import app.kailua.core.data.source.CloseCause
+import app.kailua.core.data.settings.DataStoreSettingsRepository
+import app.kailua.core.domain.CloseCause
 import app.kailua.core.data.source.SourceFactory
 import app.kailua.core.domain.AnemometerStatus
+import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.BoatState
 import app.kailua.core.domain.DataSource
+import app.kailua.core.domain.LinkStatus
+import app.kailua.core.domain.logs.LogFile
 import app.kailua.core.testing.FIX
 import app.kailua.core.testing.FakeGateway
 import app.kailua.core.testing.WIND
@@ -36,7 +39,7 @@ import java.util.concurrent.atomic.AtomicLong
 import javax.net.SocketFactory
 
 /** El repositorio entero contra un gateway falso, con sockets de verdad. */
-class BoatRepositoryTest {
+class DefaultBoatRepositoryTest {
 
     @get:Rule
     val folder = TemporaryFolder()
@@ -50,11 +53,11 @@ class BoatRepositoryTest {
     private val monotonic = MonotonicClock { System.nanoTime() / 1_000_000 + skippedMs.get() }
     private val wall = WallClock { Instant.parse("2026-12-26T15:00:00Z") }
     private val settings by lazy {
-        SettingsRepository(PreferenceDataStoreFactory.create(scope = scope) { File(folder.root, "a.preferences_pb") })
+        DataStoreSettingsRepository(PreferenceDataStoreFactory.create(scope = scope) { File(folder.root, "a.preferences_pb") })
     }
     private val logs by lazy { LogStore(File(folder.root, "registros"), wall) }
     private val repository by lazy {
-        BoatRepository(settings, SourceFactory({ wifi }, wall), logs, monotonic, wall, scope)
+        DefaultBoatRepository(settings, SourceFactory({ wifi }, wall), logs, monotonic, wall, scope)
     }
 
     @Before
@@ -74,6 +77,8 @@ class BoatRepositoryTest {
         }
     }
 
+    private fun textOf(recording: String?) = logs.file(LogFile(recording!!, 0, 0)).readText()
+
     private fun connected() = repository.connect().let { gateway.awaitClient() }
 
     @Test
@@ -86,7 +91,7 @@ class BoatRepositoryTest {
         assertEquals(LinkStatus.CONNECTED, session.link)
         assertEquals(AnemometerStatus.STEADY, session.diagnostics.anemometer.status(session.connectedMs, session.nowMs))
         assertEquals(listOf("# Conectando", "# Conectado", WIND, FIX), session.lines.map { it.text })
-        assertEquals(4, session.recording!!.readLines().size)
+        assertEquals(4, textOf(session.recording).lines().dropLast(1).size)
 
         repository.disconnect()
         val after = await("desconectado") { it.link == LinkStatus.DISCONNECTED }
@@ -112,7 +117,7 @@ class BoatRepositoryTest {
         gateway.awaitClient()
         val again = await("reconectado") { it.link == LinkStatus.CONNECTED && it.lastDrop != null }
         assertEquals(1, again.diagnostics.drops[CloseCause.CLOSED_BY_GATEWAY])
-        assertTrue(again.recording!!.readText().contains("# Corte: la cerró el gateway"))
+        assertTrue(textOf(again.recording).contains("# Corte: la cerró el gateway"))
     }
 
     @Test
@@ -140,7 +145,7 @@ class BoatRepositoryTest {
         assertEquals(DataSource.SIMULATOR, session.boat.tws!!.source)
         assertNull(session.recording)
         assertEquals("el gateway ve el cierre", -1, client.getInputStream().read())
-        assertEquals(listOf(recorded), logs.list().map { it.file })
+        assertEquals(listOf(recorded), logs.list().map { it.name })
     }
 
     @Test

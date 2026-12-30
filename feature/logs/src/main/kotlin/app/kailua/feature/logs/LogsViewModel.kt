@@ -1,22 +1,17 @@
 package app.kailua.feature.logs
 
-import android.content.ContentResolver
-import android.net.Uri
-import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.kailua.core.data.BoatRepository
-import app.kailua.core.data.BoatSession
-import app.kailua.core.data.Connection
-import app.kailua.core.data.logs.Downloads
-import app.kailua.core.data.logs.LogFile
-import app.kailua.core.data.logs.LogStore
+import app.kailua.core.domain.BoatRepository
+import app.kailua.core.domain.BoatSession
+import app.kailua.core.domain.logs.LogFile
+import app.kailua.core.domain.logs.LogRepository
+import app.kailua.core.domain.logs.ReplayLog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -26,64 +21,53 @@ data class LogsState(val files: List<LogFile> = emptyList(), val message: String
 
 @HiltViewModel
 class LogsViewModel @Inject constructor(
-    private val repository: BoatRepository,
-    private val connection: Connection,
-    private val store: LogStore,
-    private val downloads: Downloads,
-    private val resolver: ContentResolver,
+    private val boat: BoatRepository,
+    private val logs: LogRepository,
+    private val replayLog: ReplayLog,
 ) : ViewModel() {
 
-    val session: StateFlow<BoatSession> = repository.session
+    val session: StateFlow<BoatSession> = boat.session
 
     private val _state = MutableStateFlow(LogsState())
     val state: StateFlow<LogsState> = _state.asStateFlow()
 
-    fun refresh() = run { previous -> previous }
+    fun refresh() = update { _state.value.message }
 
-    fun download(log: LogFile) = run {
+    fun download(log: LogFile) = update {
         try {
-            downloads.save(log.file)
+            logs.download(log)
             "Guardado en Descargas: ${log.name}"
         } catch (_: IOException) {
             "No se pudo guardar ${log.name}. ¿Queda lugar en el equipo?"
         }
     }
 
-    fun delete(log: LogFile) = run {
-        store.delete(log)
+    fun delete(log: LogFile) = update {
+        logs.delete(log)
         "Borrado: ${log.name}"
     }
 
-    fun import(uri: Uri) = run {
+    fun import(uri: String) = update {
         try {
-            val input = resolver.openInputStream(uri) ?: throw IOException("Sin contenido")
-            "Importado: ${input.use { store.import(nameOf(uri), it) }.name}"
+            "Importado: ${logs.import(uri).name}"
         } catch (_: IOException) {
             "No se pudo leer ese archivo."
         }
     }
 
-    fun replay(log: LogFile) {
-        repository.replay(log.file)
-        connection.start()
-    }
+    fun replay(log: LogFile) = replayLog(log)
 
-    fun stopReplay() = repository.stopReplay()
+    fun stopReplay() = boat.stopReplay()
 
-    private fun nameOf(uri: Uri): String =
-        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-            ?.use { if (it.moveToFirst()) it.getString(0) else null }
-            .orEmpty()
+    fun shareUri(log: LogFile): String = logs.shareUri(log)
 
     /** Hace el trabajo fuera del hilo de la pantalla y vuelve a leer la lista. */
-    private fun run(action: (previousMessage: String?) -> String?) {
+    private fun update(action: () -> String?) {
         viewModelScope.launch {
-            val previous = _state.value.message
-            val next = withContext(Dispatchers.IO) {
-                val message = action(previous)
-                LogsState(store.list(), message)
+            _state.value = withContext(Dispatchers.IO) {
+                val message = action()
+                LogsState(logs.list(), message)
             }
-            _state.update { next }
         }
     }
 }

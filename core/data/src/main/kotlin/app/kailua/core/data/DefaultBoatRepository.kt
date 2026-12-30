@@ -1,12 +1,16 @@
 package app.kailua.core.data
 
 import app.kailua.core.data.logs.LogStore
-import app.kailua.core.data.settings.Settings
-import app.kailua.core.data.settings.SettingsRepository
 import app.kailua.core.data.source.SourceConfig
-import app.kailua.core.data.source.SourceEvent
 import app.kailua.core.data.source.SourceFactory
+import app.kailua.core.domain.BoatRepository
+import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.DataSource
+import app.kailua.core.domain.RawLine
+import app.kailua.core.domain.SourceEvent
+import app.kailua.core.domain.logs.LogFile
+import app.kailua.core.domain.settings.Settings
+import app.kailua.core.domain.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -24,25 +28,24 @@ import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Dueño de la única conexión y del único estado del barco. */
 @Singleton
-class BoatRepository @Inject constructor(
+internal class DefaultBoatRepository @Inject constructor(
     private val settings: SettingsRepository,
     private val sources: SourceFactory,
     private val logs: LogStore,
     private val monotonic: MonotonicClock,
     private val wall: WallClock,
     @param:AppScope private val scope: CoroutineScope,
-) {
+) : BoatRepository {
     private val _session = MutableStateFlow(BoatSession())
-    val session: StateFlow<BoatSession> = _session.asStateFlow()
+    override val session: StateFlow<BoatSession> = _session.asStateFlow()
 
     private val replaying = MutableStateFlow<File?>(null)
     private var job: Job? = null
 
-    /** Se conecta a la fuente elegida, y la cambia si cambian los ajustes. No hace nada si ya está. */
+    /** Si después cambian los ajustes, cambia de fuente. */
     @Synchronized
-    fun connect() {
+    override fun connect() {
         if (job?.isActive == true) return
         val previous = job
         job = scope.launch {
@@ -54,24 +57,23 @@ class BoatRepository @Inject constructor(
     }
 
     @Synchronized
-    fun disconnect() {
+    override fun disconnect() {
         job?.cancel()
         replaying.value = null
     }
 
-    /** Reproduce un registro y al terminar vuelve a la fuente elegida. */
-    fun replay(file: File) {
-        replaying.value = file
+    override fun replay(log: LogFile) {
+        replaying.value = logs.file(log)
         connect()
     }
 
-    fun stopReplay() {
+    override fun stopReplay() {
         replaying.value = null
     }
 
     private suspend fun run(config: SourceConfig) {
         val log = if (config.dataSource == DataSource.LIVE) logs.create() else null
-        _session.value = BoatSession(source = config.dataSource, nowMs = monotonic.nowMs(), recording = log?.file)
+        _session.value = BoatSession(source = config.dataSource, nowMs = monotonic.nowMs(), recording = log?.file?.name)
         try {
             coroutineScope {
                 val clock = launch { keepTime() }

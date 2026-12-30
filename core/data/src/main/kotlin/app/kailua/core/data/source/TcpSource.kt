@@ -1,5 +1,7 @@
 package app.kailua.core.data.source
 
+import app.kailua.core.domain.CloseCause
+import app.kailua.core.domain.SourceEvent
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +25,7 @@ import java.net.Socket
 import java.net.SocketTimeoutException
 import javax.net.SocketFactory
 
-data class TcpTimings(
+internal data class TcpTimings(
     val connectTimeoutMs: Int = 5_000,
     val silenceTimeoutMs: Int = 10_000,
     val firstRetryMs: Long = 1_000,
@@ -37,7 +39,7 @@ data class TcpTimings(
  * @param sockets fábrica de sockets de la red WiFi, o null mientras no haya WiFi. Al cambiar
  *   de red, la conexión anterior se cierra antes de abrir la siguiente.
  */
-class TcpSource(
+internal class TcpSource(
     private val sockets: Flow<SocketFactory?>,
     private val host: String,
     private val port: Int,

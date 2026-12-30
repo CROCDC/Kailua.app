@@ -1,10 +1,6 @@
-/** Cobertura de todos los módulos juntos, con piso del 90 %. */
+/** Piso de cobertura del 90 %, en cada módulo que lo aplica y en la raíz para el total. */
 plugins {
     id("org.jetbrains.kotlinx.kover")
-}
-
-dependencies {
-    subprojects.filter { it.buildFile.exists() }.forEach { "kover"(it) }
 }
 
 kover {
@@ -12,7 +8,7 @@ kover {
         filters {
             excludes {
                 // Código generado: Hilt, Compose y BuildConfig.
-                classes("*.BuildConfig", "*ComposableSingletons*", "*_Factory*", "*_HiltModules*", "*_MembersInjector", "*Hilt_*", "*_GeneratedInjector", "*_Impl*", "*.Dagger*", "hilt_aggregated_deps.*", "dagger.hilt.*", "*_ProvideFactory*", "*_Provide*Factory*")
+                classes("*.BuildConfig", "*ComposableSingletons*", "*_Factory*", "*_HiltModules*", "*_MembersInjector", "*Hilt_*", "*_GeneratedInjector", "*_Impl*", "*.Dagger*", "hilt_aggregated_deps.*", "dagger.hilt.*", "*Module_*Factory*", "*HiltWrapper_*")
             }
         }
         verify {
