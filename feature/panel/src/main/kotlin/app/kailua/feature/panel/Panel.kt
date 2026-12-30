@@ -45,6 +45,7 @@ import app.kailua.core.ui.SimulatedBanner
 import app.kailua.core.ui.WindRose
 import app.kailua.core.ui.anemometerText
 import app.kailua.core.ui.decimal
+import app.kailua.core.ui.failsToRecord
 import app.kailua.core.ui.linkTitle
 
 /** Lo que flota sobre Navionics: viento aparente, su ángulo, velocidad, y si conecta y graba. */
@@ -148,4 +149,4 @@ private fun Minimized(session: BoatSession, frame: Modifier, onRestore: () -> Un
     }
 }
 
-private fun BoatSession.hasProblem() = link != LinkStatus.CONNECTED || anemometerText().level == Level.BAD
+private fun BoatSession.hasProblem() = link != LinkStatus.CONNECTED || failsToRecord || anemometerText().level == Level.BAD

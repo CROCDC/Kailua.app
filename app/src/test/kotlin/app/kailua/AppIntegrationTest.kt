@@ -6,6 +6,8 @@ import android.app.Service
 import android.content.Intent
 import android.net.Uri
 import android.os.Looper
+import android.os.PowerManager
+import android.view.WindowManager
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -91,6 +93,7 @@ class AppIntegrationTest {
     fun setUp() {
         hilt.inject()
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        unrestricted(true)
         runBlocking { settings.setGateway(gateway.host, gateway.port) }
     }
 
@@ -98,6 +101,21 @@ class AppIntegrationTest {
     fun tearDown() {
         repository.disconnect()
         gateway.close()
+    }
+
+    private fun unrestricted(on: Boolean) =
+        shadowOf(app.getSystemService(PowerManager::class.java)).setIgnoringBatteryOptimizations(app.packageName, on)
+
+    @Test
+    fun `pide que el ahorro de bateria no corte la grabacion`() {
+        unrestricted(false)
+        launchApp { scenario ->
+            waitFor("el pedido") {
+                var action: String? = null
+                scenario.onActivity { action = shadowOf(it).nextStartedActivity?.action }
+                action == "android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+            }
+        }
     }
 
     /** Robolectric no lanza los servicios que pide la app: esto hace de sistema. */
@@ -216,6 +234,23 @@ class AppIntegrationTest {
         }
         waitForText("Velocidad (est.)")
         assertFalse(repository.session.value.isRecording)
+    }
+
+    @Test
+    fun `la pantalla no se apaga, y el brillo solo se fuerza si se pide`() = launchApp { scenario ->
+        fun window(): WindowManager.LayoutParams {
+            lateinit var attributes: WindowManager.LayoutParams
+            scenario.onActivity { attributes = it.window.attributes }
+            return attributes
+        }
+        assertTrue(window().flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0)
+        compose.onNodeWithText("Ajustes").performClick()
+        waitForText("Brillo al máximo de día")
+        assertEquals(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE, window().screenBrightness)
+        compose.onNodeWithText("Brillo al máximo de día").performScrollTo().performClick()
+        waitFor("brillo al máximo") { window().screenBrightness == WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL }
+        compose.onNodeWithText("Tema nocturno").performScrollTo().performClick()
+        waitFor("de noche no") { window().screenBrightness == WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
     }
 
     @Test

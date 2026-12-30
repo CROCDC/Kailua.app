@@ -26,7 +26,7 @@ class DataStoreSettingsRepositoryTest {
         repository.setSimulator(true)
         repository.setAlignment(-4.0)
         repository.setNight(true)
-        repository.setFullBrightness(false)
-        assertEquals(Settings("10.0.0.2", 2000, simulator = true, alignmentDeg = -4.0, night = true, fullBrightness = false), repository.settings.first())
+        repository.setFullBrightness(true)
+        assertEquals(Settings("10.0.0.2", 2000, simulator = true, alignmentDeg = -4.0, night = true, fullBrightness = true), repository.settings.first())
     }
 }

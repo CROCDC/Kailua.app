@@ -14,6 +14,10 @@ enum class Level { GOOD, PARTIAL, BAD, UNKNOWN }
 data class AnemometerText(val level: Level, val title: String, val hint: String)
 
 /** El estado del anemómetro ahora mismo, explicado. */
+/** Conectado al barco y sin guardar: el equipo se quedó sin lugar. */
+val BoatSession.failsToRecord: Boolean
+    get() = link == LinkStatus.CONNECTED && source == DataSource.LIVE && !isRecording
+
 fun BoatSession.anemometerText(): AnemometerText = diagnostics.anemometer.status(connectedMs, nowMs).text()
 
 @Composable
@@ -35,6 +39,7 @@ fun BoatSession.linkTitle(): String = when (link) {
 fun BoatSession.linkHint(): String? = when {
     link == LinkStatus.WAITING_WIFI -> "Conectá el equipo a la WiFi del KC-2W."
     link == LinkStatus.RETRYING || link == LinkStatus.CONNECTING -> lastDrop?.let { "Último corte: ${it.label}." }
+    failsToRecord -> "No se está grabando: ¿queda lugar en el equipo?"
     isRecording -> "Grabando todo, segundo a segundo."
     else -> null
 }

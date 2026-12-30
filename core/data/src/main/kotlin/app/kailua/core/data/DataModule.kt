@@ -9,6 +9,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import app.kailua.core.data.logs.LogStore
 import app.kailua.core.data.source.BoatNetwork
+import app.kailua.core.data.source.BoatSources
+import app.kailua.core.data.source.SourceFactory
 import app.kailua.core.data.source.wifiSockets
 import app.kailua.core.data.logs.FileLogRepository
 import app.kailua.core.data.panel.DataStorePanelRepository
@@ -74,6 +76,7 @@ internal object DataModule {
 @Module
 @InstallIn(SingletonComponent::class)
 internal interface RepositoriesModule {
+    @Binds fun sources(factory: SourceFactory): BoatSources
     @Binds fun boat(repository: DefaultBoatRepository): BoatRepository
     @Binds fun boatSource(repository: BoatRepository): BoatSource
     @Binds fun settings(repository: DataStoreSettingsRepository): SettingsRepository

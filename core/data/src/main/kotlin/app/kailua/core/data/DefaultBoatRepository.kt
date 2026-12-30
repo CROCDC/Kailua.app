@@ -3,7 +3,7 @@ package app.kailua.core.data
 import app.kailua.core.data.logs.LogStore
 import app.kailua.core.data.logs.Recording
 import app.kailua.core.data.source.SourceConfig
-import app.kailua.core.data.source.SourceFactory
+import app.kailua.core.data.source.BoatSources
 import app.kailua.core.domain.BoatRepository
 import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.DataSource
@@ -32,7 +32,7 @@ import javax.inject.Singleton
 @Singleton
 internal class DefaultBoatRepository @Inject constructor(
     private val settings: SettingsRepository,
-    private val sources: SourceFactory,
+    private val sources: BoatSources,
     private val logs: LogStore,
     private val monotonic: MonotonicClock,
     private val wall: WallClock,
@@ -74,7 +74,7 @@ internal class DefaultBoatRepository @Inject constructor(
 
     private suspend fun run(config: SourceConfig) {
         val recording = if (config.dataSource == DataSource.LIVE) logs.record() else null
-        _session.value = BoatSession(source = config.dataSource, nowMs = monotonic.nowMs(), recording = recording?.files.orEmpty())
+        _session.value = BoatSession(source = config.dataSource, nowMs = monotonic.nowMs(), recording = recording?.saved.orEmpty())
         try {
             coroutineScope {
                 val clock = launch { keepTime() }
@@ -102,10 +102,17 @@ internal class DefaultBoatRepository @Inject constructor(
         }
     }
 
+    /**
+     * Un renglón por segundo del reloj: esperar un segundo después de cada uno se atrasaría de a
+     * poco hasta saltearse alguno. Si el equipo estuvo dormido, el hueco queda a la vista.
+     */
     private suspend fun keepTrack(recording: Recording) {
+        var next = monotonic.nowMs()
         while (true) {
-            delay(TRACK_MS)
+            do next += TRACK_MS while (next <= monotonic.nowMs())
+            while (monotonic.nowMs() < next) delay(next - monotonic.nowMs())
             recording.append(wall.instant(), _session.value.boat)
+            _session.update { it.copy(recording = recording.saved) }
         }
     }
 

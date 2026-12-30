@@ -10,7 +10,7 @@ data class Settings(
     val alignmentDeg: Double = 0.0,
     val night: Boolean = false,
     /** De día, la pantalla al máximo sin importar el brillo del equipo. */
-    val fullBrightness: Boolean = true,
+    val fullBrightness: Boolean = false,
 ) {
     val forceBrightness: Boolean get() = fullBrightness && !night
 }

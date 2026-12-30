@@ -14,12 +14,15 @@ import java.util.Locale
 
 /** Lo que se graba en cada conexión: todo lo que llegó, y una planilla con un renglón por segundo. */
 internal class Recording(rawFile: File, trackFile: File, zone: ZoneId) : Closeable {
-    val files: Set<String> = setOf(rawFile.name, trackFile.name)
+    private val files = setOf(rawFile.name, trackFile.name)
     private val raw = LineWriter(rawFile)
     private val track = LineWriter(trackFile).apply { write(TRACK_COLUMNS.joinToString(",") { it.first }) }
     private val lineTime = LINE_TIME.withZone(zone)
     private val rowTime = ROW_TIME.withZone(zone)
     private var inGap = true
+
+    /** Lo que de verdad se está guardando: vacío si el equipo se quedó sin lugar. */
+    val saved: Set<String> get() = if (raw.works && track.works) files else emptySet()
 
     fun append(line: RawLine) = raw.write("${lineTime.format(line.time)} ${line.text}")
 
@@ -72,17 +75,26 @@ private class LineWriter(file: File) : Closeable {
         null
     }
 
+    @Volatile
+    var works = writer != null
+        private set
+
     /** Si el equipo se queda sin lugar se pierde el registro, no la conexión. */
-    fun write(line: String) = quietly {
-        writer?.write("$line\n")
-        writer?.flush()
+    fun write(line: String) {
+        works = writer != null && quietly {
+            writer.write("$line\n")
+            writer.flush()
+        }
     }
 
-    override fun close() = quietly { writer?.close() }
+    override fun close() {
+        quietly { writer?.close() }
+    }
 
-    private fun quietly(action: () -> Unit) = try {
+    private fun quietly(action: () -> Unit): Boolean = try {
         action()
+        true
     } catch (_: IOException) {
-        // Ver write.
+        false
     }
 }
