@@ -12,6 +12,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -52,12 +53,17 @@ class AppOnDeviceTest {
         File(app.filesDir, "registros/$logName").delete()
     }
 
-    private fun launchApp() = app.startActivity(
-        app.packageManager.getLaunchIntentForPackage(app.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-    )
+    /** Como si se tocara el ícono: Android no deja que una app atrás se abra sola. */
+    private fun launchApp() {
+        device.executeShellCommand("am start -W -n ${app.packageName}/.MainActivity")
+    }
 
     private fun find(text: String): UiObject2 =
-        checkNotNull(device.wait(Until.findObject(By.textContains(text)), 15_000)) { "No aparece: $text" }
+        checkNotNull(device.wait(Until.findObject(By.textContains(text)), 15_000)) { "No aparece: $text. Se ve: ${visibleTexts()}" }
+
+    private fun visibleTexts() = device.findObjects(By.text(Pattern.compile(".+"))).mapNotNull {
+        try { it.text } catch (_: StaleObjectException) { null }
+    }
 
     private fun scrollTo(text: String): UiObject2 {
         repeat(5) {
@@ -122,9 +128,9 @@ class AppOnDeviceTest {
         setSimulator(true)
 
         chartApp()
-        val chart = find("Toques: 0")
         find("SOG, kn")
-        chart.visibleBounds.run { device.click(centerX(), bottom - 20) } // en una pantalla chica el panel tapa el centro
+        // Se busca con el panel ya puesto: al aparecer, lo que se había encontrado antes deja de valer.
+        find("Toques: 0").visibleBounds.run { device.click(centerX(), bottom - 20) } // en una pantalla chica el panel tapa el centro
         find("Toques: 1")
 
         val before = minimizeButton().visibleBounds
