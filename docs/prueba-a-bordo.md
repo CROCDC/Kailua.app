@@ -54,7 +54,7 @@ En **Viento**, a pleno sol y desde donde se timonea:
 - Se leen de lejos el viento aparente y el SOG, y lo de abajo alcanza de cerca.
 - La flecha llena entra por la banda de la que sopla. La marca hueca sobre el aro es el viento real
   estimado: ciñendo queda más abierta que la flecha.
-- La pantalla sube sola al brillo máximo. Se apaga en **Ajustes** si calienta o gasta demasiado.
+- Si no alcanza el brillo, en **Ajustes** está **Brillo al máximo de día**.
 - Tablet parada, acostada y con la pantalla dividida con Navionics: no se corta nada.
 - De noche, con el tema nocturno: no encandila. La banda de babor es la línea llena; la de estribor,
   la punteada.

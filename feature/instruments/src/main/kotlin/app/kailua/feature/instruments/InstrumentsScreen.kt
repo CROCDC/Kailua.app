@@ -17,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -32,6 +31,7 @@ import app.kailua.core.ui.WindRose
 import app.kailua.core.ui.anemometerText
 import app.kailua.core.ui.bearing
 import app.kailua.core.ui.decimal
+import app.kailua.core.ui.failsToRecord
 import app.kailua.core.ui.linkTitle
 
 @Composable
@@ -43,7 +43,7 @@ fun InstrumentsRoute(viewModel: InstrumentsViewModel = hiltViewModel()) {
 /** Se acomoda al lugar que tenga: pantalla completa o dividida, parada o acostada. */
 @Composable
 fun InstrumentsScreen(session: BoatSession) = Column(
-    modifier = Modifier.fillMaxSize().keepScreenOn().padding(horizontal = 16.dp),
+    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
     StatusLine(session)
@@ -85,7 +85,7 @@ fun InstrumentsScreen(session: BoatSession) = Column(
 private fun StatusLine(session: BoatSession) = Column {
     val colors = MaterialTheme.colorScheme
     val recording = if (session.isRecording) " · Grabando" else " · Sin grabar"
-    if (session.link == LinkStatus.CONNECTED) {
+    if (session.link == LinkStatus.CONNECTED && !session.failsToRecord) {
         Notice(session.linkTitle() + recording, colors.surface, colors.onSurface)
     } else {
         Notice(session.linkTitle() + recording, colors.error, colors.onError)

@@ -38,7 +38,7 @@ class LogStoreTest {
         val log = store.record()
         log.append(RawLine(now, "# Conectado"))
         log.append(RawLine(now.plusMillis(100), WIND))
-        assertEquals(setOf("nmea-2026-12-26_12-00-00.txt", "datos-2026-12-26_12-00-00.csv"), log.files)
+        assertEquals(setOf("nmea-2026-12-26_12-00-00.txt", "datos-2026-12-26_12-00-00.csv"), log.saved)
         assertEquals(
             "2026-12-26 12:00:00.250 # Conectado\n2026-12-26 12:00:00.350 $WIND\n",
             text("nmea-2026-12-26_12-00-00.txt"),
@@ -76,7 +76,7 @@ class LogStoreTest {
     @Test
     fun `dos en el mismo segundo no se pisan`() {
         store.record()
-        assertEquals(setOf("nmea-2026-12-26_12-00-00-2.txt", "datos-2026-12-26_12-00-00-2.csv"), store.record().files)
+        assertEquals(setOf("nmea-2026-12-26_12-00-00-2.txt", "datos-2026-12-26_12-00-00-2.csv"), store.record().saved)
     }
 
     @Test
@@ -113,6 +113,7 @@ class LogStoreTest {
         val log = blocked.record()
         log.append(RawLine(now, WIND))
         log.append(now, BoatState())
+        assertTrue("no puede decir que graba", log.saved.isEmpty())
         log.close()
         assertTrue(blocked.list().isEmpty())
     }

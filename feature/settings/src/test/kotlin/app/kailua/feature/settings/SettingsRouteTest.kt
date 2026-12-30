@@ -49,6 +49,6 @@ class SettingsRouteTest {
         compose.onNodeWithText("10110").performScrollTo().performTextReplacement("2000")
         tap("Guardar gateway")
         compose.waitForIdle()
-        assertEquals(Settings(port = 2000, simulator = true, alignmentDeg = 1.0, night = true, fullBrightness = false), repository.settings.value)
+        assertEquals(Settings(port = 2000, simulator = true, alignmentDeg = 1.0, night = true, fullBrightness = true), repository.settings.value)
     }
 }

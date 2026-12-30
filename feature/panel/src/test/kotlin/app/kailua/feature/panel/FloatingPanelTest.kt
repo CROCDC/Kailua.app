@@ -107,9 +107,10 @@ class FloatingPanelTest {
     }
 
     @Test
-    fun `no le quita el foco ni los toques a la app de abajo`() {
+    fun `no le quita el foco ni los toques a la app de abajo, y la pantalla no se apaga`() {
         run()
-        val expected = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+        val expected = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         assertEquals(expected, params.flags and expected)
         assertEquals(WindowManager.LayoutParams.WRAP_CONTENT, params.width)
     }
@@ -130,13 +131,17 @@ class FloatingPanelTest {
     }
 
     @Test
-    fun `al sol va opaco y con el brillo al maximo, de noche no`() {
+    fun `el brillo al maximo es una opcion, y de noche no actua`() {
         run()
         assertEquals(1f, params.alpha)
+        assertEquals(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE, params.screenBrightness)
+        settings.settings.value = settings.settings.value.copy(fullBrightness = true)
+        repository.settings.value = repository.settings.value.copy(opacity = 0.5f)
+        assertEquals(1, windows.size)
+        assertEquals(0.5f, params.alpha)
         assertEquals(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL, params.screenBrightness)
         settings.settings.value = settings.settings.value.copy(night = true)
-        repository.settings.value = repository.settings.value.copy(opacity = 0.5f)
-        assertEquals(0.5f, params.alpha)
+        assertEquals(1, windows.size)
         assertEquals(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE, params.screenBrightness)
     }
 

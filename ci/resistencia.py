@@ -1,0 +1,331 @@
+#!/usr/bin/env python3
+"""Una navegación entera en un Android de verdad, contra un gateway falso.
+
+Usa el APK que se publica, sin tocarle nada: el emulador cree que este proceso es el KC-2W en
+192.168.4.1:10110. Con la pantalla apagada y Android en su modo de ahorro más agresivo, después
+con cortes y al final matando el proceso, compara lo que mandó el gateway con lo que quedó grabado.
+
+Uso: resistencia.py <apk> --minutes 60     (necesita un emulador con `adb root`)
+"""
+import argparse
+import datetime
+import re
+import socket
+import struct
+import subprocess
+import sys
+import threading
+import time
+
+APP = "app.kailua"
+LOGS = f"/data/data/{APP}/files/registros"
+PORT = 10110
+
+
+def adb(*args, check=True, binary=False):
+    result = subprocess.run(["adb", *args], capture_output=True, timeout=120)
+    if check and result.returncode != 0:
+        raise RuntimeError(f"adb {' '.join(args)}: {result.stderr.decode()}{result.stdout.decode()}")
+    return result.stdout if binary else result.stdout.decode(errors="replace").strip()
+
+
+def shell(command, check=True):
+    return adb("shell", command, check=check)
+
+
+def step(text):
+    print(f"[{datetime.datetime.now():%H:%M:%S}] {text}", flush=True)
+
+
+def expect(condition, text):
+    if not condition:
+        raise AssertionError(text)
+    step(f"  bien: {text}")
+
+
+def wait_for(what, condition, seconds):
+    start = time.monotonic()
+    while time.monotonic() - start < seconds:
+        value = condition()
+        if value:
+            step(f"  bien: {what} ({time.monotonic() - start:.0f} s)")
+            return value
+        time.sleep(0.5)
+    raise AssertionError(f"en {seconds} s no pasó: {what}")
+
+
+class Gateway:
+    """Como el KC-2W: seis frases por segundo para todo el que se conecte."""
+
+    def __init__(self):
+        self.sent = []  # lo que salió por la conexión en curso
+        self.connections = 0
+        self.received = b""
+        self.open = True
+        self.client = None
+        self.second = 0
+        self.lock = threading.Lock()
+        self.server = socket.create_server(("0.0.0.0", PORT))
+        threading.Thread(target=self._accept, daemon=True).start()
+        threading.Thread(target=self._talk, daemon=True).start()
+
+    def _accept(self):
+        while True:
+            client, _ = self.server.accept()
+            with self.lock:
+                if not self.open:
+                    client.close()
+                    continue
+                if self.client:
+                    self.client.close()
+                client.settimeout(5)
+                self.client, self.sent = client, []
+                self.connections += 1
+            threading.Thread(target=self._listen, args=(client,), daemon=True).start()
+
+    def _listen(self, client):
+        """La app es de solo lectura: acá no tiene que llegar nunca nada."""
+        while True:
+            try:
+                data = client.recv(100)
+            except TimeoutError:
+                continue
+            except OSError:
+                return
+            if not data:
+                return
+            self.received += data
+
+    def _talk(self):
+        due = time.monotonic()
+        while True:
+            due += 1
+            time.sleep(max(0, due - time.monotonic()))
+            self.second += 1
+            with self.lock:
+                if not self.client:
+                    continue
+                try:
+                    for line in self.lines(self.second):
+                        self.client.sendall(f"{line}\r\n".encode())
+                        self.sent.append(line)
+                except OSError:
+                    self.client = None
+
+    @staticmethod
+    def sog(second):
+        return 1 + second % 60 / 10
+
+    @classmethod
+    def lines(cls, second):
+        clock = f"{second // 3600 % 24:02}{second // 60 % 60:02}{second % 60:02}.00"
+        bodies = [
+            f"GNRMC,{clock},A,3440.{second % 1000:03},S,05755.250,W,{cls.sog(second):.1f},90.0,261226,,,A",
+            f"WIMWV,{second * 7 % 360:03},R,{5 + second % 5}.0,M,A",
+            f"WIMWV,{(second * 7 + 3) % 360:03},R,{5 + second % 4}.0,M,A",
+            f"WIXDR,H,{50 + second % 40},P,3",
+            "WIXDR,C,24.5,C,3,P,101320,P,4",
+            "GPGGA,,,,,,0,00,,,M,,M,,",
+        ]
+        for body in bodies:
+            checksum = 0
+            for char in body:
+                checksum ^= ord(char)
+            yield f"${body}*{checksum:02X}"
+
+    def cut(self):
+        with self.lock:
+            self.open = False
+            if self.client:
+                self.client.close()
+            self.client = None
+
+    def restore(self):
+        self.open = True
+
+
+def files():
+    """Los registros, del más viejo al más nuevo."""
+    names = shell(f"ls {LOGS}", check=False).split()
+    return sorted(n for n in names if n.startswith("nmea")), sorted(n for n in names if n.startswith("datos"))
+
+
+def read(name):
+    return adb("exec-out", f"cat {LOGS}/{name}", binary=True).decode()
+
+
+def rows(name):
+    """(hora, columnas) de cada renglón entero de la planilla."""
+    lines = read(name).split("\n")[1:-1]
+    return [(datetime.datetime.fromisoformat(line.split(",")[0]), line.split(",")) for line in lines]
+
+
+def raw_lines(name):
+    return [line[24:] for line in read(name).split("\n")[:-1] if line[24:25] != "#"]
+
+
+def panel_frame():
+    """Dónde está el panel, o None si no se ve."""
+    for block in re.split(r"\n\s*Window #\d+ ", shell("dumpsys window windows")):
+        if "APPLICATION_OVERLAY" in block and f"package={APP}" in block and "isVisible=true" in block:
+            frame = re.search(r"\bframe=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", block)
+            return tuple(map(int, frame.groups())) if frame else None
+    return None
+
+
+def panel_pixels(frame):
+    raw = adb("exec-out", "screencap", binary=True)
+    width, height, _ = struct.unpack("<III", raw[:12])
+    pixels = raw[len(raw) - width * height * 4:]
+    left, top, right, bottom = frame
+    return b"".join(pixels[(y * width + left) * 4:(y * width + right) * 4] for y in range(top, bottom))
+
+
+def expect_live_panel(when):
+    frame = wait_for(f"el panel se ve {when}", panel_frame, 30)
+    before = panel_pixels(frame)
+    wait_for(f"el panel sigue vivo {when}", lambda: panel_pixels(frame) != before, 10)
+    return frame
+
+
+def expect_no_gaps(name, seconds):
+    data = rows(name)
+    steps = [(b[0] - a[0]).total_seconds() for a, b in zip(data, data[1:])]
+    step(f"  {len(data)} renglones en {seconds:.0f} s; entre renglones de {min(steps):.3f} a {max(steps):.3f} s")
+    expect(max(steps) < 1.5, "ni un segundo sin grabar")
+    expect(len(data) >= seconds - 3, "un renglón por segundo")
+    late = [row for _, row in data[3:] if not row[1] or not row[3] or not row[5]]
+    expect(not late, f"posición, velocidad y viento en todos los renglones {late[:3]}")
+    for (_, a), (_, b) in zip(data[3:], data[4:]):
+        jump = round((float(b[3]) - float(a[3])) * 10) % 60
+        if jump not in (0, 1, 2):
+            raise AssertionError(f"la velocidad no es la que se mandó: {a} {b}")
+    step("  bien: las velocidades son las que mandó el gateway")
+
+
+def memory_mb():
+    found = re.search(r"TOTAL PSS:\s+(\d+)", shell(f"dumpsys meminfo {APP}"))
+    return int(found.group(1)) / 1024
+
+
+def prepare(apk):
+    adb("root")
+    adb("wait-for-device")
+    time.sleep(3)
+    here = "-d 192.168.4.1 -p tcp --dport 10110"
+    shell(f"iptables -t nat -A OUTPUT {here} -j DNAT --to-destination 10.0.2.2:{PORT}")
+    adb("uninstall", APP, check=False)
+    adb("install", apk)
+    shell(f"pm grant {APP} android.permission.POST_NOTIFICATIONS")
+    shell(f"appops set {APP} SYSTEM_ALERT_WINDOW allow")
+    shell(f"dumpsys deviceidle whitelist +{APP}")
+    shell("settings put global stay_on_while_plugged_in 0")
+    adb("logcat", "-c")
+
+
+def sail(gateway, minutes):
+    step("Abrir la app alcanza para conectarse y grabar")
+    shell(f"am start -W -n {APP}/.MainActivity")
+    wait_for("se conectó", lambda: gateway.connections == 1, 60)
+    wait_for("está grabando", lambda: files()[1] and len(rows(files()[1][0])) > 5, 30)
+
+    step("Con otra app adelante")
+    shell("input keyevent HOME")
+    expect_live_panel("con otra app adelante")
+
+    step("Al girar la tablet")
+    shell("settings put system accelerometer_rotation 0")
+    for rotation in (1, 0):
+        shell(f"settings put system user_rotation {rotation}")
+        time.sleep(3)
+        left, top, right, bottom = expect_live_panel(f"girada ({rotation})")
+        width, height = map(int, re.search(r"cur=(\d+)x(\d+)", shell("dumpsys window displays")).groups())
+        expect(0 <= left < right <= width and 0 <= top < bottom <= height, f"el panel entra entero en {width}x{height}")
+
+    step(f"{minutes} minutos con la pantalla apagada y Android ahorrando")
+    before_mb = memory_mb()
+    pid = shell(f"pidof {APP}")
+    shell("dumpsys battery unplug")
+    shell("input keyevent SLEEP")
+    time.sleep(2)
+    shell("dumpsys deviceidle force-idle")
+    for _ in range(minutes):
+        time.sleep(60)
+        if shell("dumpsys deviceidle get deep") != "IDLE":
+            shell("dumpsys deviceidle force-idle")
+    expect("Asleep" in shell("dumpsys power | grep mWakefulness=") or "Dozing" in shell("dumpsys power | grep mWakefulness="),
+           "la pantalla siguió apagada")
+    shell("dumpsys deviceidle unforce")
+    shell("dumpsys battery reset")
+    shell("input keyevent WAKEUP")
+    shell("wm dismiss-keyguard")
+    expect(shell(f"pidof {APP}") == pid, "el proceso es el mismo")
+    expect(gateway.connections == 1, "la conexión nunca se cortó")
+    expect_live_panel("al volver a prender la pantalla")
+    after_mb = memory_mb()
+    step(f"  memoria: {before_mb:.0f} MB antes, {after_mb:.0f} MB después")
+    expect(after_mb < before_mb + 40, "la memoria no creció con el tiempo")
+
+    [nmea], [track] = files()
+    with gateway.lock:
+        sent = list(gateway.sent)
+    time.sleep(2)
+    saved = raw_lines(nmea)
+    expect(saved[:len(sent)] == sent, f"las {len(sent)} frases que se mandaron, todas y en orden")
+    data = rows(track)
+    expect_no_gaps(track, (data[-1][0] - data[0][0]).total_seconds())
+
+    step("El gateway se apaga 40 segundos")
+    gateway.cut()
+    time.sleep(40)
+    gaps = rows(track)[-1]
+    expect(not any(gaps[1][1:]), "el último renglón está vacío: ningún dato quedó congelado")
+    gateway.restore()
+    wait_for("se reconectó solo", lambda: gateway.connections == 2, 40)
+    wait_for("volvió a grabar", lambda: rows(track)[-1][1][3], 15)
+
+    step("Se cae la WiFi 20 segundos")
+    shell("svc wifi disable")
+    time.sleep(20)
+    shell("svc wifi enable")
+    wait_for("se reconectó solo", lambda: gateway.connections >= 3, 120)
+    wait_for("volvió a grabar", lambda: rows(track)[-1][1][3], 15)
+    expect_live_panel("después de los cortes")
+
+    step("Android mata la app")
+    connections = gateway.connections
+    known = set(sum(files(), []))
+    before = len(read(track))
+    shell(f"kill -9 {shell(f'pidof {APP}')}")
+    wait_for("volvió sola y se conectó", lambda: gateway.connections > connections, 90)
+    wait_for("graba en archivos nuevos", lambda: len(set(sum(files(), [])) - known) == 2, 15)
+    expect(len(read(track)) >= before, "lo grabado antes sigue ahí")
+    wait_for("con datos", lambda: rows(files()[1][-1])[-1:] and rows(files()[1][-1])[-1][1][3], 15)
+    expect_live_panel("después de que Android la mató")
+
+    expect(gateway.received == b"", "la app nunca le escribió al gateway")
+    crashes = [l for l in adb("logcat", "-d", "-b", "crash").splitlines() if APP in l]
+    expect(not crashes, f"ningún error en el log {crashes[:3]}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("apk")
+    parser.add_argument("--minutes", type=int, default=3)
+    args = parser.parse_args()
+    gateway = Gateway()
+    prepare(args.apk)
+    try:
+        sail(gateway, args.minutes)
+    except Exception as error:
+        print(f"### Prueba de resistencia\n{type(error).__name__}: {error}")
+        print(f"conexiones: {gateway.connections}, archivos: {files()}")
+        print(shell(f"dumpsys activity services {APP}", check=False)[:3000])
+        print("\n".join(adb("logcat", "-d", check=False).splitlines()[-4000:][-60:]))
+        print("\n".join(l for l in adb("logcat", "-d", check=False).splitlines() if APP in l or "AndroidRuntime" in l)[-6000:])
+        sys.exit(1)
+    step("Todo bien")
+
+
+if __name__ == "__main__":
+    main()

@@ -32,12 +32,16 @@ fun interface BoatNetwork {
     fun sockets(): Flow<SocketFactory?>
 }
 
+internal fun interface BoatSources {
+    fun open(config: SourceConfig): Flow<SourceEvent>
+}
+
 /** Una fuente nueva se agrega acá: los módulos no se enteran. */
 internal class SourceFactory @Inject constructor(
     private val network: BoatNetwork,
     private val clock: WallClock,
-) {
-    fun open(config: SourceConfig): Flow<SourceEvent> = when (config) {
+) : BoatSources {
+    override fun open(config: SourceConfig): Flow<SourceEvent> = when (config) {
         is SourceConfig.Tcp -> TcpSource(network.sockets(), config.host, config.port).events()
         is SourceConfig.Replay -> replaySource(config.file, Dispatchers.IO)
         SourceConfig.Simulator -> simulatorSource(LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))

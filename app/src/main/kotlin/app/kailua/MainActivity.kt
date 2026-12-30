@@ -1,11 +1,18 @@
 package app.kailua
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
 import android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL
 import android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -37,13 +44,17 @@ class MainActivity : ComponentActivity() {
 
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         // Sin el permiso todo corre igual; solo no se ve la notificación.
+        askToRunUnrestricted()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(FLAG_KEEP_SCREEN_ON) // timoneando no hay una mano libre para volver a prenderla
         if (savedInstanceState == null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                askToRunUnrestricted()
             }
             connection.start()
         }
@@ -64,6 +75,17 @@ class MainActivity : ComponentActivity() {
         }
         val session by boat.session.collectAsStateWithLifecycle()
         KailuaTheme(settings.night) { Home(session.source) }
+    }
+
+    /** Con el ahorro de batería puesto, Android puede cortar la grabación en plena navegación. */
+    @SuppressLint("BatteryLife") // es una app que graba horas en segundo plano, y no va a Google Play
+    private fun askToRunUnrestricted() {
+        if (getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)) return
+        try {
+            startActivity(Intent(ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+        } catch (_: ActivityNotFoundException) {
+            // Hay equipos sin esa pantalla.
+        }
     }
 
     private fun systemBars(night: Boolean): SystemBarStyle {
