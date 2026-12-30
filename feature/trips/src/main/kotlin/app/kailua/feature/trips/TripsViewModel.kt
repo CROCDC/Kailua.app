@@ -34,7 +34,15 @@ data class TripsState(
     val finished: List<TripSummary> = emptyList(),
     val headsails: List<String> = emptyList(),
     val nowMs: Long = 0,
-)
+) {
+    /** Mientras se puede haber terminado sin querer. */
+    val canResume: Boolean
+        get() = current == null && finished.maxOfOrNull { it.trip.endedMs ?: 0 }?.let { nowMs - it < RESUMABLE_MS } == true
+
+    private companion object {
+        const val RESUMABLE_MS = 30 * 60_000L
+    }
+}
 
 /** La salida que se está mirando. @property analysis null mientras se calcula. */
 data class OpenTrip(val id: Long, val analysis: TripAnalysis? = null)

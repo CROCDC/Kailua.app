@@ -1,15 +1,27 @@
 package app.kailua.feature.settings
 
+import androidx.activity.ComponentActivity
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import app.kailua.core.domain.settings.Settings
+import app.kailua.core.domain.trips.Mainsail
+import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.update.InstalledVersion
 import app.kailua.core.domain.update.Release
 import app.kailua.core.domain.update.UpdateProgress
@@ -27,7 +39,7 @@ import org.robolectric.annotation.Config
 class SettingsScreenTest {
 
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val calls = mutableListOf<String>()
     private val actions = SettingsActions(
@@ -35,6 +47,9 @@ class SettingsScreenTest {
         setSimulator = { calls += "simulador $it" },
         setAlignment = { calls += "alineación $it" },
         setNight = { calls += "noche $it" },
+        setFullBrightness = { calls += "brillo $it" },
+        setHeadsails = { calls += "velas $it" },
+        setUsualSails = { calls += "siempre ${it.label}" },
         checkForUpdate = { calls += "buscar" },
         update = { calls += "actualizar ${it.build}" },
     )
@@ -45,26 +60,44 @@ class SettingsScreenTest {
             override fun openUri(uri: String) { calls += "abrir $uri" }
         }
         CompositionLocalProvider(LocalUriHandler provides browser) {
-            KailuaTheme(night = false) { SettingsScreen(settings, installed, update, progress, actions) }
+            KailuaTheme(night = false) { SettingsScreen(settings, installed, update, progress, actions) { Text("AJUSTES DEL PANEL") } }
         }
     }
 
     private fun tap(text: String) = compose.onNodeWithText(text).performClick()
 
+    private fun back() = compose.onNodeWithContentDescription("Volver").performClick()
+
     @Test
     fun `cada ajuste avisa su cambio`() {
         show(Settings(alignmentDeg = -3.0))
-        compose.onNodeWithText("3° babor").assertIsDisplayed()
+        compose.onNodeWithText("3° babor").assertIsDisplayed() // en la lista, lo que vale ahora
         tap("Tema nocturno")
+        tap("Brillo al máximo de día")
         tap("Simulador")
+        tap("Alineación del anemómetro")
+        compose.onNodeWithText("3° babor").assertIsDisplayed()
         tap("1° a babor")
         tap("1° a estribor")
-        assertEquals(listOf("noche true", "simulador true", "alineación -4.0", "alineación -2.0"), calls)
+        assertEquals(listOf("noche true", "brillo true", "simulador true", "alineación -4.0", "alineación -2.0"), calls)
+        compose.onAllNodesWithText("Simulador").assertCountEquals(0)
+        back()
+        compose.onNodeWithText("Simulador").assertIsDisplayed()
+    }
+
+    @Test
+    fun `la alineacion no pasa de media vuelta`() {
+        show(Settings(alignmentDeg = 180.0))
+        tap("Alineación del anemómetro")
+        tap("1° a estribor")
+        assertEquals(listOf("alineación 180.0"), calls)
     }
 
     @Test
     fun `el gateway solo se guarda si cambio y es valido`() {
         show()
+        compose.onNodeWithText("192.168.4.1 : 10110").assertIsDisplayed()
+        tap("Gateway")
         val save = compose.onNodeWithText("Guardar gateway")
         save.assertIsNotEnabled()
         compose.onNodeWithText("10110").performTextReplacement("99999")
@@ -76,8 +109,25 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `las velas de siempre y las de proa`() {
+        show(Settings(headsails = listOf("Génova 1", "Spinnaker"), usualSails = Sails(Mainsail.FULL, "Génova 1")))
+        compose.onNodeWithText("De siempre: Mayor y Génova 1").assertIsDisplayed()
+        tap("Velas")
+        compose.onNodeWithText("Mayor").assertIsSelected()
+        tap("1 rizo")
+        compose.onNode(hasText("Spinnaker") and hasClickAction() and !hasSetTextAction()).performClick()
+        compose.onNodeWithText("Guardar velas").assertIsNotEnabled()
+        compose.onNode(hasSetTextAction()).performTextReplacement(" Génova 1 \n\nTormentín\nTormentín")
+        tap("Guardar velas")
+        assertEquals(listOf("siempre 1 rizo y Génova 1", "siempre Mayor y Spinnaker", "velas [Génova 1, Tormentín]"), calls)
+    }
+
+    @Test
     fun `con version nueva ofrece bajarla`() {
         show(update = UpdateStatus.Available(Release(9, "https://apk")))
+        compose.onNodeWithText("0.1 · hay una nueva").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Revisar").assertIsDisplayed()
+        tap("Versión")
         compose.onNodeWithText("0.1 · build 7 (abc1234)").assertIsDisplayed()
         tap("Actualizar al build 9")
         tap("Buscar de nuevo")
@@ -88,6 +138,7 @@ class SettingsScreenTest {
     fun `mientras actualiza lo cuenta, y no se puede pedir dos veces`() {
         val release = Release(9, "https://apk")
         show(update = UpdateStatus.Available(release), progress = UpdateProgress.Downloading(release, 40))
+        tap("Versión")
         compose.onNodeWithText("Descargando el build 9: 40 %").assertIsDisplayed()
         compose.onNodeWithText("Actualizar al build 9").assertIsNotEnabled()
     }
@@ -95,12 +146,16 @@ class SettingsScreenTest {
     @Test
     fun `al dia`() {
         show()
+        compose.onNodeWithText("0.1 · estás al día").assertIsDisplayed()
+        compose.onAllNodesWithContentDescription("Revisar").assertCountEquals(0)
+        tap("Versión")
         compose.onNodeWithText("Estás al día.").assertIsDisplayed()
     }
 
     @Test
     fun `sin internet manda a la pagina`() {
         show(update = UpdateStatus.Unknown)
+        tap("Versión")
         tap("Abrir la página de descargas")
         assertEquals(listOf("abrir https://pagina"), calls)
     }
@@ -108,6 +163,33 @@ class SettingsScreenTest {
     @Test
     fun `mientras pregunta, lo dice`() {
         show(update = null)
+        compose.onNodeWithText("0.1 · buscando actualización…").assertIsDisplayed()
+        tap("Versión")
         compose.onNodeWithText("Buscando actualización…").assertIsDisplayed()
+        compose.onAllNodesWithText("Buscar de nuevo").assertCountEquals(0)
+    }
+
+    @Test
+    fun `el panel flotante tiene su pagina, y atras vuelve a la lista`() {
+        show()
+        compose.onAllNodesWithText("AJUSTES DEL PANEL").assertCountEquals(0)
+        tap("Panel flotante")
+        compose.onNodeWithText("AJUSTES DEL PANEL").assertIsDisplayed()
+        compose.onAllNodesWithText("Tema nocturno").assertCountEquals(0)
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("Tema nocturno").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w1200dp-h800dp")
+    fun `en la tablet la pagina se ve al lado de la lista`() {
+        show()
+        compose.onNodeWithText("AJUSTES DEL PANEL").assertIsDisplayed() // algo hay siempre a la vista
+        compose.onNode(hasText("Panel flotante") and hasClickAction()).assertIsSelected()
+        compose.onNode(hasText("Gateway") and hasClickAction()).performClick()
+        compose.onNodeWithText("Guardar gateway").assertIsDisplayed()
+        compose.onNodeWithText("Tema nocturno").assertIsDisplayed()
+        compose.onAllNodesWithContentDescription("Volver").assertCountEquals(0)
+        compose.onAllNodesWithText("AJUSTES DEL PANEL").assertCountEquals(0)
     }
 }

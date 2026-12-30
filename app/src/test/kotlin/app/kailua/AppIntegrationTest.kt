@@ -10,30 +10,39 @@ import android.net.wifi.WifiManager
 import android.os.Looper
 import android.os.PowerManager
 import android.view.WindowManager
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.kailua.core.data.NetworkModule
+import app.kailua.core.data.source.BoatNetwork
 import app.kailua.core.domain.BoatRepository
 import app.kailua.core.domain.BoatSession
+import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.LinkStatus
 import app.kailua.core.domain.RawLine
 import app.kailua.core.domain.SourceEvent
-import app.kailua.core.domain.trips.TripGuide
-import app.kailua.core.domain.trips.TripRepository
-import app.kailua.core.data.NetworkModule
 import app.kailua.core.domain.logs.AppLogRepository
 import app.kailua.core.domain.logs.LogRepository
 import app.kailua.core.domain.settings.SettingsRepository
-import app.kailua.core.data.source.BoatNetwork
-import app.kailua.core.domain.DataSource
+import app.kailua.core.domain.trips.Mainsail
+import app.kailua.core.domain.trips.Sails
+import app.kailua.core.domain.trips.TripGuide
+import app.kailua.core.domain.trips.TripRepository
 import app.kailua.core.testing.FIX
 import app.kailua.core.testing.FakeAppLog
 import app.kailua.core.testing.FakeBoatRepository
@@ -45,12 +54,20 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.android.testing.UninstallModules
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.time.Duration
+import java.time.Instant
+import javax.inject.Inject
+import javax.net.SocketFactory
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -70,14 +87,6 @@ import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowPowerManager
 import org.robolectric.shadows.ShadowSettings
-import java.io.ByteArrayInputStream
-import java.io.File
-import java.io.IOException
-import java.io.InputStream
-import java.time.Duration
-import java.time.Instant
-import javax.inject.Inject
-import javax.net.SocketFactory
 
 /** La app entera contra un gateway falso: pantallas, servicio, conexión y registro. */
 @HiltAndroidTest
@@ -157,7 +166,7 @@ class AppIntegrationTest {
         val running = runRequestedService()
         val client = gateway.awaitClient()
         client.sendLines(WIND, FIX)
-        waitForText("ESTRIBOR")
+        waitForText("45° estribor")
         waitForText("Conectado al gateway · Grabando")
         assertNotNull(shadowOf(running.get()).lastForegroundNotification)
         assertTrue("sigue con la pantalla apagada", ShadowPowerManager.getLatestWakeLock().isHeld)
@@ -165,7 +174,7 @@ class AppIntegrationTest {
         assertEquals("y con la WiFi despierta", 1, wifi.activeLockCount)
         assertEquals("si el sistema lo mata, vuelve", Service.START_STICKY, running.get().onStartCommand(null, 0, 2))
 
-        compose.onNodeWithText("Estado").performClick()
+        compose.onNodeWithText("Barco").performClick()
         compose.onNodeWithText("Desconectar").performClick()
         assertNotNull(shadowOf(app).nextStoppedService)
         running.destroy()
@@ -186,13 +195,14 @@ class AppIntegrationTest {
         running.destroy()
         waitForText("Desconectado")
 
-        compose.onNodeWithText("Registro").performClick()
+        compose.onNodeWithText("Barco").performClick()
+        compose.onNodeWithText("Registros").performClick()
         waitForText("Reproducir")
         val track = logs.list().single { it.isTrack }
         logs.delete(track)
         val log = logs.list().single()
-        compose.onNodeWithText("Viento").performClick()
-        compose.onNodeWithText("Registro").performClick()
+        compose.onNodeWithText("Navegar").performClick()
+        compose.onNodeWithText("Barco").performClick() // vuelve a Registros, que es donde se la dejó
         waitFor("un solo registro") { compose.onAllNodesWithText("Compartir").fetchSemanticsNodes().size == 1 }
         compose.onNodeWithText("Compartir").performClick()
         scenario.onActivity { activity ->
@@ -205,6 +215,7 @@ class AppIntegrationTest {
         File(app.filesDir, "registros/${log.name}").writeText("12:00:00 $WIND\n12:00:10 $WIND\n") // que dure lo suficiente para verlo
         compose.onNodeWithText("Reproducir").performClick()
         waitForText("SIMULADO · reproduciendo un registro")
+        waitForText("Cortar la reproducción") // el cartel llega antes que la conexión
         compose.onNodeWithText("Cortar la reproducción").performClick()
         waitFor("en vivo") { repository.session.value.source == DataSource.LIVE }
         repository.disconnect()
@@ -219,13 +230,16 @@ class AppIntegrationTest {
         compose.onNodeWithText("App").performClick()
         waitForText("Se enciende la conexión")
         waitForText("kailua-app.txt")
-        compose.onNodeWithText("Instrumentos").performClick()
+        compose.onNodeWithText("Registros").performClick()
         waitForText("Importar un registro")
+        compose.onNodeWithText("Equipos").performClick()
+        waitForText("Anemómetro")
     }
 
     @Test
     fun `importa un registro de otra app y lo descarga`() = launchApp { scenario ->
-        compose.onNodeWithText("Registro").performClick()
+        compose.onNodeWithText("Barco").performClick()
+        compose.onNodeWithText("Registros").performClick()
         waitForText("Todavía no hay registros")
         val uri = Uri.parse("content://otra/registro.log")
         shadowOf(app.contentResolver).registerInputStream(uri, ByteArrayInputStream("12:00:00 $WIND\n".toByteArray()))
@@ -255,11 +269,13 @@ class AppIntegrationTest {
         compose.onNodeWithText("Ajustes").performClick()
         waitForText("Simulador")
         compose.onNodeWithText("Simulador").performScrollTo().performClick()
-        listOf("Ajustes", "Registro", "Panel", "Viento", "Salidas", "Estado").forEach {
+        listOf("Ajustes", "Salidas", "Barco", "Registros", "App", "Equipos", "Navegar").forEach {
             compose.onNodeWithText(it).performClick()
             waitForText("SIMULADO")
         }
-        waitForText("Velocidad (est.)")
+        waitForText("Viento real")
+        waitForText("est.")
+        waitForText("Sin conexión al barco · Sin grabar")
         assertFalse(repository.session.value.isRecording)
     }
 
@@ -280,15 +296,86 @@ class AppIntegrationTest {
         waitFor("de noche no") { window().screenBrightness == WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
     }
 
+    private fun night() = runBlocking { settings.settings.first() }.night
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land")
+    fun `acostada, las secciones van al costado y de ahi mismo se pasa a noche`() = launchApp {
+        compose.onNodeWithText("Noche").performClick()
+        waitFor("de noche") { night() }
+        compose.onNodeWithText("Día").performClick()
+        waitFor("de día") { !night() }
+        listOf("Salidas" to "Empezar salida", "Barco" to "Anemómetro", "Ajustes" to "Simulador", "Navegar" to "Viento aparente").forEach { (section, shown) ->
+            compose.onNodeWithText(section).performClick()
+            waitForText(shown)
+            compose.onNodeWithText(section).assertIsSelected()
+        }
+        compose.onAllNodesWithContentDescription("Tema de noche").assertCountEquals(0) // uno solo, y está en la barra
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    fun `en un telefono acostado entra todo, y el cambio a noche queda arriba`() = launchApp {
+        runRequestedService()
+        gateway.awaitClient().sendLines(WIND, FIX)
+        waitForText("45° estribor")
+        waitForText("Viento real")
+        waitForText("Empezar salida")
+        compose.onAllNodesWithText("Noche").assertCountEquals(0)
+        compose.onNodeWithContentDescription("Tema de noche").performClick()
+        waitFor("de noche") { night() }
+        compose.onNodeWithContentDescription("Tema de día").performClick()
+        waitFor("de día") { !night() }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp")
+    fun `lo que anda mal se ve desde cualquier pantalla, y tocarlo lleva a donde se arregla`() = launchApp {
+        compose.onNodeWithText("Ajustes").performClick()
+        waitForText("Desconectado · Sin grabar")
+        compose.onNodeWithText("Desconectado · Sin grabar").performClick()
+        waitForText("Conectar")
+        compose.onNodeWithText("Barco").assertIsSelected()
+        runBlocking { this@AppIntegrationTest.settings.setGateway("192.0.2.1", 1) }
+        compose.onNodeWithContentDescription("Tema de noche").performClick()
+        waitFor("de noche") { night() }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp")
+    fun `en el telefono las velas se cambian desde los instrumentos, en una hoja`() = launchApp {
+        val running = runRequestedService()
+        gateway.awaitClient().sendLines(WIND, FIX)
+        waitForText("Empezar salida")
+        compose.onNodeWithText("Empezar salida").performClick()
+        waitForText("A motor")
+        compose.onNodeWithText("A vela").performClick()
+        compose.onNodeWithContentDescription("Cambiar las velas").performClick()
+        waitForText("2 rizos")
+        compose.onNodeWithText("2 rizos").performClick()
+        waitFor("la mayor") { runBlocking { trips.current.first() }?.rig?.sails?.mainsail == Mainsail.REEF_2 }
+        compose.onNodeWithText("Génova 2").performClick()
+        waitFor("las velas") { runBlocking { trips.current.first() }?.rig?.sails == Sails(Mainsail.REEF_2, "Génova 2") }
+        assertTrue(runBlocking { trips.current.first() }!!.rig.isSailing)
+        compose.onNodeWithText("Terminar salida").performClick()
+        waitFor("terminada") { runBlocking { trips.current.first() } == null }
+        waitForText("Empezar salida")
+        compose.onAllNodesWithText("2 rizos").assertCountEquals(0)
+        running.destroy()
+        runBlocking { trips.finished.first().forEach { trips.delete(it.trip.id) } }
+    }
+
     @Test
     fun `los ajustes se guardan de verdad`() = launchApp {
         compose.onNodeWithText("Ajustes").performClick()
         waitForText("Tema nocturno")
         compose.onNodeWithText("Tema nocturno").performClick()
+        compose.onNodeWithText("Alineación del anemómetro").performScrollTo().performClick()
         compose.onNodeWithText("1° a estribor").performScrollTo().performClick()
         waitForText("1° estribor")
         assertEquals(1.0, runBlocking { settings.settings.first() }.alignmentDeg, 0.0)
         assertTrue(runBlocking { settings.settings.first() }.night)
+        compose.onNode(hasText("Gateway") and hasClickAction()).performScrollTo().performClick()
         assertTrue(compose.onAllNodes(hasSetTextAction() and hasText(gateway.host)).fetchSemanticsNodes().isNotEmpty())
     }
 
@@ -298,8 +385,9 @@ class AppIntegrationTest {
         launchApp { scenario ->
             val running = runRequestedService()
             gateway.awaitClient().sendLines(WIND, FIX)
-            waitForText("ESTRIBOR")
-            compose.onNodeWithText("Panel").performClick()
+            waitForText("45° estribor")
+            compose.onNodeWithText("Ajustes").performClick()
+            // En la tablet, la página del panel flotante ya está a la vista.
             waitForText("Viento real estimado")
             compose.onNodeWithText("VMG").performScrollTo().performClick()
             scenario.moveToState(Lifecycle.State.CREATED)
@@ -307,7 +395,10 @@ class AppIntegrationTest {
             waitFor("el panel") {
                 compose.onAllNodesWithContentDescription("Minimizar").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
             }
-            waitForText("VMG, kn")
+            waitFor("el VMG en el panel, y no solo en los ajustes") {
+                val inPanel = hasText("VMG") and hasAnyAncestor(hasAnyDescendant(hasContentDescription("Minimizar")))
+                compose.onAllNodes(inPanel, useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            }
             running.destroy()
             waitFor("sin panel") {
                 compose.onAllNodesWithContentDescription("Minimizar").fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty()
@@ -324,7 +415,10 @@ class AppIntegrationTest {
         waitForText("Empezar salida")
         compose.onNodeWithText("Empezar salida").performClick()
         waitForText("Terminar salida")
-        compose.onNodeWithText("Sin motor").performClick()
+        // Lo que se toca navegando está al pie de los instrumentos.
+        compose.onNodeWithText("Navegar").performClick()
+        waitForText("En salida")
+        compose.onNodeWithText("A vela").performClick()
         compose.onNodeWithText("Génova 1").performClick()
         waitFor("una muestra") {
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
@@ -333,13 +427,13 @@ class AppIntegrationTest {
         }
         running.destroy()
         assertTrue(runBlocking { trips.current.first() }!!.rig.isSailing)
-        compose.onNodeWithText("Terminar salida").performClick()
+        compose.onNodeWithText("Terminar").performClick()
         waitForText("Seguir la que terminó recién")
         assertEquals(1, runBlocking { trips.finished.first() }.size)
 
-        compose.onNodeWithText("Ver").performClick()
+        compose.onNodeWithText("Salidas").performClick()
+        compose.onNodeWithContentDescription("Ver").performClick()
         waitForText("Motor apagado")
-        compose.onNodeWithText("Volver").performScrollTo().performClick()
         waitForText("Borrar")
         compose.onNodeWithText("Borrar").performClick()
         compose.onNodeWithText("Borrarla").performClick()

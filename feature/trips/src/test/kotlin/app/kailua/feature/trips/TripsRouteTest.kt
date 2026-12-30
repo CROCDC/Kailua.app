@@ -3,21 +3,30 @@ package app.kailua.feature.trips
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.trips.CurrentTrip
 import app.kailua.core.domain.trips.Mainsail
@@ -63,6 +72,20 @@ class TripsRouteTest {
         compose.setContent { KailuaTheme(night = false) { TripsRoute(viewModel) } }
     }
 
+    /** Lo de la salida que va al pie de los instrumentos. */
+    private fun startControls(roomy: Boolean = true) {
+        val viewModel = TripsViewModel(boat, settings, trips, guide)
+        compose.setContent { KailuaTheme(night = false) { Scrolling { TripControlsRoute(roomy, viewModel = viewModel) } } }
+    }
+
+    /** Como en la pantalla de los instrumentos, pero con lugar de sobra: así `tap` puede buscar. */
+    @Composable
+    private fun Scrolling(content: @Composable () -> Unit) = Column(Modifier.verticalScroll(rememberScrollState())) { content() }
+
+    private fun open() = compose.onAllNodesWithContentDescription("Ver")[0].performScrollTo().performClick()
+
+    private fun back() = compose.onNodeWithContentDescription("Volver").performClick()
+
     private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
 
     private fun waitForText(text: String) = compose.waitUntil(5_000) {
@@ -102,35 +125,55 @@ class TripsRouteTest {
     }
 
     @Test
+    fun `navegando tambien se empieza con un toque`() {
+        startControls(roomy = false)
+        waitForText("Empezar salida")
+        tap("Empezar salida")
+        compose.waitForIdle()
+        assertEquals(listOf("empezar"), trips.calls)
+    }
+
+    @Test
     fun `navegando, cada cosa se marca con un toque`() {
         sailing(TripEvent.SailsChanged(0, Sails(Mainsail.FULL)), TripEvent.EngineChanged(0, false))
-        start()
-        waitForText("5,3 mn")
-        compose.onNodeWithText("1 h 02 min").assertIsDisplayed()
+        startControls()
+        waitForText("En salida · 1 h 02 min · 5,3 mn")
         compose.onNodeWithText("Mayor").assertIsSelected()
-        compose.onNodeWithText("Sin motor").assertIsSelected()
+        compose.onNodeWithText("A vela").assertIsSelected()
         tap("Mayor") // ya está
-        tap("Sin motor")
+        tap("A vela")
         tap("1 rizo")
         tap("Génova 2")
         tap("Sin proa")
         tap("A motor")
-        tap("Terminar salida")
+        tap("Terminar")
         compose.waitForIdle()
         assertEquals(listOf("1 rizo", "Mayor y Génova 2", "motor", "terminar"), trips.calls)
         compose.onAllNodesWithText("Sin grabar", substring = true).assertCountEquals(0)
     }
 
     @Test
+    @Config(qualifiers = "w1000dp-h700dp")
+    fun `en la tablet acostada entra todo en una fila`() {
+        sailing(TripEvent.EngineChanged(0, false))
+        startControls()
+        waitForText("En salida")
+        listOf("A motor", "1 rizo", "Spinnaker", "Anotar").forEach { tap(it) }
+        compose.waitForIdle()
+        assertEquals(listOf("motor", "1 rizo", "Spinnaker"), trips.calls)
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
+    }
+
+    @Test
     fun `las velas son las de los ajustes, y la que va izada no desaparece`() {
         settings.settings.value = settings.settings.value.copy(headsails = listOf("Tormentín"))
         sailing(TripEvent.SailsChanged(0, Sails(headsail = "Génova 1")))
-        start()
+        startControls()
         waitForText("Tormentín")
         compose.onNodeWithText("Génova 1").assertIsSelected()
         compose.onAllNodesWithText("Spinnaker").assertCountEquals(0)
         compose.onNodeWithText("A motor").assertIsSelected()
-        tap("Sin motor")
+        tap("A vela")
         compose.waitForIdle()
         assertEquals(listOf("sin motor"), trips.calls)
     }
@@ -138,42 +181,107 @@ class TripsRouteTest {
     @Test
     fun `anota, y si no llegan datos lo dice`() {
         sailing(lastMs = nowMs - 125_000, source = DataSource.SIMULATOR)
-        start()
-        waitForText("Sin grabar desde hace 2 min")
+        startControls()
+        waitForText("Hace 2 min que no llegan datos")
+        compose.onNodeWithText("Sin grabar").assertIsDisplayed()
         compose.onNodeWithText("Salida simulada", substring = true).assertIsDisplayed()
-        tap("Anotar algo")
+        tap("Anotar")
         compose.onNodeWithText("Guardar").assertIsNotEnabled()
         compose.onNodeWithText("Cancelar").performClick()
-        tap("Anotar algo")
+        tap("Anotar")
         compose.onNode(hasSetTextAction()).performTextReplacement(" delfines ")
         compose.onNodeWithText("Guardar").performClick()
         compose.waitForIdle()
         assertEquals(listOf("nota delfines"), trips.calls)
+        compose.onNodeWithText("Anotar").assertIsDisplayed()
     }
 
     @Test
-    fun `la sugerencia se contesta con un toque`() {
+    @Config(qualifiers = "w360dp-h800dp")
+    fun `en el telefono el motor esta a un toque, y las velas en una hoja que se abre con otro`() {
+        sailing(TripEvent.SailsChanged(0, Sails(Mainsail.FULL, "Génova 1")), TripEvent.EngineChanged(0, false), source = DataSource.SIMULATOR)
+        startControls(roomy = false)
+        waitForText("Mayor y Génova 1")
+        compose.onNodeWithText("1 h 02 min · 5,3 mn", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("A vela").assertIsSelected()
+        compose.onAllNodesWithText("1 rizo").assertCountEquals(0)
+        tap("A motor")
+        compose.onNodeWithContentDescription("Cambiar las velas").performClick()
+        waitForText("Velas")
+        compose.onNodeWithText("Salida simulada", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Mayor").assertIsSelected()
+        tap("2 rizos")
+        tap("Spinnaker")
+        tap("Anotar")
+        compose.onNode(hasSetTextAction()).performTextReplacement("rizo")
+        compose.onNodeWithText("Guardar").performClick()
+        compose.onNodeWithContentDescription("Cerrar las velas").performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText("2 rizos").assertCountEquals(0)
+        assertEquals(listOf("motor", "2 rizos y Génova 1", "Mayor y Spinnaker", "nota rizo"), trips.calls)
+
+        compose.onNodeWithContentDescription("Cambiar las velas").performClick()
+        waitForText("Terminar salida")
+        tap("Terminar salida")
+        compose.waitForIdle()
+        assertEquals("terminar", trips.calls.last())
+        compose.onAllNodesWithText("Terminar salida").assertCountEquals(0)
+    }
+
+    @Test
+    fun `sin velas lo dice`() {
+        sailing()
+        startControls(roomy = false)
+        waitForText("Sin velas")
+        compose.onNodeWithText("A motor").assertIsSelected()
+    }
+
+    @Test
+    fun `la sugerencia se contesta con un toque, este donde este`() {
         val asked = mutableListOf<Any>()
+        var navigating by mutableStateOf(false)
+        val actions = TripsActions(accept = asked::add, reject = { asked += "no $it" })
         compose.setContent {
-            TripsScreen(TripsState(), TripAdvice.START, TripsActions(accept = asked::add, reject = { asked += "no $it" }))
+            KailuaTheme(night = false) {
+                if (navigating) Scrolling { TripControls(TripsState(), TripAdvice.STARTED, roomy = false, actions) } else TripsScreen(TripsState(), TripAdvice.START, actions)
+            }
         }
         compose.onNodeWithText("Parece que saliste. ¿Empezamos la salida?").assertIsDisplayed()
         tap("Empezar")
         tap("No")
-        assertEquals(listOf(TripAdvice.START, "no START"), asked)
+        navigating = true
+        compose.onNodeWithText("Saliste de la amarra: la salida empezó sola.").assertIsDisplayed()
+        compose.onAllNodesWithText("Empezar salida").assertCountEquals(0)
+        tap("Bien")
+        tap("Descartarla")
+        assertEquals(listOf(TripAdvice.START, "no START", TripAdvice.STARTED, "no STARTED"), asked)
     }
 
     @Test
     fun `la que termino recien se puede seguir, y una vieja no`() {
         trips.finished.value = listOf(TripSummary(Trip(2, nowMs - 600_000, nowMs - 60_000, DataSource.LIVE), miles = 1.2, sailingMs = 300_000))
         start()
-        waitForText("1,2 mn · 9 min · a vela 5 min")
+        waitForText("1,2 mn")
+        compose.onNode(hasText("Duración") and hasText("9 min")).assertExists()
+        compose.onNode(hasText("A vela") and hasText("5 min")).assertExists()
+        compose.onAllNodesWithText("SIMULADA").assertCountEquals(0)
         tap("Seguir la que terminó recién")
         compose.waitForIdle()
         assertEquals(listOf("seguir"), trips.calls)
         trips.finished.value = listOf(TripSummary(Trip(2, 0, 45_000, DataSource.SIMULATOR)))
-        waitForText("0,0 mn · 45 s · SIMULADA")
+        waitForText("SIMULADA")
+        compose.onNode(hasText("Duración") and hasText("45 s")).assertExists()
         compose.onAllNodesWithText("Seguir la que terminó recién").assertCountEquals(0)
+    }
+
+    @Test
+    fun `navegando tambien se puede seguir la que termino recien`() {
+        trips.finished.value = listOf(TripSummary(Trip(2, nowMs - 600_000, nowMs - 60_000, DataSource.LIVE)))
+        startControls()
+        waitForText("Seguir la que terminó recién")
+        tap("Seguir la que terminó recién")
+        compose.waitForIdle()
+        assertEquals(listOf("seguir"), trips.calls)
     }
 
     @Test
@@ -183,15 +291,15 @@ class TripsRouteTest {
         trips.finished.value = listOf(TripSummary(record.trip, miles = 2.0))
         start()
         waitForText("2,0 mn")
-        compose.onNodeWithText("Ver").performClick()
+        open()
         waitForText("Lo que pasó")
         compose.onNodeWithText("Sin datos del AIS en esta salida.").assertExists()
         compose.onNodeWithContentDescription("Traza, el norte arriba").assertIsDisplayed()
-        listOf("A motor10 min", "A vela10 min", "Sin datos5 min").forEach { line ->
-            val (label, value) = line.replaceFirst(Regex("(?=\\d)"), "|").split("|")
+        listOf("A motor" to "10 min", "A vela" to "10 min", "Sin datos" to "5 min", "Duración" to "25 min").forEach { (label, value) ->
             compose.onNode(hasText(label) and hasText(value)).assertExists()
         }
-        compose.onNodeWithText("Mayor y Génova 1", substring = false).assertExists()
+        compose.onNodeWithText("Viento real").assertExists()
+        assertEquals("en las velas y en lo que pasó", 2, compose.onAllNodesWithText("Mayor y Génova 1").fetchSemanticsNodes().size)
         compose.onNodeWithText("«delfines»", substring = true).assertExists()
         compose.onNodeWithText("Motor apagado", substring = true).assertExists()
         assertEquals(2, compose.onAllNodesWithText("a 58° estribor", substring = true).fetchSemanticsNodes().size)
@@ -214,9 +322,10 @@ class TripsRouteTest {
 
         tap("Borrar la salida")
         compose.onNodeWithText("Cancelar").performClick()
-        tap("Volver")
+        back()
         waitForText("Empezar salida")
-        compose.onNodeWithText("2,0 mn · 25 min", useUnmergedTree = true).performTouchInput { click() }
+        // Toda la tarjeta abre la salida, no solo la flecha.
+        compose.onNodeWithText("Distancia", useUnmergedTree = true).performTouchInput { click() }
         waitForText("Borrar la salida")
         tap("Borrar la salida")
         compose.onNodeWithText("Borrarla").performClick()
@@ -227,7 +336,7 @@ class TripsRouteTest {
 
     @Test
     fun `el detalle dice como anduvo el AIS`() {
-        fun open(id: Long, sentAt: Set<Int>) {
+        fun sailed(id: Long, sentAt: Set<Int>) {
             val record = record(id)
             trips.records[id] = record.copy(
                 samples = List(601) {
@@ -236,19 +345,19 @@ class TripsRouteTest {
             )
             trips.finished.value = listOf(TripSummary(record.trip, miles = 2.0))
         }
-        open(7, sentAt = setOf(60, 360))
+        sailed(7, sentAt = setOf(60, 360))
         start()
         waitForText("2,0 mn")
-        tap("Ver")
+        open()
         waitForText("Emisiones propias")
         compose.onNode(hasText("Barcos a la vez") and hasText("hasta 4")).assertExists()
         compose.onNode(hasText("Emisiones propias") and hasText("2")).assertExists()
         compose.onNode(hasText("Última emisión")).assertExists()
         compose.onNode(hasText("Más tiempo sin emitir") and hasText("5 min, desde las", substring = true)).assertExists()
-        tap("Volver")
-        open(8, sentAt = emptySet())
-        waitForText("Ver")
-        tap("Ver")
+        back()
+        sailed(8, sentAt = emptySet())
+        waitForText("Distancia")
+        open()
         waitForText("No emitió, o el multiplexor no pasa las emisiones propias.")
         compose.onAllNodesWithText("Última emisión").assertCountEquals(0)
     }
@@ -257,7 +366,7 @@ class TripsRouteTest {
     fun `desde la lista se exporta y se borra cada salida, sin entrar`() {
         trips.finished.value = listOf(7L, 8L).map { TripSummary(Trip(it, nowMs - 7_200_000, nowMs - 3_600_000, DataSource.LIVE)) }
         start()
-        waitForText("Ver")
+        waitForText("Distancia")
         compose.onAllNodesWithText("GPX")[1].performClick()
         waitForText("Guardado en Descargas: 8.GPX")
         assertEquals(Intent.ACTION_CHOOSER, shadowOf(compose.activity).nextStartedActivity.action)
@@ -273,22 +382,37 @@ class TripsRouteTest {
     }
 
     @Test
-    fun `la que esta en curso tambien se mira, se exporta y se borra`() {
-        sailing()
+    fun `la que esta en curso se termina, se mira, se exporta y se borra`() {
+        sailing(lastMs = nowMs - 125_000, source = DataSource.SIMULATOR)
         trips.records[1] = record(1).let { it.copy(trip = it.trip.copy(endedMs = null)) }
         start()
-        waitForText("Terminar salida")
+        waitForText("En curso")
+        compose.onNode(hasText("Duración") and hasText("1 h 02")).assertExists()
+        compose.onNode(hasText("Distancia") and hasText("5,3 mn")).assertExists()
+        // También desde acá se marca: con la pantalla dividida, en los instrumentos no entra.
+        compose.onNodeWithText("A motor").assertIsSelected()
+        tap("A vela")
+        compose.onNodeWithContentDescription("Cambiar las velas").performClick()
+        waitForText("Velas")
+        tap("Mayor")
+        compose.onNodeWithContentDescription("Cerrar las velas").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("SIMULADA").assertIsDisplayed()
+        compose.onNodeWithText("Hace 2 min que no llegan datos", substring = true).assertIsDisplayed()
+        compose.onAllNodesWithText("Empezar salida").assertCountEquals(0)
         tap("GPX")
         waitForText("Guardado en Descargas: 1.GPX")
-        tap("Ver")
+        open()
         waitForText("Lo que pasó")
         compose.onNode(hasText("Duración") and hasText("25 min")).assertExists()
-        tap("Volver")
+        compose.onAllNodesWithText("Corregir las velas").assertCountEquals(0) // todavía se cambian navegando
+        back()
         waitForText("Terminar salida")
+        tap("Terminar salida")
         tap("Borrar")
         compose.onNodeWithText("Borrarla").performClick()
         compose.waitForIdle()
-        assertEquals(listOf("borrar 1"), trips.calls)
+        assertEquals(listOf("sin motor", "Mayor", "terminar", "borrar 1"), trips.calls)
     }
 
     @Test
@@ -296,8 +420,8 @@ class TripsRouteTest {
         trips.records[7] = record()
         trips.finished.value = listOf(TripSummary(record().trip))
         start()
-        waitForText("Ver")
-        tap("Ver")
+        waitForText("Distancia")
+        open()
         waitForText("Corregir las velas")
         tap("Corregir las velas")
         compose.onNodeWithText("Mayor").assertIsSelected()
@@ -311,9 +435,9 @@ class TripsRouteTest {
 
         val twice = listOf(TripEvent.SailsChanged(1, Sails(Mainsail.FULL)), TripEvent.SailsChanged(2, Sails(Mainsail.REEF_1)))
         trips.records[7] = record().copy(events = twice)
-        tap("Volver")
-        waitForText("Ver")
-        tap("Ver")
+        back()
+        waitForText("Distancia")
+        open()
         waitForText("Mayor, después 1 rizo")
         tap("Corregir las velas")
         compose.onNodeWithText("en lugar de los 2 cambios marcados", substring = true).assertExists()
@@ -331,8 +455,30 @@ class TripsRouteTest {
         compose.onNodeWithText("SIMULADA: no cuenta para tu barco.").assertExists()
         compose.onNodeWithText("Ninguno: hace falta", substring = true).assertExists()
         compose.onNodeWithText("Motor encendido", substring = true).assertExists()
+        compose.onAllNodesWithText("Sin datos").assertCountEquals(0)
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         waitForText("Empezar salida")
+    }
+
+    @Test
+    @Config(qualifiers = "w1100dp-h800dp")
+    fun `en la tablet la lista queda a la vista y la salida se abre al lado`() {
+        val record = record()
+        trips.records[7] = record
+        trips.finished.value = listOf(TripSummary(record.trip, miles = 2.0))
+        start()
+        waitForText("Tocá una salida para ver su traza y sus números.")
+        open()
+        waitForText("Lo que pasó")
+        compose.onNodeWithText("Empezar salida").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Ver").assertIsSelected()
+        compose.onAllNodesWithContentDescription("Volver").assertCountEquals(0) // no hay adónde: la lista sigue ahí
+        compose.onNode(hasText("A motor") and hasText("10 min")).assertExists()
+        tap("Borrar la salida")
+        compose.onNodeWithText("Borrarla").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("borrar 7"), trips.calls)
+        waitForText("Tocá una salida")
     }
 
     @Test
