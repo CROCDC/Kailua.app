@@ -9,6 +9,7 @@ import android.provider.MediaStore.MediaColumns
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
@@ -63,12 +64,19 @@ class AppOnDeviceTest {
         return find(text)
     }
 
+    /** Mira cómo está antes de tocar: un test que falló puede haberlo dejado prendido. */
+    private fun setSimulator(on: Boolean) {
+        find("Ajustes").click()
+        val row = scrollTo("Simulador")
+        if (device.hasObject(SIMULATED) != on) row.click()
+        val done = if (on) Until.hasObject(SIMULATED) else Until.gone(SIMULATED)
+        assertTrue("simulador: $on", device.wait(done, 15_000))
+    }
+
     @Test
     fun elSimuladorSigueConLaAppAtras() {
         launchApp()
-        find("Ajustes").click()
-        scrollTo("Simulador").click()
-        find("SIMULADO")
+        setSimulator(true)
         find("Viento").click()
         find("Viento real")
 
@@ -79,18 +87,14 @@ class AppOnDeviceTest {
 
         launchApp()
         find("SIMULADO")
-        find("Ajustes").click()
-        scrollTo("Simulador").click()
-        assertTrue("vuelve a los datos del barco", device.wait(Until.gone(By.text("SIMULADO")), 10_000))
+        setSimulator(false)
     }
 
     @Test
     fun elPanelFlotaSobreOtraAppYNoLeRobaLosToques() {
         device.executeShellCommand("appops set ${app.packageName} SYSTEM_ALERT_WINDOW allow")
         launchApp()
-        find("Ajustes").click()
-        scrollTo("Simulador").click()
-        find("SIMULADO")
+        setSimulator(true)
 
         // No los Ajustes de Android: esa app oculta a propósito las ventanas superpuestas.
         app.startActivity(
@@ -99,7 +103,7 @@ class AppOnDeviceTest {
         )
         val chart = find("Toques: 0")
         find("SOG, kn")
-        chart.click()
+        chart.visibleBounds.run { device.click(centerX(), bottom - 20) } // en una pantalla chica el panel tapa el centro
         find("Toques: 1")
 
         val before = minimizeButton().visibleBounds
@@ -113,9 +117,7 @@ class AppOnDeviceTest {
 
         launchApp()
         assertTrue("se va al volver", device.wait(Until.gone(By.desc("Minimizar")), 10_000))
-        find("Ajustes").click()
-        scrollTo("Simulador").click()
-        assertTrue(device.wait(Until.gone(By.text("SIMULADO")), 10_000))
+        setSimulator(false)
     }
 
     private fun minimizeButton(): UiObject2 =
@@ -149,5 +151,9 @@ class AppOnDeviceTest {
         }
         return app.contentResolver.openInputStream(collection.buildUpon().appendPath("$id").build())!!
             .bufferedReader().use { it.readText() }
+    }
+
+    private companion object {
+        val SIMULATED: BySelector = By.textContains("SIMULADO")
     }
 }
