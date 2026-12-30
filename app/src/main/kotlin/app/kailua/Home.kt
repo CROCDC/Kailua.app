@@ -58,6 +58,7 @@ import app.kailua.feature.instruments.InstrumentsRoute
 import app.kailua.feature.logs.AppLogRoute
 import app.kailua.feature.logs.InstrumentLogsRoute
 import app.kailua.feature.panel.PanelRoute
+import app.kailua.feature.river.RiverRoute
 import app.kailua.feature.routes.RoutesRoute
 import app.kailua.feature.settings.SettingsRoute
 import app.kailua.feature.status.StatusRoute
@@ -75,6 +76,7 @@ private enum class TripTab(val title: String) { SAILED("Navegadas"), ROUTES("Der
  */
 private enum class Destination(val title: String, val icon: ImageVector, val content: @Composable (MutableState<TripTab>) -> Unit) {
     NAVIGATE("Navegar", KailuaIcons.Sailboat, { InstrumentsRoute { roomy -> TripControlsRoute(roomy) } }),
+    RIVER("Río", KailuaIcons.Waves, { RiverRoute() }),
     TRIPS("Salidas", KailuaIcons.Route, { tab -> Trips(tab) }),
     BOAT("Barco", KailuaIcons.Gauge, { Boat() }),
     SETTINGS("Ajustes", KailuaIcons.Sliders, { SettingsRoute { PanelRoute() } }),

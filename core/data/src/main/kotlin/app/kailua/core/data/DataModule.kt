@@ -17,6 +17,9 @@ import app.kailua.core.data.logs.FileAppLog
 import app.kailua.core.data.logs.FileAppLogRepository
 import app.kailua.core.data.logs.FileLogRepository
 import app.kailua.core.data.panel.DataStorePanelRepository
+import app.kailua.core.data.river.Internet
+import app.kailua.core.data.river.PhoneInternet
+import app.kailua.core.data.river.SavedRiverRepository
 import app.kailua.core.data.routes.RoomRouteRepository
 import app.kailua.core.data.routes.RouteDao
 import app.kailua.core.data.settings.DataStoreSettingsRepository
@@ -34,6 +37,7 @@ import app.kailua.core.domain.logs.AppLog
 import app.kailua.core.domain.logs.AppLogRepository
 import app.kailua.core.domain.logs.LogRepository
 import app.kailua.core.domain.panel.PanelRepository
+import app.kailua.core.domain.river.RiverRepository
 import app.kailua.core.domain.routes.RouteRepository
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.domain.trips.TripRecorder
@@ -119,6 +123,7 @@ internal interface RepositoriesModule {
     @Binds fun logs(repository: FileLogRepository): LogRepository
     @Binds fun appLog(log: FileAppLog): AppLog
     @Binds fun appLogs(repository: FileAppLogRepository): AppLogRepository
+    @Binds fun river(repository: SavedRiverRepository): RiverRepository
     @Binds fun trips(repository: RoomTripRepository): TripRepository
     @Binds fun routes(repository: RoomRouteRepository): RouteRepository
     @Binds fun tripRecorder(recorder: BoatTripRecorder): TripRecorder
@@ -134,4 +139,7 @@ object NetworkModule {
 
     @Provides
     fun boatNetwork(@ApplicationContext context: Context) = BoatNetwork { wifiSockets(context) }
+
+    @Provides
+    fun internet(@ApplicationContext context: Context): Internet = PhoneInternet(context)
 }

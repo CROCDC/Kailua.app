@@ -13,6 +13,7 @@ NMEA 0183 que reparte el gateway WiFi de a bordo. Solo escucha: nunca le escribe
 | 4. Salidas | Grabación, eventos, resumen, exportar | hecha |
 | 5. Rendimiento | Tramos estables, polar propia, prueba de ajuste | |
 | 6. Derrotas | Cargar un GPX y arrancarlo con la salida. Falta: el viento y la corriente que vienen | en curso |
+| 7. Río | Marea y viento de la costa, de internet y guardados | hecha |
 
 Qué probar en el barco: [docs/prueba-a-bordo.md](docs/prueba-a-bordo.md).
 
@@ -84,6 +85,22 @@ punto menos sería otra derrota.
 Cada versión nueva de la base necesita su migración y su test: los esquemas están en
 `core/data/schemas`.
 
+**Río** es lo único, además de la actualización, que usa internet, y solo con esa pantalla a la vista. La marea de la
+luna se calcula en el equipo (`Harmonics`), así que anda siempre; el viento la mueve más de medio metro, y por eso se
+corrige con lo último medido y con el pronóstico del INA (`TideOutlook`). Lo bajado queda guardado y cada dato dice de
+cuándo es. A bordo la WiFi del gateway no tiene internet: esas descargas piden los datos móviles, y lo del barco sigue
+por la WiFi.
+
+| Qué | De dónde | Ojo |
+|---|---|---|
+| Altura y pronóstico del río | [INA](https://alerta.ina.gob.ar/a5), API pública sin clave | No publica condiciones de uso. Parte de lo que retransmite es del SHN |
+| Viento medido | METAR de los aeropuertos, por la [NOAA](https://aviationweather.gov/data/api/) | Uno por hora |
+| Pronóstico de viento | [Open-Meteo](https://open-meteo.com/en/terms), CC BY 4.0 | Gratis solo para uso no comercial |
+
+Del SHN no se baja nada: su aviso legal prohíbe usar sus datos en aplicaciones. Solo hay un enlace a sus avisos. Las
+constantes de la marea las genera `tools/mareas/ajuste.py` con los históricos públicos de la CARP y del INA, y ahí mismo
+se mide cuánto erran.
+
 El panel flotante corre en el mismo servicio que graba. Muestra lo fijo más los `Indicator` que
 publica cada módulo con Hilt: no conoce a ninguno.
 
@@ -97,7 +114,7 @@ panel, publicarlo como en `InstrumentsIndicators`.
 
 Se usa a pleno sol y con el barco moviéndose. De ahí salen las reglas, que viven en `core:ui`:
 
-- **Cuatro secciones.** Navegar (los instrumentos y lo de la salida en curso), Salidas (las navegadas y las derrotas), Barco (los
+- **Cinco secciones.** Navegar (los instrumentos y lo de la salida en curso), Río (la marea y el viento de la costa), Salidas (las navegadas y las derrotas), Barco (los
   equipos, los registros y lo que le pasó a la app) y Ajustes. La barra va abajo con la pantalla
   parada y al costado acostada. Arriba, en todas, la conexión y la grabación: si algo anda mal se
   pone amarilla, y tocarla lleva a Barco.

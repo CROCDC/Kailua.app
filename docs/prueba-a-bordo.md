@@ -41,3 +41,10 @@ No hace falta estar a bordo: alcanza con el equipo que tenga Navionics.
 
 - En Navionics, compartir una ruta como GPX y elegir **Kailua**. Tiene que abrirse en **Salidas → Derrotas** con la ruta cargada, y los
   mismos puntos y millas. Si Kailua no aparece para elegir, guardar el archivo y cargarlo con **Cargar un GPX**.
+
+## Río, con la WiFi del barco
+
+Con los datos móviles prendidos y la tablet o el teléfono en la WiFi del gateway:
+
+- En **Río**, **Actualizar** trae la altura y el viento, y los instrumentos no se cortan mientras tanto.
+- Al lado de la escala de San Fernando, la altura de **Ahora** coincide con lo que marca, con 10 o 20 cm de diferencia.

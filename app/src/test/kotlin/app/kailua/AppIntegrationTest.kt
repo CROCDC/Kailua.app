@@ -30,6 +30,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import app.kailua.core.data.NetworkModule
+import app.kailua.core.data.river.Internet
 import app.kailua.core.data.source.BoatNetwork
 import app.kailua.core.domain.BoatRepository
 import app.kailua.core.domain.BoatSession
@@ -106,6 +107,9 @@ class AppIntegrationTest {
 
     @BindValue
     val network = BoatNetwork { flowOf(SocketFactory.getDefault()) }
+
+    @BindValue
+    val internet = Internet { throw IOException("sin internet") }
 
     @Inject lateinit var repository: BoatRepository
     @Inject lateinit var settings: SettingsRepository
@@ -273,7 +277,7 @@ class AppIntegrationTest {
         compose.onNodeWithText("Ajustes").performClick()
         waitForText("Simulador")
         compose.onNodeWithText("Simulador").performScrollTo().performClick()
-        listOf("Ajustes", "Salidas", "Derrotas", "Navegadas", "Barco", "Registros", "App", "Equipos", "Navegar").forEach {
+        listOf("Ajustes", "Río", "Salidas", "Derrotas", "Navegadas", "Barco", "Registros", "App", "Equipos", "Navegar").forEach {
             compose.onNodeWithText(it).performClick()
             waitForText("SIMULADO")
         }
@@ -309,7 +313,7 @@ class AppIntegrationTest {
         waitFor("de noche") { night() }
         compose.onNodeWithText("Día").performClick()
         waitFor("de día") { !night() }
-        listOf("Salidas" to "Empezar salida", "Barco" to "Anemómetro", "Ajustes" to "Simulador", "Navegar" to "Viento aparente").forEach { (section, shown) ->
+        listOf("Río" to "Sin internet. Queda lo último que se bajó.", "Salidas" to "Empezar salida", "Barco" to "Anemómetro", "Ajustes" to "Simulador", "Navegar" to "Viento aparente").forEach { (section, shown) ->
             compose.onNodeWithText(section).performClick()
             waitForText(shown)
             compose.onNodeWithText(section).assertIsSelected()
