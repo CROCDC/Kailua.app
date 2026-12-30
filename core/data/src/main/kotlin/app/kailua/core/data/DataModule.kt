@@ -7,6 +7,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
+import androidx.room.Room
 import app.kailua.core.data.logs.LogStore
 import app.kailua.core.data.source.BoatNetwork
 import app.kailua.core.data.source.BoatSources
@@ -15,6 +16,10 @@ import app.kailua.core.data.source.wifiSockets
 import app.kailua.core.data.logs.FileLogRepository
 import app.kailua.core.data.panel.DataStorePanelRepository
 import app.kailua.core.data.settings.DataStoreSettingsRepository
+import app.kailua.core.data.trips.BoatTripRecorder
+import app.kailua.core.data.trips.RoomTripRepository
+import app.kailua.core.data.trips.TripDao
+import app.kailua.core.data.trips.TripDatabase
 import app.kailua.core.data.update.ApkInstaller
 import app.kailua.core.data.update.BackgroundUpdater
 import app.kailua.core.data.update.GithubReleaseRepository
@@ -24,6 +29,8 @@ import app.kailua.core.domain.BoatSource
 import app.kailua.core.domain.logs.LogRepository
 import app.kailua.core.domain.panel.PanelRepository
 import app.kailua.core.domain.settings.SettingsRepository
+import app.kailua.core.domain.trips.TripRecorder
+import app.kailua.core.domain.trips.TripRepository
 import app.kailua.core.domain.update.ReleaseRepository
 import app.kailua.core.domain.update.Updater
 import dagger.Binds
@@ -72,6 +79,14 @@ internal object DataModule {
     fun preferences(@ApplicationContext context: Context): DataStore<Preferences> =
         PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("ajustes") }
 
+    @Provides
+    @Singleton
+    fun tripDatabase(@ApplicationContext context: Context): TripDatabase =
+        Room.databaseBuilder(context, TripDatabase::class.java, TripDatabase.NAME).build()
+
+    @Provides
+    fun tripDao(database: TripDatabase): TripDao = database.trips()
+
     /** También está en `res/xml/registros.xml`, para compartirla. */
     private const val LOGS_DIR = "registros"
 }
@@ -86,6 +101,8 @@ internal interface RepositoriesModule {
     @Binds fun settings(repository: DataStoreSettingsRepository): SettingsRepository
     @Binds fun panel(repository: DataStorePanelRepository): PanelRepository
     @Binds fun logs(repository: FileLogRepository): LogRepository
+    @Binds fun trips(repository: RoomTripRepository): TripRepository
+    @Binds fun tripRecorder(recorder: BoatTripRecorder): TripRecorder
     @Binds fun installer(installer: SystemApkInstaller): ApkInstaller
     @Binds fun updater(updater: BackgroundUpdater): Updater
     @Binds fun releases(repository: GithubReleaseRepository): ReleaseRepository

@@ -9,4 +9,5 @@ dependencies {
     implementation(libs.gradle.kover)
     implementation(libs.gradle.ksp)
     implementation(libs.gradle.hilt)
+    implementation(libs.gradle.room)
 }

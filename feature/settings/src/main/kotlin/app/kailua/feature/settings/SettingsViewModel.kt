@@ -53,6 +53,7 @@ class SettingsViewModel @Inject constructor(
     fun setAlignment(degrees: Double) = save { setAlignment(degrees) }
     fun setNight(on: Boolean) = save { setNight(on) }
     fun setFullBrightness(on: Boolean) = save { setFullBrightness(on) }
+    fun setHeadsails(names: List<String>) = save { setHeadsails(names) }
 
     private fun save(change: suspend SettingsRepository.() -> Unit) {
         viewModelScope.launch { repository.change() }

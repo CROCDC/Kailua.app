@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.MediaStore.MediaColumns
+import app.kailua.core.domain.logs.LogFile
 import java.io.File
 import java.io.IOException
 import javax.inject.Inject
@@ -17,7 +18,7 @@ internal class Downloads @Inject constructor(private val resolver: ContentResolv
     fun save(file: File) {
         val details = ContentValues().apply {
             put(MediaColumns.DISPLAY_NAME, file.name)
-            put(MediaColumns.MIME_TYPE, if (file.extension == "csv") "text/csv" else "text/plain")
+            put(MediaColumns.MIME_TYPE, LogFile(file.name, file.length(), file.lastModified()).mimeType)
             put(MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
             put(MediaColumns.IS_PENDING, 1)
         }

@@ -2,6 +2,7 @@ package app.kailua
 
 import android.Manifest
 import android.app.Application
+import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.net.Uri
@@ -20,13 +21,19 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.kailua.core.domain.BoatRepository
+import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.LinkStatus
+import app.kailua.core.domain.RawLine
+import app.kailua.core.domain.SourceEvent
+import app.kailua.core.domain.trips.TripGuide
+import app.kailua.core.domain.trips.TripRepository
 import app.kailua.core.data.NetworkModule
 import app.kailua.core.domain.logs.LogRepository
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.data.source.BoatNetwork
 import app.kailua.core.domain.DataSource
 import app.kailua.core.testing.FIX
+import app.kailua.core.testing.FakeBoatRepository
 import app.kailua.core.testing.FakeGateway
 import app.kailua.core.testing.WIND
 import app.kailua.core.testing.sendLines
@@ -35,6 +42,10 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.android.testing.UninstallModules
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -61,6 +72,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.time.Duration
+import java.time.Instant
 import javax.inject.Inject
 import javax.net.SocketFactory
 
@@ -83,6 +95,7 @@ class AppIntegrationTest {
     @Inject lateinit var repository: BoatRepository
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var logs: LogRepository
+    @Inject lateinit var trips: TripRepository
 
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val gateway = FakeGateway()
@@ -227,7 +240,7 @@ class AppIntegrationTest {
         compose.onNodeWithText("Ajustes").performClick()
         waitForText("Simulador")
         compose.onNodeWithText("Simulador").performScrollTo().performClick()
-        listOf("Ajustes", "Registro", "Panel", "Viento", "Estado").forEach {
+        listOf("Ajustes", "Registro", "Panel", "Viento", "Salidas", "Estado").forEach {
             compose.onNodeWithText(it).performClick()
             waitForText("SIMULADO")
         }
@@ -285,6 +298,62 @@ class AppIntegrationTest {
                 compose.onAllNodesWithContentDescription("Minimizar").fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty()
             }
         }
+    }
+
+    @Test
+    fun `una salida se empieza, se marca, sobrevive al servicio y se termina`() = launchApp {
+        val running = runRequestedService()
+        val client = gateway.awaitClient()
+        client.sendLines(WIND, FIX)
+        compose.onNodeWithText("Salidas").performClick()
+        waitForText("Empezar salida")
+        compose.onNodeWithText("Empezar salida").performClick()
+        waitForText("Terminar salida")
+        compose.onNodeWithText("Sin motor").performClick()
+        compose.onNodeWithText("Génova 1").performClick()
+        waitFor("una muestra") {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+            client.sendLines(WIND, FIX)
+            runBlocking { trips.current.first() }?.last?.awsKnots != null
+        }
+        running.destroy()
+        assertTrue(runBlocking { trips.current.first() }!!.rig.isSailing)
+        compose.onNodeWithText("Terminar salida").performClick()
+        waitForText("Seguir la que terminó recién")
+        assertEquals(1, runBlocking { trips.finished.first() }.size)
+    }
+
+    @Test
+    fun `con la app atras, la sugerencia es un aviso que se contesta con un toque`() {
+        val prompts = MutableStateFlow(false)
+        val boat = FakeBoatRepository()
+        val guide = TripGuide(boat, trips)
+        val scope = MainScope()
+        scope.launch { guide.run() }
+        scope.launch { TripPrompts(app, guide).run(prompts) }
+        val shown = shadowOf(app.getSystemService(NotificationManager::class.java))
+        var second = 0
+        waitFor("el aviso") {
+            // La base de datos contesta desde otro hilo: se navega hasta que la guía haya visto el minuto.
+            val nowMs = second++ * 1000L
+            boat.session.value = BoatSession().on(SourceEvent.Line(FIX), nowMs, RawLine(Instant.EPOCH, FIX))
+            shadowOf(Looper.getMainLooper()).idle()
+            shown.size() == 1
+        }
+        assertTrue("recién al minuto", second > 60)
+        val notification = shown.allNotifications.single()
+        assertEquals(listOf("Empezar", "No"), notification.actions.map { it.title.toString() })
+        prompts.value = true
+        waitFor("a la vista no hace falta") { shown.size() == 0 }
+        prompts.value = false
+        waitFor("otra vez") { shown.size() == 1 }
+        notification.actions[0].actionIntent.send()
+        waitFor("empezó") { runBlocking { trips.current.first() } != null }
+        notification.actions[1].actionIntent.send()
+        shadowOf(Looper.getMainLooper()).idle()
+        scope.cancel()
+        waitFor("sin aviso") { shown.size() == 0 }
+        runBlocking { trips.finish() }
     }
 
     @Test

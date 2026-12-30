@@ -16,6 +16,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import app.kailua.core.domain.BoatRepository
+import app.kailua.core.domain.trips.TripGuide
+import app.kailua.core.domain.trips.TripRecorder
 import app.kailua.feature.panel.FloatingPanel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.MainScope
@@ -34,6 +36,15 @@ class BoatService : Service() {
     @Inject
     lateinit var panel: FloatingPanel
 
+    @Inject
+    lateinit var tripRecorder: TripRecorder
+
+    @Inject
+    lateinit var tripGuide: TripGuide
+
+    @Inject
+    lateinit var tripPrompts: TripPrompts
+
     private val scope = MainScope()
 
     private val wakeLock by lazy {
@@ -46,6 +57,9 @@ class BoatService : Service() {
         super.onCreate()
         val appVisible = ProcessLifecycleOwner.get().lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.STARTED) }
         scope.launch { panel.run(appVisible) }
+        scope.launch { tripRecorder.run() }
+        scope.launch { tripGuide.run() }
+        scope.launch { tripPrompts.run(appVisible) }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

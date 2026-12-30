@@ -14,7 +14,7 @@ import java.util.Locale
 
 /** Lo que se graba en cada conexión: todo lo que llegó, y una planilla con un renglón por segundo. */
 internal class Recording(rawFile: File, trackFile: File, zone: ZoneId) : Closeable {
-    private val files = setOf(rawFile.name, trackFile.name)
+    val files: Set<String> = setOf(rawFile.name, trackFile.name)
     private val raw = LineWriter(rawFile)
     private val track = LineWriter(trackFile).apply { write(TRACK_COLUMNS.joinToString(",") { it.first }) }
     private val lineTime = LINE_TIME.withZone(zone)

@@ -1,0 +1,65 @@
+package app.kailua.core.domain.trips
+
+/**
+ * El resumen de una salida terminada.
+ *
+ * @property sailingMs y [engineMs] no cuentan los huecos: [gapMs].
+ * @property maxSogKnots sostenida 10 segundos: un salto del GPS no es un récord.
+ * @property minTwsKnots y [maxTwsKnots] dejan afuera el 5 % de cada punta. Null si no hubo viento.
+ */
+data class TripSummary(
+    val trip: Trip,
+    val miles: Double = 0.0,
+    val sailingMs: Long = 0,
+    val engineMs: Long = 0,
+    val gapMs: Long = 0,
+    val averageSogKnots: Double? = null,
+    val maxSogKnots: Double? = null,
+    val minTwsKnots: Double? = null,
+    val maxTwsKnots: Double? = null,
+    val steadyMs: Long = 0,
+) {
+    val durationMs: Long get() = (trip.endedMs ?: trip.startedMs) - trip.startedMs
+}
+
+/** Todo lo que se muestra de una salida, calculado de lo crudo. */
+class TripAnalysis(val record: TripRecord, alignmentDeg: Double) {
+    val track: List<TrackPoint> = record.track(alignmentDeg)
+    val legs: List<SteadyLeg> = track.steadyLegs()
+    val summary: TripSummary = summarize()
+
+    private fun summarize(): TripSummary {
+        var miles = 0.0
+        var sailingMs = 0L
+        var engineMs = 0L
+        var recordedMs = 0L
+        track.zipWithNext { from, to ->
+            miles += milesBetween(from.sample, to.sample)
+            if (!to.afterGap) {
+                val elapsed = to.sample.atMs - from.sample.atMs
+                recordedMs += elapsed
+                if (from.rig.engineOn) engineMs += elapsed else if (from.rig.sails.isUp) sailingMs += elapsed
+            }
+        }
+        val sogs = track.mapNotNull { it.sogKnots }
+        val winds = track.mapNotNull { it.trueWind?.speedKnots }.sorted()
+        val trip = record.trip
+        val totalMs = (trip.endedMs ?: record.samples.lastOrNull()?.atMs ?: trip.startedMs) - trip.startedMs
+        return TripSummary(
+            trip = trip,
+            miles = miles,
+            sailingMs = sailingMs,
+            engineMs = engineMs,
+            gapMs = (totalMs - recordedMs).takeIf { it > GAP_MS } ?: 0,
+            averageSogKnots = sogs.takeIf { it.isNotEmpty() }?.average(),
+            maxSogKnots = sogs.maxOrNull(),
+            minTwsKnots = winds.percentile(5),
+            maxTwsKnots = winds.percentile(95),
+            steadyMs = legs.sumOf { it.toMs - it.fromMs },
+        )
+    }
+}
+
+/** De una lista ordenada. */
+internal fun List<Double>.percentile(percent: Int): Double? =
+    if (isEmpty()) null else this[Math.round((size - 1) * percent / 100.0).toInt()]

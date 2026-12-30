@@ -7,6 +7,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.zip.GZIPOutputStream
 
 /** Los registros guardados en el equipo. */
 internal class LogStore(
@@ -21,8 +22,24 @@ internal class LogStore(
         return Recording(freeFile("nmea-$time", "txt"), freeFile("datos-$time", "csv"), zone)
     }
 
+    /** El NMEA crudo ocupa 2 MB por hora, y comprimido la quinta parte. */
+    fun compressFinished(recording: Set<String>) {
+        val finished = dir.listFiles { file -> file.name.startsWith("nmea-") && file.extension == "txt" && file.name !in recording }
+        for (file in finished.orEmpty()) {
+            val partial = File(dir, "${file.name}.partial")
+            try {
+                GZIPOutputStream(partial.outputStream()).use { output -> file.inputStream().use { it.copyTo(output) } }
+                partial.setLastModified(file.lastModified())
+                // Recién con el comprimido entero en su lugar se borra el original.
+                if (partial.renameTo(File(dir, "${file.name}.gz"))) file.delete()
+            } catch (_: IOException) {
+                partial.delete() // sin lugar: queda como estaba
+            }
+        }
+    }
+
     /** Del más nuevo al más viejo. */
-    fun list(): List<LogFile> = dir.listFiles { file -> file.extension in setOf("txt", "csv") }.orEmpty()
+    fun list(): List<LogFile> = dir.listFiles { file -> file.extension in setOf("txt", "csv", "gz") }.orEmpty()
         .map(::describe)
         .sortedByDescending { it.modifiedMs }
 
@@ -53,7 +70,7 @@ internal class LogStore(
     private fun freeFile(name: String, extension: String): File =
         generateSequence(1) { it + 1 }
             .map { File(dir, if (it == 1) "$name.$extension" else "$name-$it.$extension") }
-            .first { !it.exists() }
+            .first { !it.exists() && !File(dir, "${it.name}.gz").exists() }
 
     private companion object {
         val NAME_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss")

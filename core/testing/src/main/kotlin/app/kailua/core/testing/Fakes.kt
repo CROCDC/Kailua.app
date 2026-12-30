@@ -11,6 +11,12 @@ import app.kailua.core.domain.panel.PanelSettings
 import app.kailua.core.domain.panel.PanelSize
 import app.kailua.core.domain.settings.Settings
 import app.kailua.core.domain.settings.SettingsRepository
+import app.kailua.core.domain.trips.CurrentTrip
+import app.kailua.core.domain.trips.Sails
+import app.kailua.core.domain.trips.TripExport
+import app.kailua.core.domain.trips.TripRecord
+import app.kailua.core.domain.trips.TripRepository
+import app.kailua.core.domain.trips.TripSummary
 import app.kailua.core.domain.update.Release
 import app.kailua.core.domain.update.UpdateProgress
 import app.kailua.core.domain.update.Updater
@@ -45,6 +51,7 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun setAlignment(degrees: Double) = settings.update { it.copy(alignmentDeg = degrees) }
     override suspend fun setNight(on: Boolean) = settings.update { it.copy(night = on) }
     override suspend fun setFullBrightness(on: Boolean) = settings.update { it.copy(fullBrightness = on) }
+    override suspend fun setHeadsails(names: List<String>) = settings.update { it.copy(headsails = names) }
 }
 
 class FakeUpdater : Updater {
@@ -53,6 +60,30 @@ class FakeUpdater : Updater {
 
     override fun update(release: Release) { calls += release }
     override fun wasInterrupted() = false
+}
+
+/** Anota lo que le piden. Lo que se muestra se le pone a mano. */
+class FakeTripRepository : TripRepository {
+    override val current = MutableStateFlow<CurrentTrip?>(null)
+    override val finished = MutableStateFlow(emptyList<TripSummary>())
+    val records = mutableMapOf<Long, TripRecord>()
+    val calls = CopyOnWriteArrayList<String>()
+
+    @Volatile
+    var fails = false
+
+    override suspend fun start() { calls += "empezar" }
+    override suspend fun finish() { calls += "terminar" }
+    override suspend fun resumeLast() { calls += "seguir" }
+    override suspend fun setSails(sails: Sails) { calls += sails.label }
+    override suspend fun setEngine(on: Boolean) { calls += if (on) "motor" else "sin motor" }
+    override suspend fun addNote(text: String) { calls += "nota $text" }
+    override suspend fun load(tripId: Long): TripRecord? = records[tripId]
+    override suspend fun delete(tripId: Long) { calls += "borrar $tripId" }
+    override suspend fun export(tripId: Long, format: TripExport): String {
+        if (fails) throw IOException("falla pedida")
+        return "content://salidas/$tripId.${format.name}"
+    }
 }
 
 class FakePanelRepository : PanelRepository {

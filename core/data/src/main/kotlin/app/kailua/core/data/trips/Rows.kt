@@ -1,0 +1,59 @@
+package app.kailua.core.data.trips
+
+import app.kailua.core.domain.DataSource
+import app.kailua.core.domain.trips.Mainsail
+import app.kailua.core.domain.trips.Sails
+import app.kailua.core.domain.trips.Sample
+import app.kailua.core.domain.trips.Trip
+import app.kailua.core.domain.trips.TripEvent
+import app.kailua.core.domain.trips.TripSummary
+import app.kailua.core.nmea.GeoPoint
+
+/** Cómo se guarda cada cosa. Estas palabras ya están escritas en el equipo: no cambiarlas. */
+private const val SAILS = "velas"
+private const val ENGINE = "motor"
+private const val NOTE = "nota"
+
+internal fun TripRow.toTrip() = Trip(id, startedMs, endedMs, DataSource.valueOf(source))
+
+internal fun TripRow.toSummary() = TripSummary(
+    trip = toTrip(),
+    miles = summary?.miles ?: 0.0,
+    sailingMs = summary?.sailingMs ?: 0,
+    engineMs = summary?.engineMs ?: 0,
+    gapMs = summary?.gapMs ?: 0,
+    averageSogKnots = summary?.averageSogKnots,
+    maxSogKnots = summary?.maxSogKnots,
+    minTwsKnots = summary?.minTwsKnots,
+    maxTwsKnots = summary?.maxTwsKnots,
+    steadyMs = summary?.steadyMs ?: 0,
+)
+
+internal fun TripSummary.toColumns() = SummaryColumns(
+    miles, sailingMs, engineMs, gapMs, averageSogKnots, maxSogKnots, minTwsKnots, maxTwsKnots, steadyMs,
+)
+
+internal fun SampleRow.toSample() = Sample(
+    atMs = atMs,
+    position = if (latitude != null && longitude != null) GeoPoint(latitude, longitude) else null,
+    sogKnots = sogKnots,
+    cogDeg = cogDeg,
+    awaDeg = awaDeg,
+    awsKnots = awsKnots,
+)
+
+internal fun Sample.toRow(tripId: Long) =
+    SampleRow(tripId, atMs, position?.latitude, position?.longitude, sogKnots, cogDeg, awaDeg, awsKnots)
+
+internal fun EventRow.toEvent(): TripEvent = when (kind) {
+    SAILS -> TripEvent.SailsChanged(atMs, Sails(Mainsail.valueOf(mainsail!!), headsail))
+    ENGINE -> TripEvent.EngineChanged(atMs, engineOn!!)
+    else -> TripEvent.Note(atMs, text.orEmpty())
+}
+
+internal fun TripEvent.toRow(tripId: Long): EventRow = when (this) {
+    is TripEvent.SailsChanged ->
+        EventRow(tripId = tripId, atMs = atMs, kind = SAILS, mainsail = sails.mainsail.name, headsail = sails.headsail)
+    is TripEvent.EngineChanged -> EventRow(tripId = tripId, atMs = atMs, kind = ENGINE, engineOn = on)
+    is TripEvent.Note -> EventRow(tripId = tripId, atMs = atMs, kind = NOTE, text = text)
+}

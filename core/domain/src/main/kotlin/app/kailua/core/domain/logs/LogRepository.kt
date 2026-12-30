@@ -6,6 +6,12 @@ import java.io.IOException
 data class LogFile(val name: String, val bytes: Long, val modifiedMs: Long) {
     /** La planilla ya está calculada: solo se reproduce el NMEA crudo. */
     val isTrack: Boolean get() = name.endsWith(".csv")
+
+    val mimeType: String get() = when {
+        isTrack -> "text/csv"
+        name.endsWith(".gz") -> "application/gzip"
+        else -> "text/plain"
+    }
 }
 
 /** Los registros guardados. Bloquea: llamar fuera del hilo de la pantalla. */
