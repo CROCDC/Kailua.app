@@ -8,10 +8,13 @@ import app.kailua.core.domain.BoatState
 import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.LinkStatus
 import app.kailua.core.domain.logs.AppLog
+import app.kailua.core.domain.update.AppVisibility
+import app.kailua.core.domain.update.Interrupted
 import app.kailua.core.domain.update.Release
 import app.kailua.core.domain.update.UpdateProgress
 import app.kailua.core.domain.update.Updater
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -25,7 +28,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import java.io.File
-import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -35,6 +37,7 @@ internal class BackgroundUpdater(
     private val downloader: ApkDownloader,
     private val installer: ApkInstaller,
     private val boat: BoatSource,
+    private val app: AppVisibility,
     private val scope: CoroutineScope,
     private val log: AppLog,
 ) : Updater {
@@ -45,13 +48,17 @@ internal class BackgroundUpdater(
         downloader: ApkDownloader,
         installer: ApkInstaller,
         boat: BoatSource,
+        app: AppVisibility,
         @AppScope scope: CoroutineScope,
         log: AppLog,
-    ) : this(File(context.noBackupFilesDir, "retomar-conexion"), downloader, installer, boat, scope, log)
+    ) : this(File(context.noBackupFilesDir, "retomar-conexion"), downloader, installer, boat, app, scope, log)
 
     private val _progress = MutableStateFlow<UpdateProgress>(UpdateProgress.Idle)
     override val progress: StateFlow<UpdateProgress> = _progress.asStateFlow()
     private var job: Job? = null
+
+    @Volatile
+    private var confirmation: (() -> Unit)? = null
 
     @Synchronized
     override fun update(release: Release) {
@@ -64,18 +71,43 @@ internal class BackgroundUpdater(
                 waitToLeaveBoat()
                 _progress.value = UpdateProgress.Installing(release)
                 log.event("Se instala el build ${release.build}")
-                if (boat.session.value.link != LinkStatus.DISCONNECTED) marker.createNewFile()
-                installer.install(apk)
+                leaveMarker()
+                installer.install(apk) { show ->
+                    confirmation = show
+                    _progress.value = UpdateProgress.WaitingForConfirmation(release)
+                }
                 _progress.value = UpdateProgress.Idle
-            } catch (e: IOException) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) { // Android rechaza de muchas formas, y ninguna puede cerrar la app
                 marker.delete()
                 log.error("No se pudo actualizar al build ${release.build}", e)
                 _progress.value = UpdateProgress.Failed(release, e.message ?: "falló la conexión")
+            } finally {
+                confirmation = null
             }
         }
     }
 
-    override fun wasInterrupted(): Boolean = marker.delete()
+    override fun confirm() {
+        confirmation?.invoke()
+    }
+
+    private fun leaveMarker() {
+        val was = listOfNotNull(
+            CONNECTED.takeIf { boat.session.value.link != LinkStatus.DISCONNECTED },
+            VISIBLE.takeIf { app.isVisible() },
+        )
+        if (was.isNotEmpty()) marker.writeText(was.joinToString("\n"))
+    }
+
+    override fun interrupted(): Interrupted? {
+        if (!marker.exists()) return null
+        val was = marker.readLines()
+        marker.delete()
+        // Hasta la 0.8 la marca iba vacía, y solo si estaba conectada.
+        return Interrupted(connected = was.isEmpty() || CONNECTED in was, visible = VISIBLE in was)
+    }
 
     private enum class Whereabouts { ABOARD, NO_SIGNAL, DISCONNECTED }
 
@@ -109,5 +141,7 @@ internal class BackgroundUpdater(
 
     companion object {
         const val AWAY_MS = 10 * 60_000L
+        private const val CONNECTED = "conectada"
+        private const val VISIBLE = "a la vista"
     }
 }

@@ -7,11 +7,13 @@ import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.LinkStatus
 import app.kailua.core.domain.RawLine
 import app.kailua.core.domain.SourceEvent
+import app.kailua.core.domain.update.Interrupted
 import app.kailua.core.domain.update.Release
 import app.kailua.core.domain.update.UpdateProgress
 import app.kailua.core.nmea.NmeaWriter
 import app.kailua.core.testing.FakeAppLog
 import app.kailua.core.testing.FakeBoatRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -21,7 +23,7 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -42,7 +44,8 @@ class BackgroundUpdaterTest {
     private val boat = FakeBoatRepository()
     private val log = FakeAppLog()
     private val installed = mutableListOf<String>()
-    private var installer = ApkInstaller { installed += it.readText() }
+    private var visible = false
+    private var installer = ApkInstaller { apk, _ -> installed += apk.readText() }
     private val release by lazy { Release(9, server.url("/a.apk").toString()) }
 
     @Before
@@ -52,7 +55,8 @@ class BackgroundUpdaterTest {
     fun tearDown() = server.close()
 
     private fun updater(scope: CoroutineScope) = BackgroundUpdater(
-        File(folder.root, "marca"), ApkDownloader(File(folder.root, "apk")), { installer.install(it) }, boat, scope, log,
+        File(folder.root, "marca"), ApkDownloader(File(folder.root, "apk")), { apk, onConfirm -> installer.install(apk, onConfirm) },
+        boat, { visible }, scope, log,
     )
 
     private fun link(status: LinkStatus) {
@@ -92,8 +96,8 @@ class BackgroundUpdaterTest {
         await(updater) { it == UpdateProgress.Idle }
         assertEquals(listOf("apk"), installed)
         assertEquals(1, server.requestCount)
-        assertTrue("la conexión se retoma", updater.wasInterrupted())
-        assertFalse("una sola vez", updater.wasInterrupted())
+        assertEquals("la conexión se retoma", Interrupted(connected = true, visible = false), updater.interrupted())
+        assertNull("una sola vez", updater.interrupted())
     }
 
     @Test
@@ -107,7 +111,7 @@ class BackgroundUpdaterTest {
         link(LinkStatus.DISCONNECTED)
         await(updater) { it == UpdateProgress.Idle }
         assertEquals(listOf("apk"), installed)
-        assertFalse("desconectado queda desconectado", updater.wasInterrupted())
+        assertNull("desconectado queda desconectado", updater.interrupted())
     }
 
     @Test
@@ -147,17 +151,63 @@ class BackgroundUpdaterTest {
     fun `si falla lo dice, no deja marca y se puede reintentar`() = runTest {
         link(LinkStatus.WAITING_WIFI)
         val updater = updater(backgroundScope)
-        installer = ApkInstaller { throw IOException("no hay lugar en el equipo") }
+        installer = ApkInstaller { _, _ -> throw IOException("no hay lugar en el equipo") }
         start(updater)
         await(updater) { it == UpdateProgress.Failed(release, "no hay lugar en el equipo") }
         assertTrue(log.entries.last(), "no hay lugar en el equipo" in log.entries.last())
-        assertFalse(updater.wasInterrupted())
-        installer = ApkInstaller { throw IOException() }
+        assertNull(updater.interrupted())
+        installer = ApkInstaller { _, _ -> throw IOException() }
         start(updater)
         await(updater) { it == UpdateProgress.Failed(release, "falló la conexión") }
-        installer = ApkInstaller { installed += it.readText() }
+        installer = ApkInstaller { apk, _ -> installed += apk.readText() }
         start(updater)
         await(updater) { it == UpdateProgress.Idle }
         assertEquals(listOf("apk"), installed)
+    }
+
+    @Test
+    fun `un rechazo de Android se avisa, no cierra la app`() = runTest {
+        link(LinkStatus.WAITING_WIFI)
+        val updater = updater(backgroundScope)
+        installer = ApkInstaller { _, _ -> throw SecurityException("no tenés permiso") }
+        start(updater)
+        await(updater) { it == UpdateProgress.Failed(release, "no tenés permiso") }
+    }
+
+    @Test
+    fun `si Android pide confirmar, se puede volver a mostrar`() = runTest {
+        link(LinkStatus.WAITING_WIFI)
+        val updater = updater(backgroundScope)
+        val answer = CompletableDeferred<Unit>()
+        var shown = 0
+        installer = ApkInstaller { _, onConfirm ->
+            onConfirm { shown++ }
+            answer.await()
+        }
+        updater.confirm()
+        start(updater)
+        await(updater) { it == UpdateProgress.WaitingForConfirmation(release) }
+        updater.confirm()
+        assertEquals(1, shown)
+        answer.complete(Unit)
+        await(updater) { it == UpdateProgress.Idle }
+        updater.confirm()
+        assertEquals("ya no hay nada que confirmar", 1, shown)
+    }
+
+    @Test
+    fun `se acuerda de si estaba a la vista`() = runTest {
+        link(LinkStatus.DISCONNECTED)
+        visible = true
+        val updater = updater(backgroundScope)
+        start(updater)
+        await(updater) { it == UpdateProgress.Idle }
+        assertEquals(Interrupted(connected = false, visible = true), updater.interrupted())
+    }
+
+    @Test
+    fun `entiende la marca de las versiones anteriores`() = runTest {
+        File(folder.root, "marca").createNewFile()
+        assertEquals(Interrupted(connected = true, visible = false), updater(backgroundScope).interrupted())
     }
 }

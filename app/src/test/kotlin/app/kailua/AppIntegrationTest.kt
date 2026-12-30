@@ -381,17 +381,35 @@ class AppIntegrationTest {
     }
 
     @Test
-    fun `despues de actualizarse sigue conectada solo si lo estaba`() {
-        val updated = Intent(Intent.ACTION_MY_PACKAGE_REPLACED).setPackage(app.packageName)
-        fun startedService(): Intent? {
-            app.sendBroadcast(updated)
+    fun `despues de actualizarse vuelve como estaba`() {
+        val notifications = shadowOf(app.getSystemService(NotificationManager::class.java))
+        val marker = File(app.noBackupFilesDir, "retomar-conexion")
+        fun updated() {
+            app.sendBroadcast(Intent(Intent.ACTION_MY_PACKAGE_REPLACED).setPackage(app.packageName))
             shadowOf(Looper.getMainLooper()).idle()
-            return shadowOf(app).nextStartedService
         }
-        assertNull("estaba desconectada", startedService())
-        File(app.noBackupFilesDir, "retomar-conexion").createNewFile()
-        assertNotNull(startedService())
-        assertNull("una sola vez", startedService())
+        updated()
+        assertNull("estaba desconectada", shadowOf(app).nextStartedService)
+        marker.writeText("conectada")
+        updated()
+        assertNotNull(shadowOf(app).nextStartedService)
+        assertNull("no estaba a la vista", shadowOf(app).nextStartedActivity)
+        updated()
+        assertNull("una sola vez", shadowOf(app).nextStartedService)
+
+        marker.writeText("a la vista")
+        updated()
+        assertNull(shadowOf(app).nextStartedService)
+        assertNull("sin el permiso del panel Android no la deja abrirse", shadowOf(app).nextStartedActivity)
+        assertEquals(1, notifications.size())
+        ShadowSettings.setCanDrawOverlays(true)
+        marker.writeText("a la vista")
+        updated()
+        val back = shadowOf(app).nextStartedActivity
+        assertEquals(MainActivity::class.java.name, back.component!!.className)
+        ActivityScenario.launch<MainActivity>(back).use {
+            assertNull("estaba desconectada: sigue desconectada", shadowOf(app).nextStartedService)
+        }
     }
 
     @Test

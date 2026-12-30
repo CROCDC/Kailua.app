@@ -48,6 +48,8 @@ class UpdateViewModel @Inject constructor(
         updater.update(release)
     }
 
+    fun confirm() = updater.confirm()
+
     fun notNow() {
         _offer.value = null
     }

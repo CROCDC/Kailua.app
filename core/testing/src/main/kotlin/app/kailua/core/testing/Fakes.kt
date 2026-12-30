@@ -21,6 +21,7 @@ import app.kailua.core.domain.trips.TripExport
 import app.kailua.core.domain.trips.TripRecord
 import app.kailua.core.domain.trips.TripRepository
 import app.kailua.core.domain.trips.TripSummary
+import app.kailua.core.domain.update.Interrupted
 import app.kailua.core.domain.update.Release
 import app.kailua.core.nmea.GeoPoint
 import app.kailua.core.domain.update.UpdateProgress
@@ -65,7 +66,9 @@ class FakeUpdater : Updater {
     val calls = CopyOnWriteArrayList<Release>()
 
     override fun update(release: Release) { calls += release }
-    override fun wasInterrupted() = false
+    var confirmations = 0
+    override fun confirm() { confirmations++ }
+    override fun interrupted(): Interrupted? = null
 }
 
 /** Anota lo que le piden. Lo que se muestra se le pone a mano. */

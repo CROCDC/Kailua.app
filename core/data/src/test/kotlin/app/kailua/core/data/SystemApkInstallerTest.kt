@@ -37,11 +37,13 @@ class SystemApkInstallerTest {
     @After
     fun tearDown() = scope.cancel()
 
+    private var confirm: (() -> Unit)? = null
+
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
     private fun install(): Deferred<Unit> {
         val apk = folder.newFile().apply { writeText("apk") }
-        val result = scope.async { SystemApkInstaller(app).install(apk) }
+        val result = scope.async { SystemApkInstaller(app).install(apk) { confirm = it } }
         until { shadowOf(app).registeredReceivers.any { it.intentFilter.hasAction(ACTION) } }
         return result
     }
@@ -78,6 +80,8 @@ class SystemApkInstallerTest {
         answer(PackageInstaller.STATUS_PENDING_USER_ACTION, confirm = Intent("confirmar"))
         assertEquals("confirmar", shadowOf(app).nextStartedActivity.action)
         assertFalse(result.isCompleted)
+        checkNotNull(confirm)()
+        assertEquals("se puede volver a mostrar", "confirmar", shadowOf(app).nextStartedActivity.action)
         answer(PackageInstaller.STATUS_SUCCESS)
         assertNull(problemOf(result))
     }
