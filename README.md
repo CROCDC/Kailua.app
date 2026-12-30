@@ -91,7 +91,7 @@ JDK 21 y SDK de Android (`sdk.dir` en `local.properties` o `ANDROID_HOME`).
 ./gradlew :app:connectedDebugAndroidTest     # necesita un equipo o emulador
 ```
 
-En CI, además, corren sobre el APK que se publica, en Android 13 y 15, contra un gateway falso:
+En CI, además, corren sobre el APK que se publica, en Android 13, 15 y 16, contra un gateway falso:
 
 - `ci/resistencia.py`: una navegación con otra app adelante, la pantalla apagada y Android en su
   ahorro más agresivo; después un corte del gateway, uno de la WiFi, y la app muerta. Compara lo
