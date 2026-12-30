@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.content.FileProvider
 import app.kailua.core.data.logs.Downloads
 import app.kailua.core.domain.DataSource
+import app.kailua.core.domain.trips.Engine
 import app.kailua.core.domain.trips.ExportedTrip
 import app.kailua.core.domain.trips.GAP_MS
 import app.kailua.core.domain.trips.TrackPoint
@@ -105,6 +106,12 @@ private fun TrackPoint.extensions(): String {
 
 private const val METERS_PER_MILE = 1852.0
 
+private fun Engine?.csv() = when (this) {
+    null -> "no"
+    Engine.INBOARD -> "si"
+    Engine.OUTBOARD -> "fuera de borda"
+}
+
 private fun TripAnalysis.samplesCsv(): Sequence<String> = sequence {
     yield("hora_utc,latitud,longitud,sog_kn,cog_grados,awa_crudo_grados,aws_kn,tws_est_kn,twa_est_grados,twd_est_grados,vmg_est_kn,velas,motor,ais_barcos_10_min,ais_emitio_latitud,ais_emitio_longitud")
     for (point in track) {
@@ -115,7 +122,7 @@ private fun TripAnalysis.samplesCsv(): Sequence<String> = sequence {
                 sample.atMs.utc(), sample.position?.latitude.text(6), sample.position?.longitude.text(6),
                 sample.sogKnots.text(1), sample.cogDeg.text(1), sample.awaDeg.text(0), sample.awsKnots.text(1),
                 wind?.speedKnots.text(1), wind?.angleDeg.text(0), wind?.directionDeg.text(0), wind?.vmgKnots.text(1),
-                point.rig.sails.label.csv(), if (point.rig.engineOn) "si" else "no",
+                point.rig.sails.label.csv(), point.rig.engine.csv(),
                 sample.aisHeard?.toString().orEmpty(), sample.aisSent?.latitude.text(6), sample.aisSent?.longitude.text(6),
             ).joinToString(","),
         )
@@ -137,7 +144,7 @@ private fun TripAnalysis.legsCsv(): Sequence<String> = sequence {
 
 private fun TripEvent.label(): String = when (this) {
     is TripEvent.SailsChanged -> sails.label
-    is TripEvent.EngineChanged -> if (on) "Motor encendido" else "Motor apagado"
+    is TripEvent.EngineChanged -> engine?.let { "${it.label} encendido" } ?: "Motor apagado"
     is TripEvent.Note -> text
 }
 

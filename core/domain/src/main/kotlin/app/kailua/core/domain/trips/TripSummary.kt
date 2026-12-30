@@ -3,7 +3,7 @@ package app.kailua.core.domain.trips
 /**
  * El resumen de una salida terminada.
  *
- * @property sailingMs y [engineMs] no cuentan los huecos: [gapMs].
+ * @property sailingMs solo a vela. Ni esto ni [engineMs], con cualquier motor, cuentan los huecos: [gapMs].
  * @property maxSogKnots sostenida 10 segundos: un salto del GPS no es un récord.
  * @property minTwsKnots y [maxTwsKnots] dejan afuera el 5 % de cada punta. Null si no hubo viento.
  */
@@ -29,8 +29,15 @@ class TripAnalysis(val record: TripRecord, alignmentDeg: Double) {
     val summary: TripSummary = summarize()
     val ais: TripAis? = record.samples.ais()
 
+    /** Con el fuera de borda y sin velas. Como [sailingWithOutboardMs], es parte de [TripSummary.engineMs]. */
+    val outboardMs: Long = millis { it.engine == Engine.OUTBOARD && !it.sails.isUp }
+    val sailingWithOutboardMs: Long = millis { it.engine == Engine.OUTBOARD && it.sails.isUp }
+
     /** De una en curso, hasta su última muestra. */
     val durationMs: Long get() = (record.trip.endedMs ?: record.samples.lastOrNull()?.atMs ?: record.trip.startedMs) - record.trip.startedMs
+
+    private fun millis(counts: (Rig) -> Boolean): Long =
+        track.zipWithNext { from, to -> if (!to.afterGap && counts(from.rig)) to.sample.atMs - from.sample.atMs else 0 }.sum()
 
     private fun summarize(): TripSummary {
         var miles = 0.0

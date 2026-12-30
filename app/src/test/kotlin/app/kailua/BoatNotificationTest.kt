@@ -12,6 +12,7 @@ import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.LinkStatus
 import app.kailua.core.domain.RawLine
 import app.kailua.core.domain.SourceEvent
+import app.kailua.core.domain.trips.Engine
 import app.kailua.core.domain.trips.CurrentTrip
 import app.kailua.core.domain.trips.Mainsail
 import app.kailua.core.domain.trips.Sails
@@ -55,7 +56,7 @@ class BoatNotificationTest {
 
     private val sailing = CurrentTrip(
         Trip(1, 0, null, DataSource.LIVE),
-        listOf(TripEvent.SailsChanged(0, Sails(Mainsail.FULL, "Génova 1")), TripEvent.EngineChanged(0, false)),
+        listOf(TripEvent.SailsChanged(0, Sails(Mainsail.FULL, "Génova 1")), TripEvent.EngineChanged(0, null)),
         miles = 5.34,
         last = Sample(3_720_000),
     )
@@ -90,6 +91,8 @@ class BoatNotificationTest {
         assertEquals("Último corte: conexión rechazada.", boatNotice(cut, sailing).text)
         assertEquals("Desconectado", boatNotice(BoatSession(), null).title)
         assertEquals("Salida: 0 s · 0,0 mn · a motor", boatNotice(BoatSession(), CurrentTrip(sailing.trip)).text)
+        val assisted = sailing.copy(events = sailing.events + TripEvent.EngineChanged(1, Engine.OUTBOARD))
+        assertTrue(boatNotice(BoatSession(), assisted).text, boatNotice(BoatSession(), assisted).text.endsWith("Mayor y Génova 1 + fuera de borda"))
         assertEquals("SIMULADO · 5,0 kn · viento 0,0 kn", boatNotice(session(FIX, calmLine, source = DataSource.SIMULATOR), null).title)
     }
 

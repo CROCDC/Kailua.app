@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import app.kailua.core.domain.DataSource
+import app.kailua.core.domain.trips.Engine
 import app.kailua.core.domain.trips.CurrentTrip
 import app.kailua.core.domain.trips.Mainsail
 import app.kailua.core.domain.trips.Sails
@@ -82,7 +83,8 @@ class TripsRouteTest {
     @Composable
     private fun Scrolling(content: @Composable () -> Unit) = Column(Modifier.verticalScroll(rememberScrollState())) { content() }
 
-    private fun open() = compose.onAllNodesWithContentDescription("Ver")[0].performScrollTo().performClick()
+    /** En la flecha: en el medio de la tarjeta puede haber un botón. */
+    private fun open() = compose.onAllNodesWithContentDescription("Ver", useUnmergedTree = true)[0].performScrollTo().performClick()
 
     private fun back() = compose.onNodeWithContentDescription("Volver").performClick()
 
@@ -108,7 +110,7 @@ class TripsRouteTest {
             ((0..900) + (1200..1500)).map(::sample),
             listOf(
                 TripEvent.SailsChanged(startMs + 600_000, sails),
-                TripEvent.EngineChanged(startMs + 600_000, false),
+                TripEvent.EngineChanged(startMs + 600_000, null),
                 TripEvent.Note(startMs + 700_000, "delfines"),
             ),
         )
@@ -135,7 +137,7 @@ class TripsRouteTest {
 
     @Test
     fun `navegando, cada cosa se marca con un toque`() {
-        sailing(TripEvent.SailsChanged(0, Sails(Mainsail.FULL)), TripEvent.EngineChanged(0, false))
+        sailing(TripEvent.SailsChanged(0, Sails(Mainsail.FULL)), TripEvent.EngineChanged(0, null))
         startControls()
         waitForText("En salida · 1 h 02 min · 5,3 mn")
         compose.onNodeWithText("Mayor").assertIsSelected()
@@ -146,16 +148,17 @@ class TripsRouteTest {
         tap("Génova 2")
         tap("Sin proa")
         tap("A motor")
+        tap("Fuera de borda")
         tap("Terminar")
         compose.waitForIdle()
-        assertEquals(listOf("1 rizo", "Mayor y Génova 2", "motor", "terminar"), trips.calls)
+        assertEquals(listOf("1 rizo", "Mayor y Génova 2", "motor", "fuera de borda", "terminar"), trips.calls)
         compose.onAllNodesWithText("Sin grabar", substring = true).assertCountEquals(0)
     }
 
     @Test
     @Config(qualifiers = "w1000dp-h700dp")
     fun `en la tablet acostada entra todo en una fila`() {
-        sailing(TripEvent.EngineChanged(0, false))
+        sailing(TripEvent.EngineChanged(0, null))
         startControls()
         waitForText("En salida")
         listOf("A motor", "1 rizo", "Spinnaker", "Anotar").forEach { tap(it) }
@@ -199,7 +202,7 @@ class TripsRouteTest {
     @Test
     @Config(qualifiers = "w360dp-h800dp")
     fun `en el telefono el motor esta a un toque, y las velas en una hoja que se abre con otro`() {
-        sailing(TripEvent.SailsChanged(0, Sails(Mainsail.FULL, "Génova 1")), TripEvent.EngineChanged(0, false), source = DataSource.SIMULATOR)
+        sailing(TripEvent.SailsChanged(0, Sails(Mainsail.FULL, "Génova 1")), TripEvent.EngineChanged(0, null), source = DataSource.SIMULATOR)
         startControls(roomy = false)
         waitForText("Mayor y Génova 1")
         compose.onNodeWithText("1 h 02 min · 5,3 mn", useUnmergedTree = true).assertIsDisplayed()
@@ -255,6 +258,37 @@ class TripsRouteTest {
         tap("Bien")
         tap("Descartarla")
         assertEquals(listOf(TripAdvice.START, "no START", TripAdvice.STARTED, "no STARTED"), asked)
+    }
+
+    @Test
+    fun `si parece que va con motor, dice con cual`() {
+        val asked = mutableListOf<Any>()
+        val actions = TripsActions(accept = asked::add, acceptOther = { asked += "otro $it" }, reject = { asked += "no $it" })
+        compose.setContent { TripControls(TripsState(), TripAdvice.ENGINE, roomy = false, actions) }
+        listOf("El interno", "Fuera de borda", "No").forEach { compose.onNodeWithText(it).performClick() }
+        assertEquals(listOf(TripAdvice.ENGINE, "otro ENGINE", "no ENGINE"), asked)
+    }
+
+    /** Las velas siguen marcadas, y el detalle lo cuenta aparte de la vela. */
+    @Test
+    @Config(qualifiers = "w420dp-h900dp")
+    fun `vela y fuera de borda`() {
+        sailing(TripEvent.SailsChanged(0, Sails(Mainsail.FULL)), TripEvent.EngineChanged(0, Engine.OUTBOARD))
+        val startMs = trips.current.value!!.trip.startedMs
+        trips.records[1] = TripRecord(
+            trips.current.value!!.trip,
+            List(1201) { Sample(startMs + it * 1_000L, sogKnots = 5.0) },
+            listOf(TripEvent.EngineChanged(startMs, Engine.OUTBOARD), TripEvent.SailsChanged(startMs + 300_000, Sails(Mainsail.FULL))),
+        )
+        start()
+        waitForText("Fuera de borda")
+        compose.onNodeWithText("Fuera de borda").assertIsSelected()
+        compose.onNodeWithText("Mayor", useUnmergedTree = true).assertExists()
+        open()
+        waitForText("Vela + fuera de borda")
+        compose.onNode(hasText("Vela + fuera de borda") and hasText("15 min")).assertExists()
+        compose.onNode(hasText("Fuera de borda") and hasText("5 min")).assertExists()
+        compose.onNodeWithText("Fuera de borda encendido", substring = true).assertExists()
     }
 
     @Test
@@ -445,7 +479,7 @@ class TripsRouteTest {
 
     @Test
     fun `una salida sin datos no rompe, y atras vuelve`() {
-        val empty = TripRecord(Trip(3, 0, 1000, DataSource.SIMULATOR), emptyList(), listOf(TripEvent.EngineChanged(0, true)))
+        val empty = TripRecord(Trip(3, 0, 1000, DataSource.SIMULATOR), emptyList(), listOf(TripEvent.EngineChanged(0, Engine.INBOARD)))
         trips.records[3] = empty
         trips.finished.value = listOf(TripSummary(empty.trip))
         start()
@@ -485,11 +519,12 @@ class TripsRouteTest {
     fun `aceptar una sugerencia llega a la salida`() {
         val viewModel = TripsViewModel(boat, settings, trips, guide)
         viewModel.accept(TripAdvice.ENGINE)
+        viewModel.acceptOther(TripAdvice.ENGINE)
         viewModel.accept(TripAdvice.FINISH)
         viewModel.accept(TripAdvice.START)
         viewModel.reject(TripAdvice.START)
         compose.waitForIdle()
-        assertEquals(listOf("motor", "terminar", "empezar"), trips.calls)
+        assertEquals(listOf("motor", "fuera de borda", "terminar", "empezar"), trips.calls)
         assertTrue(viewModel.advice.value == null)
     }
 }

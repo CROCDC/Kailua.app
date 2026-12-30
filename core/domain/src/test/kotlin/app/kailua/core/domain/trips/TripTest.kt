@@ -19,7 +19,7 @@ private const val DELTA = 1e-6
 
 class TripTest {
 
-    private val underSail = listOf(TripEvent.SailsChanged(0, MAIN_AND_GENOA), TripEvent.EngineChanged(0, false))
+    private val underSail = listOf(TripEvent.SailsChanged(0, MAIN_AND_GENOA), TripEvent.EngineChanged(0, null))
 
     /** Una muestra por segundo, con el viento aparente ya resuelto. */
     private fun samples(seconds: Int, from: Int = 0, sog: (Int) -> Double = { 5.0 }, awa: (Int) -> Double = { 40.0 }) =
@@ -32,11 +32,21 @@ class TripTest {
 
     @Test
     fun `el aparejo es el ultimo que se marco, y se sale a motor`() {
-        assertEquals(Rig(Sails(), engineOn = true), emptyList<TripEvent>().rig)
+        assertEquals(Rig(Sails(), engine = Engine.INBOARD), emptyList<TripEvent>().rig)
         val rig = (underSail + TripEvent.Note(5, "delfines")).rig
-        assertEquals(Rig(MAIN_AND_GENOA, engineOn = false), rig)
+        assertEquals(Rig(MAIN_AND_GENOA, engine = null), rig)
         assertTrue(rig.isSailing)
-        assertFalse("con el motor prendido no es a vela", (rig + TripEvent.EngineChanged(9, true)).isSailing)
+        assertFalse("con el motor prendido no es a vela", (rig + TripEvent.EngineChanged(9, Engine.INBOARD)).isSailing)
+        assertFalse("con el fuera de borda tampoco", (rig + TripEvent.EngineChanged(9, Engine.OUTBOARD)).isSailing)
+    }
+
+    @Test
+    fun `el aparejo en palabras dice cual motor, y si va con velas`() {
+        assertEquals("Mayor y Génova 1", Rig(MAIN_AND_GENOA, engine = null).label)
+        assertEquals("a motor", Rig().label)
+        assertEquals("con fuera de borda", Rig(engine = Engine.OUTBOARD).label)
+        assertEquals("Mayor y Génova 1 + motor", Rig(MAIN_AND_GENOA).label)
+        assertEquals("Mayor y Génova 1 + fuera de borda", Rig(MAIN_AND_GENOA, Engine.OUTBOARD).label)
     }
 
     @Test
@@ -76,13 +86,28 @@ class TripTest {
 
     @Test
     fun `separa vela, motor y huecos`() {
-        val events = listOf(TripEvent.SailsChanged(600_000, MAIN_AND_GENOA), TripEvent.EngineChanged(600_000, false))
+        val events = listOf(TripEvent.SailsChanged(600_000, MAIN_AND_GENOA), TripEvent.EngineChanged(600_000, null))
         val summary = analysis(samples(1200) + samples(601, from = 1800), events).summary
         assertEquals(600_000, summary.engineMs)
         assertEquals(1_199_000, summary.sailingMs)
         assertEquals(601_000, summary.gapMs)
         assertEquals(2_400_000, summary.durationMs)
         assertEquals("vela, motor y hueco dan el total", summary.durationMs, summary.engineMs + summary.sailingMs + summary.gapMs)
+    }
+
+    @Test
+    fun `el fuera de borda se cuenta aparte, y mas todavia si va con velas`() {
+        val events = listOf(
+            TripEvent.EngineChanged(100_000, Engine.OUTBOARD),
+            TripEvent.SailsChanged(300_000, MAIN_AND_GENOA),
+            TripEvent.EngineChanged(700_000, null),
+        )
+        val analysis = analysis(samples(800) + samples(101, from = 900), events)
+        assertEquals(200_000, analysis.outboardMs)
+        assertEquals(400_000, analysis.sailingWithOutboardMs)
+        assertEquals("los dos son parte del motor", 700_000, analysis.summary.engineMs)
+        assertEquals(199_000, analysis.summary.sailingMs)
+        assertEquals(0, analysis(samples(300)).outboardMs)
     }
 
     @Test
@@ -135,7 +160,9 @@ class TripTest {
     @Test
     fun `a motor o sin velas no hay tramos`() {
         assertEquals(0, analysis(samples(300), listOf(TripEvent.SailsChanged(0, MAIN_AND_GENOA))).legs.size)
-        assertEquals(0, analysis(samples(300), listOf(TripEvent.EngineChanged(0, false))).legs.size)
+        assertEquals(0, analysis(samples(300), listOf(TripEvent.EngineChanged(0, null))).legs.size)
+        val assisted = listOf(TripEvent.SailsChanged(0, MAIN_AND_GENOA), TripEvent.EngineChanged(0, Engine.OUTBOARD))
+        assertEquals("vela y fuera de borda no es lo que rinde el barco", 0, analysis(samples(300), assisted).legs.size)
     }
 
     @Test
@@ -152,7 +179,7 @@ class TripTest {
     fun `un cambio de velas y una apagada del motor tambien`() {
         val change = TripEvent.SailsChanged(300_000, Sails(Mainsail.REEF_1, "Génova 2"))
         assertEquals(listOf(60_000L, 360_000L), analysis(samples(600), underSail + change).legs.map { it.fromMs })
-        val engine = listOf(TripEvent.EngineChanged(200_000, true), TripEvent.EngineChanged(300_000, false))
+        val engine = listOf(TripEvent.EngineChanged(200_000, Engine.INBOARD), TripEvent.EngineChanged(300_000, null))
         assertEquals(listOf(60_000L, 360_000L), analysis(samples(600), underSail + engine).legs.map { it.fromMs })
     }
 
@@ -177,7 +204,7 @@ class TripTest {
     @Test
     fun `una navegacion simulada de 4 horas cumple todas las condiciones, y se analiza rapido`() {
         val simulator = BoatSimulator(LocalDateTime.of(2026, 1, 1, 12, 0))
-        val events = mutableListOf<TripEvent>(TripEvent.EngineChanged(0, false))
+        val events = mutableListOf<TripEvent>(TripEvent.EngineChanged(0, null))
         val samples = List(4 * 3600) { second ->
             val now = simulator.next()
             val sails = Sails(Mainsail.FULL, now.sails.removePrefix("Mayor y "))

@@ -13,6 +13,7 @@ import app.kailua.core.domain.panel.PanelSettings
 import app.kailua.core.domain.panel.PanelSize
 import app.kailua.core.domain.settings.Settings
 import app.kailua.core.domain.settings.SettingsRepository
+import app.kailua.core.domain.trips.Engine
 import app.kailua.core.domain.trips.CurrentTrip
 import app.kailua.core.domain.trips.ExportedTrip
 import app.kailua.core.domain.trips.Sails
@@ -93,7 +94,7 @@ class FakeTripRepository : TripRepository {
     override suspend fun finish() { calls += "terminar" }
     override suspend fun resumeLast() { calls += "seguir" }
     override suspend fun setSails(sails: Sails) { calls += sails.label }
-    override suspend fun setEngine(on: Boolean) { calls += if (on) "motor" else "sin motor" }
+    override suspend fun setEngine(engine: Engine?) { calls += engine?.label?.lowercase() ?: "sin motor" }
     override suspend fun addNote(text: String) { calls += "nota $text" }
     override suspend fun correctSails(tripId: Long, sails: Sails) {
         calls += "corregir $tripId: ${sails.label}"

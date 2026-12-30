@@ -16,6 +16,7 @@ import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.RawLine
 import app.kailua.core.domain.SourceEvent
+import app.kailua.core.domain.trips.Engine
 import app.kailua.core.domain.trips.CurrentTrip
 import app.kailua.core.domain.trips.Mainsail
 import app.kailua.core.domain.trips.RecentTrack
@@ -165,12 +166,12 @@ class TripRecordingTest {
     @Test
     fun `las velas, el motor y las notas quedan con su hora`() = runTest {
         val trips = Process(this).trips
-        trips.setEngine(false) // sin salida no hay dónde anotarlo
+        trips.setEngine(null) // sin salida no hay dónde anotarlo
         trips.start()
         sail(100)
         val full = Sails(Mainsail.FULL, "Génova 1")
         trips.setSails(full)
-        trips.setEngine(false)
+        trips.setEngine(null)
         sail(100)
         trips.addNote("delfines")
         sail(1)
@@ -179,6 +180,26 @@ class TripRecordingTest {
         assertEquals(full, (events[0] as TripEvent.SailsChanged).sails)
         assertTrue(trips.now()!!.rig.isSailing)
         assertEquals("delfines", (events[2] as TripEvent.Note).text)
+    }
+
+    @Test
+    fun `se guarda cual motor, y corregir las velas no lo toca`() = runTest {
+        val trips = Process(this).trips
+        trips.start()
+        val marked = listOf(Engine.OUTBOARD, null, Engine.INBOARD, Engine.OUTBOARD)
+        marked.forEach {
+            trips.setEngine(it)
+            sail(10)
+        }
+        trips.finish()
+        trips.correctSails(1, Sails(Mainsail.FULL))
+        assertEquals(marked, trips.load(1)!!.events.filterIsInstance<TripEvent.EngineChanged>().map { it.engine })
+
+        val (_, gpx) = trips.exported(TripExport.GPX)
+        listOf("Fuera de borda encendido", "Motor apagado", "Motor encendido").forEach { mark -> assertTrue(mark, gpx.any { mark in it }) }
+        val (_, rows) = trips.exported(TripExport.SAMPLES)
+        val column = rows[0].split(',').indexOf("motor")
+        assertEquals(setOf("fuera de borda", "no", "si"), rows.drop(1).map { it.split(',')[column] }.filter { it.isNotEmpty() }.toSet())
     }
 
     @Test
@@ -287,7 +308,7 @@ class TripRecordingTest {
         sail(60)
         assertEquals(Sails(Mainsail.FULL, "Génova 2"), trips.now()!!.rig.sails)
         assertTrue("sale a motor", trips.now()!!.rig.engineOn)
-        trips.setEngine(false)
+        trips.setEngine(null)
         sail(120)
         trips.setSails(Sails(Mainsail.REEF_1, "Génova 2"))
         assertEquals("cambiar en la salida no cambia las de siempre", Mainsail.FULL, settings.settings.value.usualSails.mainsail)
@@ -301,7 +322,7 @@ class TripRecordingTest {
     fun `las velas de una salida se corrigen despues, y el resumen se rehace`() = runTest {
         val trips = Process(this).trips
         trips.start()
-        trips.setEngine(false)
+        trips.setEngine(null)
         sail(60)
         trips.setSails(Sails(Mainsail.FULL))
         trips.addNote("delfines")
@@ -427,7 +448,7 @@ class TripRecordingTest {
         val trips = Process(this).trips
         trips.start()
         trips.setSails(Sails(Mainsail.FULL, "Génova \"liviana\", 1"))
-        trips.setEngine(false)
+        trips.setEngine(null)
         trips.addNote("delfines <3 & sol")
         sail(200)
         loseBoat(60)

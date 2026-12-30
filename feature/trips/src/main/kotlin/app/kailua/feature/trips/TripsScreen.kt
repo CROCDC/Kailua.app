@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.kailua.core.domain.DataSource
+import app.kailua.core.domain.trips.Engine
 import app.kailua.core.domain.trips.CurrentTrip
 import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.trips.TripAdvice
@@ -45,9 +46,10 @@ data class TripsActions(
     val finish: () -> Unit = {},
     val resumeLast: () -> Unit = {},
     val setSails: (Sails) -> Unit = {},
-    val setEngine: (Boolean) -> Unit = {},
+    val setEngine: (Engine?) -> Unit = {},
     val addNote: (String) -> Unit = {},
     val accept: (TripAdvice) -> Unit = {},
+    val acceptOther: (TripAdvice) -> Unit = {},
     val reject: (TripAdvice) -> Unit = {},
     val open: (tripId: Long) -> Unit = {},
     val exportGpx: (tripId: Long) -> Unit = {},

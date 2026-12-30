@@ -84,8 +84,9 @@ class BackgroundUpdaterTest {
         server.enqueue(MockResponse(body = "apk"))
         updater.update(release)
         updater.update(release) // el segundo toque no arranca otra
-        runCurrent()
+        // Antes de largarla: va en otro hilo, y puede terminar enseguida.
         assertTrue(updater.progress.value is UpdateProgress.Downloading)
+        runCurrent()
     }
 
     @Test

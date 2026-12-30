@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.kailua.core.domain.BoatSource
 import app.kailua.core.domain.settings.SettingsRepository
+import app.kailua.core.domain.trips.Engine
 import app.kailua.core.domain.trips.CurrentTrip
 import app.kailua.core.domain.trips.ExportedTrip
 import app.kailua.core.domain.trips.Sails
@@ -81,7 +82,7 @@ class TripsViewModel @Inject constructor(
     fun finish() = act { finish() }
     fun resumeLast() = act { resumeLast() }
     fun setSails(sails: Sails) = act { setSails(sails) }
-    fun setEngine(on: Boolean) = act { setEngine(on) }
+    fun setEngine(engine: Engine?) = act { setEngine(engine) }
     fun addNote(text: String) = act { addNote(text) }
 
     private fun act(action: suspend TripRepository.() -> Unit) {
@@ -90,6 +91,10 @@ class TripsViewModel @Inject constructor(
 
     fun accept(advice: TripAdvice) {
         viewModelScope.launch { guide.accept(advice) }
+    }
+
+    fun acceptOther(advice: TripAdvice) {
+        viewModelScope.launch { guide.accept(advice, other = true) }
     }
 
     fun reject(advice: TripAdvice) {

@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kailua.core.domain.DataSource
+import app.kailua.core.domain.trips.Engine
 import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.trips.SteadyLeg
 import app.kailua.core.domain.trips.TripAis
@@ -144,7 +145,9 @@ private fun Summary(analysis: TripAnalysis) = BoxWithConstraints(Modifier.fillMa
         Triple("Distancia", decimal(summary.miles), "mn"),
         Triple("Duración", shortDuration(analysis.durationMs), null),
         Triple("A vela", shortDuration(summary.sailingMs), null),
-        Triple("A motor", shortDuration(summary.engineMs), null),
+        Triple("A motor", shortDuration(summary.engineMs - analysis.outboardMs - analysis.sailingWithOutboardMs), null),
+        Triple("Fuera de borda", shortDuration(analysis.outboardMs), null).takeIf { analysis.outboardMs > 0 },
+        Triple("Vela + fuera de borda", shortDuration(analysis.sailingWithOutboardMs), null).takeIf { analysis.sailingWithOutboardMs > 0 },
         Triple("Velocidad media", summary.averageSogKnots?.let(::decimal) ?: NO_DATA, "kn"),
         Triple("Máxima en 10 s", summary.maxSogKnots?.let(::decimal) ?: NO_DATA, "kn"),
         Triple("Sin datos", shortDuration(summary.gapMs), null).takeIf { summary.gapMs > 0 },
@@ -189,7 +192,7 @@ private fun Ais(ais: TripAis?) {
     if (ais.sent == 0) Text("No emitió, o el multiplexor no pasa las emisiones propias.")
 }
 
-/** La traza sola, sin carta. Llena, a vela; punteada, a motor o sin velas. Un hueco no se dibuja. */
+/** La traza sola, sin carta. Llena, a vela; punteada, con motor o sin velas. Un hueco no se dibuja. */
 @Composable
 private fun Track(analysis: TripAnalysis) {
     val lines = remember(analysis) { analysis.track.toLines() }
@@ -235,7 +238,7 @@ private fun Track(analysis: TripAnalysis) {
         }
         drawPath(north, colors.onSurface)
     }
-    Text("Llena, a vela. Punteada, a motor. El círculo es donde empezó; el norte, arriba.", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    Text("Llena, a vela. Punteada, con motor. El círculo es donde empezó; el norte, arriba.", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 }
 
 private fun Offset.plus(margin: Float) = Offset(x + margin, y + margin)
@@ -251,7 +254,7 @@ private fun Exports(message: String?, onExport: (TripExport) -> Unit) {
 
 private fun TripEvent.text(): String = when (this) {
     is TripEvent.SailsChanged -> sails.label
-    is TripEvent.EngineChanged -> if (on) "Motor encendido" else "Motor apagado"
+    is TripEvent.EngineChanged -> engine?.let { "${it.label} encendido" } ?: "Motor apagado"
     is TripEvent.Note -> "«$text»"
 }
 

@@ -59,6 +59,7 @@ class TripPrompts @Inject constructor(
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setContentIntent(open)
                 .addAction(0, advice.accept, answer(advice, accepted = true))
+                .apply { advice.other?.let { addAction(0, it, answer(advice, accepted = true, other = true)) } }
                 .addAction(0, advice.reject, answer(advice, accepted = false))
                 // Correr el aviso no puede borrar la salida que empezó sola.
                 .setDeleteIntent(answer(advice, accepted = advice == TripAdvice.STARTED))
@@ -66,12 +67,13 @@ class TripPrompts @Inject constructor(
         )
     }
 
-    private fun answer(advice: TripAdvice, accepted: Boolean): PendingIntent = PendingIntent.getBroadcast(
+    private fun answer(advice: TripAdvice, accepted: Boolean, other: Boolean = false): PendingIntent = PendingIntent.getBroadcast(
         context,
-        advice.ordinal * 2 + if (accepted) 1 else 0,
+        advice.ordinal * 3 + (if (other) 2 else if (accepted) 1 else 0),
         Intent(context, TripAnswerReceiver::class.java)
             .putExtra(TripAnswerReceiver.ADVICE, advice.name)
-            .putExtra(TripAnswerReceiver.ACCEPTED, accepted),
+            .putExtra(TripAnswerReceiver.ACCEPTED, accepted)
+            .putExtra(TripAnswerReceiver.OTHER, other),
         PendingIntent.FLAG_IMMUTABLE,
     )
 
@@ -92,7 +94,11 @@ class TripAnswerReceiver : BroadcastReceiver() {
         val pending = goAsync()
         MainScope().launch {
             try {
-                if (intent.getBooleanExtra(ACCEPTED, false)) guide.accept(advice) else guide.reject(advice)
+                if (intent.getBooleanExtra(ACCEPTED, false)) {
+                    guide.accept(advice, intent.getBooleanExtra(OTHER, false))
+                } else {
+                    guide.reject(advice)
+                }
             } finally {
                 pending?.finish() // null si la llamada no vino del sistema
             }
@@ -102,5 +108,6 @@ class TripAnswerReceiver : BroadcastReceiver() {
     companion object {
         const val ADVICE = "sugerencia"
         const val ACCEPTED = "aceptada"
+        const val OTHER = "otra"
     }
 }

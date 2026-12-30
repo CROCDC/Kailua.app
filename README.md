@@ -51,7 +51,8 @@ detalle y por qué Android la cerró la vez anterior. Se ve y se comparte en **B
 error que se atrapa y no se muestra en pantalla se anota ahí.
 
 Una salida guarda en Room, cada segundo, lo que midieron los equipos, y con su hora lo que se marcó:
-velas, motor y notas. El viento real, las distancias y los tramos estables se calculan siempre de ahí,
+velas, motor (el interno o el fuera de borda) y notas. Solo a vela, sin ningún motor, cuenta para lo que
+rinde el barco. El viento real, las distancias y los tramos estables se calculan siempre de ahí,
 así que corregir un cálculo corrige también las salidas viejas. Un rato sin datos queda como hueco: no
 se inventa. Las del simulador se marcan y no cuentan.
 

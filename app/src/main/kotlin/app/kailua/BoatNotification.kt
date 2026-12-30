@@ -44,8 +44,7 @@ fun boatNotice(session: BoatSession, trip: CurrentTrip?): BoatNotice {
     val awa = boat.awa?.value
     val sailing = trip?.let {
         val lastMs = it.last?.atMs ?: it.trip.startedMs
-        val rig = if (it.rig.engineOn) "a motor" else it.rig.sails.label
-        "Salida: ${duration(lastMs - it.trip.startedMs)} · ${decimal(it.miles)} mn · $rig"
+        "Salida: ${duration(lastMs - it.trip.startedMs)} · ${decimal(it.miles)} mn · ${it.rig.label}"
     } ?: "Sin salida en curso"
     val wind = when {
         aws == null -> "sin viento"
