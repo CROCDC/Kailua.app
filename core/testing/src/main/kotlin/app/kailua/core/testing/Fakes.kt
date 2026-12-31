@@ -44,6 +44,8 @@ class FakeBoatRepository : BoatRepository {
     override fun disconnect() { calls += "desconectar" }
     override fun replay(log: LogFile) { calls += "reproducir ${log.name}" }
     override fun stopReplay() { calls += "cortar" }
+    override fun stopRecording() { calls += "terminar la grabación" }
+    override fun startRecording() { calls += "grabar" }
 }
 
 class FakeConnection : Connection {
@@ -163,20 +165,38 @@ class FakeAppLog : AppLog, AppLogRepository {
 class FakeLogRepository(vararg logs: LogFile) : LogRepository {
     private val files = CopyOnWriteArrayList(logs.toList())
     val downloaded = CopyOnWriteArrayList<LogFile>()
+    override val changes = MutableStateFlow(0)
 
     /** Como si no quedara lugar o el archivo no se pudiera leer. */
     @Volatile
     var fails = false
 
-    override fun list(): List<LogFile> = files.toList()
-    override fun delete(log: LogFile) { files -= log }
+    /** Como si se estuvieran grabando: no se dejan borrar. */
+    @Volatile
+    var locked = false
+
+    /**
+     * Aparece o cambia uno, como al grabar o comprimir.
+     *
+     * @param tell lo que se está grabando crece sin avisar.
+     */
+    fun put(log: LogFile, tell: Boolean = true) {
+        files.removeIf { it.name == log.name }
+        files += log
+        if (tell) changes.update { it + 1 }
+    }
+
+    override fun list(): List<LogFile> = files.sortedByDescending { it.modifiedMs }
+    override fun delete(log: LogFile) {
+        if (!locked && files.remove(log)) changes.update { it + 1 }
+    }
     override fun download(log: LogFile) {
         failIfAsked()
         downloaded += log
     }
     override fun import(uri: String): LogFile {
         failIfAsked()
-        return LogFile("importado", 1, 1).also { files += it }
+        return LogFile("importado", 1, 1).also(::put)
     }
     override fun shareUri(log: LogFile) = "content://registros/${log.name}"
 

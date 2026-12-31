@@ -34,7 +34,7 @@ fun AppLogRoute(viewModel: AppLogViewModel = hiltViewModel()) {
     AppLogScreen(
         state = state,
         onDownload = viewModel::download,
-        onShare = { context.shareLog(viewModel.shareUri(it), it.mimeType) },
+        onShare = { context.shareLogs(listOf(viewModel.shareUri(it)), it.mimeType) },
         onDelete = viewModel::delete,
     )
 }
@@ -71,5 +71,5 @@ fun AppLogScreen(
         items(state.lines.asReversed()) { Text(it, style = Raw) }
         if (state.lines.isEmpty()) item { Text("Todavía no se anotó nada.") }
     }
-    deleting?.let { DeleteDialog(it, onDelete, onClose = { deleting = null }) }
+    deleting?.let { log -> DeleteDialog("¿Borrar este registro?", log.name, { onDelete(log) }, onClose = { deleting = null }) }
 }

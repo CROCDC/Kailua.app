@@ -4,20 +4,24 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.kailua.core.domain.BoatRepository
 import app.kailua.core.domain.BoatSession
-import app.kailua.core.domain.logs.LogFile
+import app.kailua.core.domain.logs.LogRecording
 import app.kailua.core.domain.logs.LogRepository
 import app.kailua.core.domain.logs.ReplayLog
+import app.kailua.core.domain.logs.recordings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import javax.inject.Inject
 
-data class LogsState(val files: List<LogFile> = emptyList(), val message: String? = null)
+data class LogsState(val recordings: List<LogRecording> = emptyList(), val message: String? = null)
 
 @HiltViewModel
 class LogsViewModel @Inject constructor(
@@ -31,23 +35,40 @@ class LogsViewModel @Inject constructor(
     private val _state = MutableStateFlow(LogsState())
     val state: StateFlow<LogsState> = _state.asStateFlow()
 
-    fun refresh() = update { _state.value.message }
+    /** De a una lectura por vez: la que termina última es también la más nueva. */
+    private val reading = Mutex()
 
-    fun download(log: LogFile) = update {
+    init {
+        // Al entrar, y cada vez que algo se graba, se comprime o se borra, aunque no sea desde acá.
+        viewModelScope.launch { logs.changes.collect { refresh() } }
+    }
+
+    /** Vuelve a leer lo guardado. Lo que se graba crece sin avisar. */
+    fun refresh() {
+        viewModelScope.launch { read { it } }
+    }
+
+    /** Los dos archivos de la grabación. */
+    fun download(recording: LogRecording) = act {
         try {
-            logs.download(log)
-            "Guardado en Descargas: ${log.name}"
+            recording.files.forEach(logs::download)
+            "Guardado en Descargas: ${recording.files.names()}"
         } catch (_: IOException) {
-            "No se pudo guardar ${log.name}. ¿Queda lugar en el equipo?"
+            "No se pudo guardar ${recording.files.names()}. ¿Queda lugar en el equipo?"
         }
     }
 
-    fun delete(log: LogFile) = update {
-        logs.delete(log)
-        "Borrado: ${log.name}"
+    /** La grabación entera. Lo dice solo si de verdad ya no está. */
+    fun delete(recording: LogRecording) = act {
+        recording.files.forEach(logs::delete)
+        when {
+            logs.list().recordings().none { it.id == recording.id } -> "Borrado: ${recording.files.names()}"
+            recording.isIn(session.value.recording) -> "Se está grabando: para borrarla, primero hay que terminarla."
+            else -> "No se pudo borrar ${recording.files.names()}."
+        }
     }
 
-    fun import(uri: String) = update {
+    fun import(uri: String) = act {
         try {
             "Importado: ${logs.import(uri).name}"
         } catch (_: IOException) {
@@ -55,19 +76,35 @@ class LogsViewModel @Inject constructor(
         }
     }
 
-    fun replay(log: LogFile) = replayLog(log)
+    /** Lo que sigue lo dice la pantalla: ya no se graba, y se puede borrar. */
+    fun stopRecording() = act {
+        boat.stopRecording()
+        null
+    }
+
+    fun startRecording() = act {
+        boat.startRecording()
+        null
+    }
+
+    fun replay(recording: LogRecording) {
+        recording.nmea?.let { replayLog(it) }
+    }
 
     fun stopReplay() = boat.stopReplay()
 
-    fun shareUri(log: LogFile): String = logs.shareUri(log)
+    fun shareUris(recording: LogRecording): List<String> = recording.files.map(logs::shareUri)
 
-    /** Hace el trabajo fuera del hilo de la pantalla y vuelve a leer la lista. */
-    private fun update(action: () -> String?) {
+    /** Hace el trabajo fuera del hilo de la pantalla, vuelve a leer la lista y cuenta cómo salió. */
+    private fun act(action: () -> String?) {
         viewModelScope.launch {
-            _state.value = withContext(Dispatchers.IO) {
-                val message = action()
-                LogsState(logs.list(), message)
-            }
+            val message = withContext(Dispatchers.IO) { action() }
+            read { message }
         }
+    }
+
+    private suspend fun read(message: (String?) -> String?) = reading.withLock {
+        val recordings = withContext(Dispatchers.IO) { logs.list().recordings() }
+        _state.update { LogsState(recordings, message(it.message)) }
     }
 }

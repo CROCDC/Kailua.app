@@ -83,8 +83,11 @@ class LogStoreTest {
         val content = text(name)
         File(dir, name).setLastModified(1_000_000)
         val current = store.record()
-        store.compressFinished(current.files)
-        store.compressFinished(current.files)
+        val before = store.changes.value
+        store.compressFinished()
+        assertEquals("avisa que cambió lo guardado", before + 1, store.changes.value)
+        store.compressFinished()
+        assertEquals(before + 1, store.changes.value)
         val names = dir.list()!!.toSet()
         assertEquals(
             setOf("$name.gz", "datos-2026-12-26_12-00-00.csv", "nmea-2026-12-26_12-00-00-2.txt", "datos-2026-12-26_12-00-00-2.csv"),
@@ -95,20 +98,55 @@ class LogStoreTest {
         assertEquals(1_000_000, compressed.modifiedMs)
         assertEquals("application/gzip", compressed.mimeType)
         assertTrue(compressed.bytes * 5 < content.length)
+        current.close()
+    }
+
+    @Test
+    fun `lo que se comprimio con la lista en pantalla se encuentra igual, y se borra`() {
+        store.record().close()
+        val shown = store.list().single { !it.isTrack } // con el nombre de antes de comprimir
+        store.compressFinished()
+        assertEquals("nmea-2026-12-26_12-00-00.txt.gz", store.file(shown).name)
+        store.delete(shown)
+        assertEquals(listOf("datos-2026-12-26_12-00-00.csv"), store.list().map { it.name })
+    }
+
+    @Test
+    fun `lo que se esta grabando no se borra ni se comprime hasta terminarlo`() {
+        val log = store.record()
+        log.append(RawLine(now, WIND))
+        val files = store.list()
+        val before = store.changes.value
+        files.forEach(store::delete)
+        store.compressFinished()
+        assertEquals(files.map { it.name }, store.list().map { it.name })
+        assertEquals(before, store.changes.value)
+        log.append(RawLine(now, WIND))
+        assertEquals("se sigue escribiendo en el mismo archivo", 2, text("nmea-2026-12-26_12-00-00.txt").lines().size - 1)
+        log.close()
+        assertEquals("terminar también es un cambio", before + 1, store.changes.value)
+        store.list().forEach(store::delete)
+        assertTrue(store.list().isEmpty())
+        assertEquals(before + 3, store.changes.value)
     }
 
     @Test
     fun `si no se puede comprimir queda el original`() {
         store.record().close()
         File(dir, "nmea-2026-12-26_12-00-00.txt.partial").mkdirs() // como si no se pudiera escribir
-        store.compressFinished(emptySet())
+        store.compressFinished()
         assertTrue(File(dir, "nmea-2026-12-26_12-00-00.txt").exists())
     }
 
     @Test
-    fun `dos en el mismo segundo no se pisan`() {
-        store.record()
+    fun `dos en el mismo segundo no se pisan, y cada una lleva su par`() {
+        store.record().close()
         assertEquals(setOf("nmea-2026-12-26_12-00-00-2.txt", "datos-2026-12-26_12-00-00-2.csv"), store.record().saved)
+        // Aunque de la primera quede un solo archivo, y comprimido.
+        store.compressFinished()
+        store.delete(LogFile("datos-2026-12-26_12-00-00.csv", 0, 0))
+        store.delete(LogFile("datos-2026-12-26_12-00-00-2.csv", 0, 0)) // se está grabando: no se va
+        assertEquals(setOf("nmea-2026-12-26_12-00-00-3.txt", "datos-2026-12-26_12-00-00-3.csv"), store.record().saved)
     }
 
     @Test
@@ -118,15 +156,20 @@ class LogStoreTest {
         val recent = store.file(store.import("x", WIND.byteInputStream())).apply { setLastModified(5_000) }
         assertEquals(listOf(recent, old), store.list().map(store::file))
         assertEquals(WIND.length.toLong(), store.list().first().bytes)
+        val before = store.changes.value
         store.delete(store.list().first())
         assertEquals(listOf(old), store.list().map(store::file))
+        store.delete(LogFile("no-existe.txt", 0, 0))
+        assertEquals("solo avisa si borró", before + 1, store.changes.value)
     }
 
     @Test
     fun `importa con un nombre seguro`() {
         assertEquals("importado-_registro_19_12.txt", store.import("../registro 19:12.log", WIND.byteInputStream()).name)
         assertEquals("importado-registro.txt", store.import(".txt", WIND.byteInputStream()).name)
-        assertEquals(2, store.list().size)
+        assertEquals("importado-registro-2.txt", store.import("registro.log", WIND.byteInputStream()).name)
+        assertEquals(3, store.list().size)
+        assertEquals(3, store.changes.value)
         assertEquals("ni un nombre raro sale de la carpeta", File(dir, "ajustes"), store.file(LogFile("../ajustes", 0, 0)))
     }
 

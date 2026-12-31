@@ -17,6 +17,8 @@ internal class FileLogRepository @Inject constructor(
     private val downloads: Downloads,
 ) : LogRepository {
 
+    override val changes = store.changes
+
     override fun list(): List<LogFile> = store.list()
 
     override fun delete(log: LogFile) = store.delete(log)

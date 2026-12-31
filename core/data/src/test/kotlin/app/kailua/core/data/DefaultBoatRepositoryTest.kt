@@ -25,6 +25,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -35,6 +36,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicLong
+import java.util.zip.GZIPInputStream
 import javax.net.SocketFactory
 
 /** El repositorio entero contra un gateway falso, con sockets de verdad. */
@@ -179,6 +181,77 @@ class DefaultBoatRepositoryTest {
         await("reproduciendo") { it.source == DataSource.REPLAY && it.boat.aws != null }
         repository.stopReplay()
         assertNull(await("en vivo") { it.source == DataSource.LIVE && it.link == LinkStatus.CONNECTED }.boat.aws)
+    }
+
+    @Test
+    fun `la grabacion se termina a mano y se empieza otra, sin soltar el gateway`() {
+        val client = connected()
+        client.sendLines(WIND)
+        val first = await("grabando") { it.boat.aws != null && it.link == LinkStatus.CONNECTED }.recording
+        assertEquals(2, first.size)
+        repository.stopRecording()
+        val ended = repository.session.value
+        assertTrue(ended.recording.isEmpty())
+        assertTrue(ended.recordingEnded)
+        assertEquals(LinkStatus.CONNECTED, ended.link)
+        client.sendLines(FIX)
+        assertTrue("los datos siguen llegando", await("posición") { it.boat.sog != null }.recordingEnded)
+        // Lo terminado queda comprimido, como el de cualquier conexión anterior.
+        val compressed = first.single { it.startsWith("nmea") } + ".gz"
+        waitFor("comprimido") { compressed in logs.list().map { it.name } }
+
+        repository.startRecording()
+        repository.startRecording()
+        val second = repository.session.value.recording
+        assertEquals("una sola a la vez", 4, logs.list().size)
+        assertEquals(2, second.size)
+        assertTrue(second.none { it in first })
+        assertFalse(repository.session.value.recordingEnded)
+        client.sendLines(WIND)
+        waitFor("grabada") { WIND in textOf(second) }
+        val before = GZIPInputStream(logs.file(LogFile(compressed, 0, 0)).inputStream()).bufferedReader().readLines()
+        assertEquals(listOf("# Conectando", "# Conectado", WIND), before.map { it.substringAfter(".000 ") })
+        assertFalse("lo que llegó en el medio no se guardó", FIX in textOf(second))
+    }
+
+    @Test
+    fun `terminada a mano, la proxima conexion vuelve a grabar sola`() {
+        connected()
+        // Conectado del todo: lo próximo que se vea desconectado es el final de esta conexión.
+        assertTrue(await("conectado") { it.link == LinkStatus.CONNECTED }.isRecording)
+        repository.stopRecording()
+        assertTrue(repository.session.value.recordingEnded)
+        repository.disconnect()
+        assertFalse(await("desconectado") { it.link == LinkStatus.DISCONNECTED }.recordingEnded)
+        repository.connect()
+        gateway.awaitClient()
+        val again = await("reconectado") { it.link == LinkStatus.CONNECTED }
+        assertTrue(again.isRecording)
+        assertFalse(again.recordingEnded)
+    }
+
+    @Test
+    fun `sin datos del barco no hay grabacion que empezar ni que terminar`() {
+        repository.startRecording()
+        repository.stopRecording()
+        assertEquals(BoatSession(), repository.session.value)
+        runBlocking { settings.setSimulator(true) }
+        repository.connect()
+        await("simulado") { it.boat.tws != null }
+        repository.startRecording()
+        repository.stopRecording()
+        val session = repository.session.value
+        assertFalse(session.isRecording)
+        assertFalse(session.recordingEnded)
+        assertTrue(logs.list().isEmpty())
+    }
+
+    private fun waitFor(what: String, condition: () -> Boolean) {
+        val limit = System.nanoTime() + 10_000_000_000
+        while (!condition()) {
+            if (System.nanoTime() > limit) throw AssertionError("No llegó: $what")
+            Thread.sleep(20)
+        }
     }
 
     @Test
