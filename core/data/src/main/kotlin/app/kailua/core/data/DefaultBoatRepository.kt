@@ -1,7 +1,7 @@
 package app.kailua.core.data
 
+import app.kailua.core.data.logs.LogRecorder
 import app.kailua.core.data.logs.LogStore
-import app.kailua.core.data.logs.Recording
 import app.kailua.core.data.source.SourceConfig
 import app.kailua.core.data.source.BoatSources
 import app.kailua.core.domain.BoatRepository
@@ -43,6 +43,7 @@ internal class DefaultBoatRepository @Inject constructor(
     override val session: StateFlow<BoatSession> = _session.asStateFlow()
 
     private val replaying = MutableStateFlow<File?>(null)
+    private val recorder = LogRecorder(logs)
     private var job: Job? = null
 
     /** Si después cambian los ajustes, cambia de fuente. */
@@ -73,28 +74,44 @@ internal class DefaultBoatRepository @Inject constructor(
         replaying.value = null
     }
 
+    override fun stopRecording() {
+        recorder.stop()
+        _session.update { it.recorded() }
+        scope.launch(Dispatchers.IO) { logs.compressFinished() }
+    }
+
+    override fun startRecording() {
+        recorder.start()
+        _session.update { it.recorded() }
+    }
+
     private suspend fun run(config: SourceConfig) {
-        val recording = if (config.dataSource == DataSource.LIVE) logs.record() else null
-        _session.value = BoatSession(source = config.dataSource, nowMs = monotonic.nowMs(), recording = recording?.saved.orEmpty())
+        val live = config.dataSource == DataSource.LIVE
+        if (live) recorder.connect()
+        _session.value = BoatSession(source = config.dataSource, nowMs = monotonic.nowMs()).recorded()
         try {
             coroutineScope {
                 val clock = launch { keepTime() }
-                val track = launch { recording?.let { keepTrack(it) } }
-                recording?.let { launch(Dispatchers.IO) { logs.compressFinished(it.files) } }
+                val track = launch { if (live) keepTrack() }
+                if (live) launch(Dispatchers.IO) { logs.compressFinished() }
                 sources.open(config).collect { event ->
                     val line = RawLine(wall.instant(), event.logText())
-                    recording?.append(line)
+                    recorder.append(line)
                     _session.update { it.on(event, monotonic.nowMs(), line) }
                 }
                 clock.cancel()
                 track.cancel()
             }
         } finally {
-            recording?.close()
+            recorder.disconnect()
             _session.update { it.disconnected() }
         }
         stopReplay() // solo una reproducción termina sola
     }
+
+    /** Lo que se graba lo sabe el grabador: la sesión lo copia. */
+    private fun BoatSession.recorded(): BoatSession =
+        recorder.status.let { copy(recording = it.files, recordingEnded = it.ended) }
 
     /** Sin esto, un dato quedaría congelado en pantalla cuando deja de llegar todo. */
     private suspend fun keepTime() = settings.settings.collectLatest { current ->
@@ -104,9 +121,9 @@ internal class DefaultBoatRepository @Inject constructor(
         }
     }
 
-    private suspend fun keepTrack(recording: Recording): Nothing = monotonic.everySecond {
-        recording.append(wall.instant(), _session.value.boat)
-        _session.update { it.copy(recording = recording.saved) }
+    private suspend fun keepTrack(): Nothing = monotonic.everySecond {
+        recorder.append(wall.instant(), _session.value.boat)
+        _session.update { it.recorded() }
     }
 
     private fun Settings.sourceConfig() = if (simulator) SourceConfig.Simulator else SourceConfig.Tcp(host, port)

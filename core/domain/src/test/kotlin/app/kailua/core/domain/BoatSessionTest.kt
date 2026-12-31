@@ -41,6 +41,7 @@ class BoatSessionTest {
         val session = connected.copy(recording = setOf("a.txt")).then(SourceEvent.Line(WIND), 1_000).disconnected()
         assertEquals(BoatState(nowMs = 1_000), session.boat)
         assertFalse(session.isRecording)
+        assertFalse("la próxima conexión vuelve a grabar", connected.copy(recordingEnded = true).disconnected().recordingEnded)
         assertEquals(2, session.lines.size)
     }
 

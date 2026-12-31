@@ -149,6 +149,7 @@ private fun BoatSession.summary(equipment: Equipment): Summary = when (equipment
     Equipment.RECORDING -> when {
         isRecording -> Summary("Todo, segundo a segundo", Level.GOOD)
         failsToRecord -> Summary("No se está grabando", Level.BAD)
+        recordingEnded -> Summary("Terminada a mano", Level.UNKNOWN)
         source != DataSource.LIVE -> Summary("Lo simulado no se graba", Level.UNKNOWN)
         else -> Summary("Empieza al conectar", Level.UNKNOWN)
     }
@@ -232,6 +233,8 @@ private fun RecordingDetail(session: BoatSession) {
             Text("En cada conexión se guardan una planilla, con un renglón por segundo, y todo lo que mandó el gateway.")
             session.recording.sorted().forEach { Text(it, style = MaterialTheme.typography.titleSmall) }
         }
+        session.recordingEnded ->
+            Text("La terminaste en Registros, y ahí se empieza otra. Si no, vuelve a grabar sola en la próxima conexión.")
         else -> Text("Con datos del barco se graba siempre, sin pedirlo. Lo simulado y lo reproducido no se graba.")
     }
 }

@@ -203,18 +203,18 @@ class AppIntegrationTest {
         compose.onNodeWithText("Barco").performClick()
         compose.onNodeWithText("Registros").performClick()
         waitForText("Reproducir")
-        val track = logs.list().single { it.isTrack }
-        logs.delete(track)
-        val log = logs.list().single()
-        compose.onNodeWithText("Navegar").performClick()
-        compose.onNodeWithText("Barco").performClick() // vuelve a Registros, que es donde se la dejó
-        waitFor("un solo registro") { compose.onAllNodesWithText("Compartir").fetchSemanticsNodes().size == 1 }
+        // Los dos archivos de la conexión son una sola grabación: se comparte entera.
+        val recorded = logs.list()
+        assertEquals(2, recorded.size)
+        val log = recorded.single { !it.isTrack }
+        waitFor("una sola grabación") { compose.onAllNodesWithText("Compartir").fetchSemanticsNodes().size == 1 }
         compose.onNodeWithText("Compartir").performClick()
         scenario.onActivity { activity ->
             @Suppress("DEPRECATION")
             val send = shadowOf(activity).nextStartedActivity.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
             @Suppress("DEPRECATION")
-            assertEquals(log.name, send.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)!!.lastPathSegment)
+            val shared = send.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)!!.map { it.lastPathSegment }
+            assertEquals(recorded.map { it.name }.toSet(), shared.toSet())
         }
 
         File(app.filesDir, "registros/${log.name}").writeText("12:00:00 $WIND\n12:00:10 $WIND\n") // que dure lo suficiente para verlo
@@ -239,6 +239,43 @@ class AppIntegrationTest {
         waitForText("Importar un registro")
         compose.onNodeWithText("Equipos").performClick()
         waitForText("Anemómetro")
+    }
+
+    @Test
+    fun `la grabacion se termina desde Registros, se borra y se empieza otra, sin perder el barco`() = launchApp {
+        runRequestedService()
+        val client = gateway.awaitClient()
+        client.sendLines(WIND, FIX)
+        waitForText("12,1")
+        waitForText("Conectado al gateway · Grabando")
+        compose.onNodeWithText("Barco").performClick()
+        compose.onNodeWithText("Registros").performClick()
+        // Una sola grabación, con la hora a la que empezó.
+        waitForText("Grabando desde las ")
+        assertEquals(1, compose.onAllNodesWithText("Grabando desde las ", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Borrar").fetchSemanticsNodes().size)
+
+        compose.onNodeWithText("Terminar la grabación").performClick()
+        waitForText("Grabación terminada: ya se puede borrar.")
+        waitForText("Conectado al gateway · Sin grabar")
+        assertTrue(repository.session.value.recordingEnded)
+        assertEquals(LinkStatus.CONNECTED, repository.session.value.link)
+        waitFor("comprimida") { logs.list().any { it.name.endsWith(".gz") } }
+
+        compose.onNodeWithText("Borrar").performClick()
+        compose.onNodeWithText("Borrarlo").performClick()
+        waitForText("Borrado: nmea-")
+        assertTrue("se fue entera", logs.list().isEmpty())
+        waitForText("Todavía no hay registros")
+
+        compose.onNodeWithText("Grabar").performClick()
+        waitForText("Grabando desde las ")
+        waitForText("Conectado al gateway · Grabando")
+        assertEquals(2, logs.list().size)
+        // Los datos no se cortaron en ningún momento: es el mismo cliente.
+        client.sendLines(WIND)
+        val nmea = logs.list().single { !it.isTrack }
+        waitFor("grabado en la nueva") { WIND in File(app.filesDir, "registros/${nmea.name}").readText() }
     }
 
     @Test

@@ -10,9 +10,9 @@ enum class Level { GOOD, PARTIAL, BAD, UNKNOWN }
 
 data class AnemometerText(val level: Level, val title: String, val hint: String)
 
-/** Conectado al barco y sin guardar: el equipo se quedó sin lugar. */
+/** Conectado al barco y sin guardar: el equipo se quedó sin lugar. Terminarla a mano no es una falla. */
 val BoatSession.failsToRecord: Boolean
-    get() = link == LinkStatus.CONNECTED && source == DataSource.LIVE && !isRecording
+    get() = link == LinkStatus.CONNECTED && source == DataSource.LIVE && !isRecording && !recordingEnded
 
 /** El estado del anemómetro ahora mismo, explicado. */
 fun BoatSession.anemometerText(): AnemometerText = diagnostics.anemometer.status(connectedMs, nowMs).text()
@@ -29,6 +29,7 @@ fun BoatSession.linkHint(): String? = when {
     link == LinkStatus.WAITING_WIFI -> "Conectá el equipo a la WiFi del KC-2W."
     link == LinkStatus.RETRYING || link == LinkStatus.CONNECTING -> lastDrop?.let { "Último corte: ${it.label}." }
     failsToRecord -> "No se está grabando: ¿queda lugar en el equipo?"
+    recordingEnded -> "Sin grabar: la grabación se terminó a mano."
     isRecording -> "Grabando todo, segundo a segundo."
     else -> null
 }

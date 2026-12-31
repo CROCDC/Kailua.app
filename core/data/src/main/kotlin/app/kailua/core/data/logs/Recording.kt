@@ -12,9 +12,13 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Lo que se graba en cada conexión: todo lo que llegó, y una planilla con un renglón por segundo. */
-internal class Recording(rawFile: File, trackFile: File, zone: ZoneId) : Closeable {
-    val files: Set<String> = setOf(rawFile.name, trackFile.name)
+/**
+ * Una grabación: todo lo que llegó, y una planilla con un renglón por segundo.
+ *
+ * @param onClose avisa que ya no se escribe más en estos archivos.
+ */
+internal class Recording(rawFile: File, trackFile: File, zone: ZoneId, private val onClose: () -> Unit = {}) : Closeable {
+    private val files: Set<String> = setOf(rawFile.name, trackFile.name)
     private val raw = LineWriter(rawFile)
     private val track = LineWriter(trackFile).apply { write(TRACK_COLUMNS.joinToString(",") { it.first }) }
     private val lineTime = LINE_TIME.withZone(zone)
@@ -37,6 +41,7 @@ internal class Recording(rawFile: File, trackFile: File, zone: ZoneId) : Closeab
     override fun close() {
         raw.close()
         track.close()
+        onClose()
     }
 
     private companion object {

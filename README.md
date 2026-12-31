@@ -42,10 +42,13 @@ feature:*  ──►  core:domain  ◄──  core:data
 Todo lo que se sabe del barco está en `BoatSource.session`. Ningún otro módulo abre sockets ni
 interpreta frases. Un dato vencido no existe en ese estado, así que no se puede mostrar.
 
-Con datos del barco se graban siempre dos archivos por conexión, sin que haya que pedirlo:
-`datos-….csv`, un renglón por segundo con posición, velocidad, rumbo y viento, y `nmea-….txt`, todo
-lo que mandó el gateway. El NMEA de conexiones anteriores se comprime solo (`.txt.gz`). Lo simulado y
-lo reproducido no se graba.
+Con datos del barco se graba siempre, sin que haya que pedirlo, y una sola grabación a la vez. Cada
+una son dos archivos con la hora de inicio en el nombre: `datos-….csv`, un renglón por segundo con
+posición, velocidad, rumbo y viento, y `nmea-….txt`, todo lo que mandó el gateway. En **Barco →
+Registros** se ven como una sola, con la hora a la que empezó, y se descargan, se comparten y se
+borran juntos. La que se está grabando se puede terminar a mano, y recién ahí borrarla; desde ahí
+mismo se empieza otra, y si no, la próxima conexión vuelve a grabar sola. El NMEA de las terminadas se
+comprime solo (`.txt.gz`). Lo simulado y lo reproducido no se graba.
 
 Lo que le pasa a la app va aparte, en `AppLog`: cortes de WiFi y del gateway, memoria, errores con su
 detalle y por qué Android la cerró la vez anterior. Se ve y se comparte en **Barco → App**. Un

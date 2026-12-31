@@ -149,6 +149,7 @@ private fun Long.megabytes() = this / (1024 * 1024)
 /** Los reintentos no lo cambian: con el gateway apagado llenarían el registro. */
 private fun BoatSession.linkText(): String = when {
     source != DataSource.LIVE -> "Datos simulados"
+    link == LinkStatus.CONNECTED && recordingEnded -> "Conectado al gateway, grabación terminada a mano"
     link == LinkStatus.CONNECTED -> "Conectado al gateway, ${if (isRecording) "grabando" else "SIN GRABAR"}"
     link == LinkStatus.WAITING_WIFI -> "Sin WiFi"
     link == LinkStatus.DISCONNECTED -> "Desconectado"
