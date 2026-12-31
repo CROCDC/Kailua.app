@@ -19,11 +19,9 @@ interface BoatRepository : BoatSource {
     fun stopReplay()
 
     /**
-     * Cierra lo que se está grabando. No se vuelve a grabar hasta [startRecording] o hasta la próxima
-     * conexión, que siempre empieza grabando. Bloquea: llamar fuera del hilo de la pantalla.
+     * Cierra lo que se está grabando y empieza otra grabación en el acto, sin perder una línea: lo
+     * cerrado ya se puede borrar. Con datos del barco se graba siempre; no hay forma de dejar de
+     * grabar. Sin conexión al barco no hace nada. Bloquea: llamar fuera del hilo de la pantalla.
      */
-    fun stopRecording()
-
-    /** Empieza una grabación nueva. No hace nada sin conexión al barco, o si ya hay una. Bloquea. */
-    fun startRecording()
+    fun cutRecording()
 }

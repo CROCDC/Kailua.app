@@ -130,15 +130,6 @@ class StatusScreenTest {
     }
 
     @Test
-    fun `terminar la grabacion a mano no es un problema, y dice donde se retoma`() {
-        show(session(*sailing).copy(recordingEnded = true))
-        row("Grabación", "Terminada a mano")
-        compose.onAllNodesWithContentDescription("Revisar").assertCountEquals(0)
-        choose("Grabación")
-        visible("La terminaste en Registros")
-    }
-
-    @Test
     fun `lo que anda mal se abre solo, y dice que hacer`() {
         // Conectado y con GPS, pero el viento no llega y no se está grabando.
         show(session(SourceEvent.Connected).on(SourceEvent.Line(FIX), 9_000, RawLine(Instant.EPOCH, "")))

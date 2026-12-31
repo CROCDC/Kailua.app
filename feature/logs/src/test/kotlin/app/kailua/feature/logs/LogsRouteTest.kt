@@ -163,7 +163,7 @@ class LogsRouteTest {
         recorded()
         boat.session.value = BoatSession(recording = setOf(nmea.name, track.name))
         viewModel.delete(listOf(nmea, track).recordings().single())
-        waitForText("Se está grabando: para borrarla, primero hay que terminarla.")
+        waitForText("Se está grabando: para borrarla, primero hay que terminarla y empezar otra.")
         assertEquals(3, logs.list().size)
     }
 
@@ -187,16 +187,12 @@ class LogsRouteTest {
     }
 
     @Test
-    fun `termina la grabacion y empieza otra`() {
+    fun `terminar la grabacion es empezar otra`() {
         recorded()
         boat.session.value = BoatSession(link = LinkStatus.CONNECTED, recording = setOf(nmea.name, track.name))
-        tap("Terminar la grabación")
-        compose.waitUntil("terminar", 10_000) { boat.calls.toList() == listOf("terminar la grabación") }
-
-        boat.session.value = BoatSession(link = LinkStatus.CONNECTED, recordingEnded = true)
-        waitForText("Grabación terminada: ya se puede borrar.")
-        tap("Grabar")
-        compose.waitUntil("grabar", 10_000) { boat.calls.last() == "grabar" }
+        tap("Terminar y empezar otra")
+        waitForText("Grabación terminada: ya se puede borrar. Se sigue grabando en una nueva.")
+        assertEquals(listOf("cortar la grabación"), boat.calls)
     }
 
     @Test

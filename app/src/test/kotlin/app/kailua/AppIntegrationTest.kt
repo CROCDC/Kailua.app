@@ -242,7 +242,7 @@ class AppIntegrationTest {
     }
 
     @Test
-    fun `la grabacion se termina desde Registros, se borra y se empieza otra, sin perder el barco`() = launchApp {
+    fun `terminar la grabacion desde Registros empieza otra, y la terminada se borra sin dejar de grabar`() = launchApp {
         runRequestedService()
         val client = gateway.awaitClient()
         client.sendLines(WIND, FIX)
@@ -250,32 +250,33 @@ class AppIntegrationTest {
         waitForText("Conectado al gateway · Grabando")
         compose.onNodeWithText("Barco").performClick()
         compose.onNodeWithText("Registros").performClick()
-        // Una sola grabación, con la hora a la que empezó.
+        // Una sola grabación, con la hora a la que empezó, y ningún botón del que haya que acordarse.
         waitForText("Grabando desde las ")
         assertEquals(1, compose.onAllNodesWithText("Grabando desde las ", substring = true).fetchSemanticsNodes().size)
         assertEquals(0, compose.onAllNodesWithText("Borrar").fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Grabar").fetchSemanticsNodes().size)
+        val first = repository.session.value.recording
 
-        compose.onNodeWithText("Terminar la grabación").performClick()
-        waitForText("Grabación terminada: ya se puede borrar.")
-        waitForText("Conectado al gateway · Sin grabar")
-        assertTrue(repository.session.value.recordingEnded)
+        compose.onNodeWithText("Terminar y empezar otra").performClick()
+        waitForText("Grabación terminada: ya se puede borrar. Se sigue grabando en una nueva.")
+        val second = repository.session.value.recording
+        assertEquals(2, second.size)
+        assertTrue(second.none { it in first })
         assertEquals(LinkStatus.CONNECTED, repository.session.value.link)
+        waitForText("Conectado al gateway · Grabando")
+        assertEquals(0, compose.onAllNodesWithText("Sin grabar", substring = true).fetchSemanticsNodes().size)
         waitFor("comprimida") { logs.list().any { it.name.endsWith(".gz") } }
+        waitFor("las dos a la vista") { compose.onAllNodesWithText("Compartir").fetchSemanticsNodes().size == 2 }
 
+        // La terminada se borra entera; la que se graba sigue, con el mismo cliente.
         compose.onNodeWithText("Borrar").performClick()
         compose.onNodeWithText("Borrarlo").performClick()
         waitForText("Borrado: nmea-")
-        assertTrue("se fue entera", logs.list().isEmpty())
-        waitForText("Todavía no hay registros")
-
-        compose.onNodeWithText("Grabar").performClick()
-        waitForText("Grabando desde las ")
-        waitForText("Conectado al gateway · Grabando")
-        assertEquals(2, logs.list().size)
-        // Los datos no se cortaron en ningún momento: es el mismo cliente.
+        assertEquals(second, logs.list().map { it.name }.toSet())
+        assertEquals(second, repository.session.value.recording)
         client.sendLines(WIND)
-        val nmea = logs.list().single { !it.isTrack }
-        waitFor("grabado en la nueva") { WIND in File(app.filesDir, "registros/${nmea.name}").readText() }
+        val nmea = second.single { it.startsWith("nmea") }
+        waitFor("grabado en la nueva") { File(app.filesDir, "registros/$nmea").readText().lines().count { WIND in it } >= 1 }
     }
 
     @Test

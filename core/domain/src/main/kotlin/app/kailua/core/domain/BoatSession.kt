@@ -21,8 +21,6 @@ data class BoatSession(
     val lines: List<RawLine> = emptyList(),
     /** Los archivos que se están grabando. Lo simulado y lo reproducido no se graba. */
     val recording: Set<String> = emptySet(),
-    /** La grabación de esta conexión se terminó a mano: no se graba, y no es una falla. */
-    val recordingEnded: Boolean = false,
     private val computer: BoatComputer = BoatComputer(source),
 ) {
     val isRecording: Boolean get() = recording.isNotEmpty()
@@ -57,7 +55,6 @@ data class BoatSession(
         link = LinkStatus.DISCONNECTED,
         connectedMs = null,
         recording = emptySet(),
-        recordingEnded = false,
         computer = BoatComputer(source),
     )
 

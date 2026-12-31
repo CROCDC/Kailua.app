@@ -25,10 +25,7 @@ class StatusTextTest {
         assertEquals(null, simulated.linkHint())
         assertEquals("No se está grabando: ¿queda lugar en el equipo?", session(SourceEvent.Connected).linkHint())
         assertEquals("Grabando todo, segundo a segundo.", session(SourceEvent.Connected).copy(recording = setOf("a")).linkHint())
-        val ended = session(SourceEvent.Connected).copy(recordingEnded = true)
-        assertEquals("Sin grabar: la grabación se terminó a mano.", ended.linkHint())
-        assertEquals("terminarla a mano no es una falla", false, ended.failsToRecord)
-        assertEquals(true, session(SourceEvent.Connected).failsToRecord)
+        assertEquals("conectado al barco, no grabar siempre es una falla", true, session(SourceEvent.Connected).failsToRecord)
     }
 
     @Test
