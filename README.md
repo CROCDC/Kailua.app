@@ -13,7 +13,7 @@ NMEA 0183 que reparte el gateway WiFi de a bordo. Solo escucha: nunca le escribe
 | 4. Salidas | Grabación, eventos, resumen, exportar | hecha |
 | 5. Rendimiento | Tramos estables, polar propia, prueba de ajuste | |
 | 6. ETA | Lugares, llegada y planificación | |
-| 7. Río | Marea y viento de la costa, de internet y guardados | hecha |
+| 7. Río | Marea y viento de la costa, de internet y guardados, y su widget para la pantalla de inicio | hecha |
 
 Qué probar en el barco: [docs/prueba-a-bordo.md](docs/prueba-a-bordo.md).
 
@@ -35,7 +35,7 @@ feature:*  ──►  core:domain  ◄──  core:data
 | `core:data` | Implementa los contratos: gateway, reproducción, simulador, registros, ajustes, GitHub |
 | `core:ui` | Tema, formatos y componentes compartidos |
 | `core:testing` | Gateway y repositorios falsos para los tests |
-| `feature:*` | Una pantalla cada uno, con su ViewModel |
+| `feature:*` | Una pantalla cada uno, con su ViewModel. `feature:river` trae además el widget de la pantalla de inicio |
 | `app` | Navegación, servicio y armado |
 | `build-logic` | Plugins de convención de Gradle |
 
@@ -83,11 +83,29 @@ llega a esa pantalla.
 Cada versión nueva de la base necesita su migración y su test: los esquemas están en
 `core/data/schemas`.
 
-**Río** es lo único, además de la actualización, que usa internet, y solo con esa pantalla a la vista. La marea de la
-luna se calcula en el equipo (`Harmonics`), así que anda siempre; el viento la mueve más de medio metro, y por eso se
-corrige con lo último medido y con el pronóstico del INA (`TideOutlook`). Lo bajado queda guardado y cada dato dice de
-cuándo es. A bordo la WiFi del gateway no tiene internet: esas descargas piden los datos móviles, y lo del barco sigue
-por la WiFi.
+**Río** es lo único, además de la actualización, que usa internet: con esa pantalla a la vista y, si el widget está
+puesto, cada media hora. La marea de la luna se calcula en el equipo (`Harmonics`), así que anda siempre; el viento la
+mueve más de medio metro, y por eso se corrige con lo último medido y con el pronóstico del INA (`TideOutlook`). Lo
+bajado queda guardado y cada dato dice de cuándo es. A bordo la WiFi del gateway no tiene internet: esas descargas piden
+los datos móviles, y lo del barco sigue por la WiFi.
+
+La pantalla muestra un lugar por vez, y de él dos bloques con la misma forma, el agua y el viento. Cada uno lleva un solo
+número grande con lo que hay ahora y su flecha, una frase con lo que hace, de dónde sale el dato, y lo que viene en una
+tabla: las tres próximas pleamares y bajamares con su día, su hora, su altura y lo que puede errar cada una, como en una
+tabla de mareas, y el viento y la racha cada tres horas. El gráfico va de seis horas atrás a un día adelante, y en su eje
+dice cuál es ahora y dónde empieza mañana.
+
+El **widget** de la pantalla de inicio (`RiverWidget`) es lo de arriba de cada bloque, para verlo sin abrir la app: el
+lugar y la hora de la cuenta; el agua, con su flecha y la próxima vuelta; el viento, con su flecha y la racha. Si viene
+una crecida o no hay mediciones, lo dice en un renglón amarillo. Muestra el lugar elegido en Río, con el tema de día o de
+noche de la app, y tocarlo abre la app en Río. Se agrega desde la lista de widgets del equipo o con el botón que hay en
+Río mientras no haya ninguno puesto.
+
+- Android lo despierta cada media hora, que es lo más seguido que deja: se dibuja con lo guardado y, si lo nuevo se baja
+  en unos segundos, otra vez. Mientras la app vive, lo que cambie en Río se ve también ahí.
+- No se actualiza a cada minuto, así que la hora que muestra es la de la cuenta: un dato viejo se nota.
+- No lleva la letra de la app: Android no deja usar una propia en un widget. Los colores sí son los del tema.
+- Lo que falle ahí se anota en el registro de la app y nada más: no puede cerrar una app que está grabando.
 
 | Qué | De dónde | Ojo |
 |---|---|---|

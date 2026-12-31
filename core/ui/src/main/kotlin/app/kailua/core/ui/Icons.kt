@@ -41,12 +41,12 @@ object KailuaIcons {
     val Refresh: ImageVector by lazy { icon("M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8", "M21 3v5h-5", "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16", "M8 16H3v5") }
     val ArrowUp: ImageVector by lazy { icon("m5 12 7-7 7 7", "M12 19V5") }
     val ArrowDown: ImageVector by lazy { icon("M12 5v14", "m19 12-7 7-7-7") }
-    val ArrowRight: ImageVector by lazy { icon("M5 12h14", "m12 5 7 7-7 7") }
     val Back: ImageVector by lazy { icon("m12 19-7-7 7-7", "M19 12H5") }
     val Record: ImageVector by lazy { icon("M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0") }
     val Upload: ImageVector by lazy { icon("M12 3v12", "m17 8-5-5-5 5", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4") }
     val Compass: ImageVector by lazy { icon("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0", "m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z") }
     val Pause: ImageVector by lazy { icon("M15 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-16a1 1 0 0 1 1 -1z", "M6 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-16a1 1 0 0 1 1 -1z") }
+    val SquarePlus: ImageVector by lazy { icon("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z", "M8 12h8", "M12 8v8") }
     val Thermometer: ImageVector by lazy { icon("M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0") }
 }
 

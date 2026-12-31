@@ -72,10 +72,22 @@ class FakeRiverRepository : RiverRepository {
     override val state = MutableStateFlow(RiverState())
 
     @Volatile
+    var loads = 0
+
+    @Volatile
     var refreshes = 0
+
+    /** Lo que pasa al bajar: lo que tarda, y lo que trae. */
+    @Volatile
+    var onRefresh: suspend () -> Unit = {}
+
+    override suspend fun load() {
+        loads++
+    }
 
     override suspend fun refresh() {
         refreshes++
+        onRefresh()
     }
 }
 

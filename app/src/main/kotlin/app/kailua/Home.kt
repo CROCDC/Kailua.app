@@ -79,10 +79,13 @@ private enum class Destination(val title: String, val icon: ImageVector, val con
 /**
  * La barra va abajo con la pantalla parada, donde llega el pulgar, y al costado acostada, para no
  * gastar alto. Arriba de todo, en todas las pantallas: si no es el barco, y cómo está la conexión.
+ *
+ * @param riverRequests las veces que pidieron abrirla en Río, que es como la abre el widget. Cada pedido nuevo lleva ahí;
+ *   después se va adonde se toque.
  */
 @Composable
-fun Home(session: BoatSession, night: Boolean, onNight: (Boolean) -> Unit) = Surface(Modifier.fillMaxSize()) {
-    var current by rememberSaveable { mutableStateOf(Destination.NAVIGATE) }
+fun Home(session: BoatSession, night: Boolean, riverRequests: Int = 0, onNight: (Boolean) -> Unit) = Surface(Modifier.fillMaxSize()) {
+    var current by rememberSaveable(riverRequests) { mutableStateOf(if (riverRequests > 0) Destination.RIVER else Destination.NAVIGATE) }
     // Cada sección queda como se la dejó: volver a Barco no la devuelve a la primera solapa.
     val sections = rememberSaveableStateHolder()
     Column(Modifier.safeDrawingPadding()) {

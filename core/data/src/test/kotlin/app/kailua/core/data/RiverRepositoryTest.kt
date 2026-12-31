@@ -13,6 +13,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -83,6 +84,21 @@ class RiverRepositoryTest {
         assertEquals(3, state.report.levels.size)
         assertEquals(2, state.report.wind.size)
         assertTrue(log.entries.any { "No se pudo bajar el viento medido" in it })
+    }
+
+    @Test
+    fun `lo guardado se lee sin internet, y una sola vez`() = runBlocking {
+        repository(::answer).refresh()
+        val reopened = repository { throw AssertionError("leer lo guardado no pide nada: $it") }
+        assertTrue("hasta que se pide, nada", reopened.state.value.report.levels.isEmpty())
+        reopened.load()
+        val loaded = reopened.state.value
+        assertEquals(3, loaded.report.levels.size)
+        assertEquals(2, loaded.report.wind.size)
+        assertNull("leerlo no es haberlo bajado", loaded.updatedMs)
+        assertEquals(false, loaded.refreshing)
+        reopened.load()
+        assertSame("la segunda vez no toca nada", loaded, reopened.state.value)
     }
 
     @Test

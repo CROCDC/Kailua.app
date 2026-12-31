@@ -12,20 +12,30 @@ import app.kailua.core.ui.duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
 private val HOUR = DateTimeFormatter.ofPattern("HH:mm")
 
 /** `23:10`, o `mañana 04:30`: a la noche, la hora sola confunde. */
-internal fun clockText(atMs: Long, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): String {
-    val at = Instant.ofEpochMilli(atMs).atZone(zone)
-    val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
-    return when (at.toLocalDate()) {
-        today -> ""
-        today.plusDays(1) -> "mañana "
-        else -> "%02d/%02d ".format(at.dayOfMonth, at.monthValue)
-    } + HOUR.format(at)
+internal fun clockText(atMs: Long, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+    listOfNotNull(dayText(atMs, nowMs, zone).takeUnless { it == TODAY }, HOUR.format(Instant.ofEpochMilli(atMs).atZone(zone))).joinToString(" ")
+
+/** Lo mismo, para seguir una frase: `a las 23:10`, o `mañana 04:30`. */
+internal fun whenText(atMs: Long, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+    clockText(atMs, nowMs, zone).let { if (dayText(atMs, nowMs, zone) == TODAY) "a las $it" else it }
+
+/** De qué día es: `hoy`, `mañana` o `01/01`. */
+internal fun dayText(atMs: Long, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): String {
+    val day = Instant.ofEpochMilli(atMs).atZone(zone).toLocalDate()
+    return when (ChronoUnit.DAYS.between(Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate(), day)) {
+        0L -> TODAY
+        1L -> "mañana"
+        else -> "%02d/%02d".format(day.dayOfMonth, day.monthValue)
+    }
 }
+
+private const val TODAY = "hoy"
 
 /** La hora sola, para una columna angosta: `21 h`. */
 internal fun hourText(atMs: Long, zone: ZoneId = ZoneId.systemDefault()): String = "${Instant.ofEpochMilli(atMs).atZone(zone).hour} h"
@@ -39,8 +49,11 @@ internal fun TideOutlook.trendText(): String = when (trend) {
 
 internal val TideTurn.title: String get() = if (high) "Pleamar" else "Bajamar"
 
-/** Cuánto falta y cuánto puede errar: `en 10 h 42 min · ±0,5 m`. */
-internal fun TideOutlook.awayText(turn: TideTurn): String = "en ${duration(turn.atMs - nowMs)} · ±${decimal(turn.marginMeters)} m"
+/** Cuánto falta: `en 10 h 42 min`. */
+internal fun TideOutlook.awayText(turn: TideTurn): String = "en ${duration(turn.atMs - nowMs)}"
+
+/** Cuánto puede errar: `±0,5`. */
+internal val TideTurn.marginText: String get() = "±${decimal(marginMeters)}"
 
 /** En qué se apoya lo que se ve, en un renglón. */
 internal fun TideOutlook.basisText(): String {
@@ -55,9 +68,9 @@ internal fun TideOutlook.basisText(): String {
     ).joinToString(" ")
 }
 
-internal fun TideOutlook.alertText(alertAtMs: Long): String {
+internal fun TideOutlook.alertText(alertAtMs: Long, zone: ZoneId = ZoneId.systemDefault()): String {
     val limit = "${decimal(station.alertMeters!!)} m"
-    return if (alertAtMs <= nowMs) "Crecida: ya pasó los $limit" else "Crecida: $limit a las ${clockText(alertAtMs, nowMs)}"
+    return if (alertAtMs <= nowMs) "Crecida: ya pasó los $limit" else "Crecida: $limit ${whenText(alertAtMs, nowMs, zone)}"
 }
 
 private val POINTS = listOf("N", "NE", "E", "SE", "S", "SO", "O", "NO")
@@ -67,6 +80,12 @@ internal fun WindReading.fromText(): String = when (val from = fromDeg) {
     null -> if (knots < 1) "calma" else "variable"
     else -> "del ${POINTS[(from / 45).roundToInt() % 8]}, ${bearing(from)}"
 }
+
+/** `racha 19`, o null si no informaron ninguna. */
+internal fun WindReading.gustText(): String? = gustKnots?.let { "racha ${it.roundToInt()}" }
+
+/** El viento en una frase: `Del SE, 140° · racha 19`. */
+internal fun WindReading.sentence(): String = listOfNotNull(fromText().replaceFirstChar(Char::uppercase), gustText()).joinToString(" · ")
 
 internal fun failureText(failed: Set<RiverSource>): String =
     if (failed.size == RiverSource.entries.size) {

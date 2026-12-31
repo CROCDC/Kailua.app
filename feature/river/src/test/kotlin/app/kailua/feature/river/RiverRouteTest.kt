@@ -39,6 +39,7 @@ class RiverRouteTest {
 
     private val river = FakeRiverRepository()
     private val settings = FakeSettingsRepository()
+    private val widget = FakeHomeWidget()
     private val now = Instant.parse("2026-12-30T16:00:00Z").toEpochMilli()
     private val opened = mutableListOf<String>()
 
@@ -58,13 +59,13 @@ class RiverRouteTest {
 
     private fun show() {
         TimeZone.setDefault(TimeZone.getTimeZone("America/Argentina/Buenos_Aires"))
-        val viewModel = RiverViewModel(river, settings) { now }
+        val viewModel = RiverViewModel(river, settings, widget) { now }
         compose.setContent {
             CompositionLocalProvider(LocalUriHandler provides object : UriHandler { override fun openUri(uri: String) { opened += uri } }) {
                 KailuaTheme(night = false) { RiverRoute(viewModel) }
             }
         }
-        waitFor("Ahora")
+        waitFor("Agua")
     }
 
     private fun waitFor(text: String) = compose.waitUntil(text, 10_000) { compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
@@ -72,21 +73,20 @@ class RiverRouteTest {
     private fun assertNone(text: String) = compose.onAllNodesWithText(text, substring = true).assertCountEquals(0)
 
     @Test
-    fun `dice si sube, cuanto hay, hasta donde llega y cuando, y que viene una crecida`() {
+    fun `de cada cosa dice cuanto hay y que hace, y lo que viene va en una tabla`() {
         river.state.value = RiverState(stormy, updatedMs = now)
         show()
-        waitFor("Sube 12 cm por hora")
-        waitFor("Crecida: 3,0 m a las")
-        waitFor("Pleamar")
-        waitFor("· ±0,")
-        waitFor("Medido hace 10 min. Con el pronóstico del INA.")
-        waitFor("Aeropuerto de San Fernando, hace 5 min")
-        waitFor("racha 32")
-        waitFor("del S, 200°")
-        waitFor("Lo que viene: viento y racha, en nudos")
-        listOf("14 h", "17 h", "5 h").forEach(::waitFor)
+        listOf("2,4", "Sube 12 cm por hora", "Medido hace 10 min. Con el pronóstico del INA.").forEach(::waitFor)
+        waitFor("Crecida: 3,0 m a las 18:06")
+        // La tabla de mareas: qué es, cuándo y, de la primera, cuánto falta; la altura y lo que puede errar.
+        listOf("Pleamar", "22:00", "en 9 h 00 min", "3,5", "±0,5").forEach(::waitFor)
+        waitFor("Del S, 200° · racha 32")
+        waitFor("Aeropuerto de San Fernando, hace 5 min.")
+        // La del viento: cada fila dice qué es, y el día va sobre su primera hora.
+        listOf("viento", "racha", "hoy", "mañana", "14 h", "17 h", "5 h").forEach(::waitFor)
         assertNone("8 h")
         assertNone("No se pudo bajar")
+        assertNone("Agregar el widget")
         assertEquals("recién bajado, no se vuelve a pedir", 0, river.refreshes)
     }
 
@@ -95,8 +95,10 @@ class RiverRouteTest {
         river.state.value = RiverState(failed = setOf(RiverSource.WIND, RiverSource.LEVELS))
         show()
         waitFor("Sin mediciones: es solo la luna")
-        waitFor("Sin medición de estas horas en el aeropuerto de San Fernando.")
-        assertNone("Lo que viene")
+        waitFor("Sin medición de estas horas")
+        waitFor("Aeropuerto de San Fernando.")
+        assertNone("kn")
+        assertNone("racha")
         waitFor("No se pudo bajar la altura del río ni el viento medido.")
         assertEquals("al abrirla pide", 1, river.refreshes)
         river.state.value = RiverState(failed = RiverSource.entries.toSet())
@@ -113,12 +115,22 @@ class RiverRouteTest {
         show()
         compose.onNodeWithText("Colonia").performClick()
         waitFor("Calculado con el Pilote Norden: acá nadie mide.")
-        waitFor("Aeropuerto de Colonia, hace 5 min")
-        waitFor("variable")
+        waitFor("Aeropuerto de Colonia, hace 5 min.")
+        waitFor("Variable")
         waitFor("el cero de la CARP en Colonia")
         assertNone("Crecida")
         assertEquals(TideStation.COLONIA, settings.settings.value.tideStation)
         compose.onNodeWithText("Colonia").assertIsSelected()
+    }
+
+    @Test
+    fun `el widget se ofrece hasta que se agrega`() {
+        widget.canAdd.value = true
+        river.state.value = RiverState(stormy, updatedMs = now)
+        show()
+        compose.onNodeWithText("Agregar el widget a la pantalla de inicio").performScrollTo().performClick()
+        compose.waitUntil(5_000) { widget.added == 1 }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Agregar el widget", substring = true).fetchSemanticsNodes().isEmpty() }
     }
 
     @Test

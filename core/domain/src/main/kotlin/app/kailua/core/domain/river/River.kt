@@ -54,7 +54,14 @@ data class RiverReport(
     val levelForecast: LevelForecast? = null,
     val wind: Map<WindStation, WindReading> = emptyMap(),
     val windForecast: Map<TideStation, List<WindReading>> = emptyMap(),
-)
+) {
+    /** El viento en el aeropuerto más cercano a [station], si es de estas horas: uno viejo no se muestra como el de ahora. */
+    fun windNow(station: TideStation, nowMs: Long): WindReading? = wind[station.wind]?.takeIf { nowMs - it.atMs < WIND_VALID_MS }
+
+    private companion object {
+        const val WIND_VALID_MS = 3 * HOUR_MS
+    }
+}
 
 /** De dónde sale cada cosa. Si una no contesta, las otras siguen. */
 enum class RiverSource(val label: String) {
@@ -79,8 +86,20 @@ data class RiverState(
 interface RiverRepository {
     val state: StateFlow<RiverState>
 
-    /** Vuelve cuando terminó, haya podido o no. No hace nada si ya está en eso. */
+    /** Trae lo guardado, sin usar internet. Hace falta una sola vez: después no hace nada. */
+    suspend fun load()
+
+    /** Vuelve cuando terminó, haya podido o no. Antes trae lo guardado. No hace nada si ya está en eso. */
     suspend fun refresh()
+}
+
+/** Lo publican cada una hora, más o menos: pedirlo más seguido no trae nada nuevo. */
+private const val FRESH_MS = 10 * 60_000L
+
+/** Baja todo de nuevo, salvo que se haya bajado recién. */
+suspend fun RiverRepository.refreshIfOld(nowMs: Long) {
+    val updatedMs = state.value.updatedMs
+    if (updatedMs == null || nowMs - updatedMs >= FRESH_MS) refresh()
 }
 
 internal const val HOUR_MS = 3_600_000L

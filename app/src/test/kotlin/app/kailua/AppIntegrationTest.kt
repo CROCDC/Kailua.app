@@ -4,12 +4,15 @@ import android.Manifest
 import android.app.Application
 import android.app.NotificationManager
 import android.app.Service
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Looper
 import android.os.PowerManager
 import android.view.WindowManager
+import android.widget.TextView
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
@@ -28,6 +31,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import app.kailua.core.data.NetworkModule
 import app.kailua.core.data.river.Internet
 import app.kailua.core.data.source.BoatNetwork
@@ -39,6 +43,7 @@ import app.kailua.core.domain.RawLine
 import app.kailua.core.domain.SourceEvent
 import app.kailua.core.domain.logs.AppLogRepository
 import app.kailua.core.domain.logs.LogRepository
+import app.kailua.core.domain.river.TideStation
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.domain.trips.Engine
 import app.kailua.core.domain.trips.Mainsail
@@ -51,6 +56,8 @@ import app.kailua.core.testing.FakeBoatRepository
 import app.kailua.core.testing.FakeGateway
 import app.kailua.core.testing.WIND
 import app.kailua.core.testing.sendLines
+import app.kailua.feature.river.widget.RiverWidgetProvider
+import app.kailua.feature.river.R as RiverR
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -558,6 +565,40 @@ class AppIntegrationTest {
         assertEquals(MainActivity::class.java.name, back.component!!.className)
         ActivityScenario.launch<MainActivity>(back).use {
             assertNull("estaba desconectada: sigue desconectada", shadowOf(app).nextStartedService)
+        }
+    }
+
+    @Test
+    fun `el widget del rio muestra el lugar elegido, y tocarlo abre la app en Rio`() {
+        val launcher = shadowOf(AppWidgetManager.getInstance(app))
+        val provider = ComponentName(app, RiverWidgetProvider::class.java)
+        runBlocking { settings.setTideStation(TideStation.COLONIA) }
+        launcher.bindAppWidgetId(5, provider)
+        app.sendBroadcast(Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).setComponent(provider).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(5)))
+        fun said(id: Int) = launcher.getViewFor(5)?.findViewById<TextView>(id)?.text?.toString()
+        waitFor("el widget dibujado") { said(RiverR.id.river_widget_place) == "Colonia" }
+        assertEquals("sin internet no hay viento medido, y lo dice", "sin medición", said(RiverR.id.river_widget_wind_from))
+        assertEquals("ni mediciones del agua", "Sin mediciones: es solo la luna", said(RiverR.id.river_widget_notice))
+
+        launcher.getViewFor(5).performClick()
+        val opened = shadowOf(app).nextStartedActivity
+        assertEquals(MainActivity::class.java.name, opened.component!!.className)
+        ActivityScenario.launch<MainActivity>(opened).use { scenario ->
+            waitForText("Sin internet: es lo último que se bajó.")
+            compose.onNodeWithText("Río").assertIsSelected()
+            assertNotNull("abrirla así también conecta", shadowOf(app).nextStartedService)
+
+            // De ahí se va adonde se toque, y girar la pantalla no vuelve a Río.
+            compose.onNodeWithText("Barco").performClick()
+            waitForText("Anemómetro")
+            scenario.recreate()
+            waitForText("Anemómetro")
+            compose.onNodeWithText("Barco").assertIsSelected()
+
+            // Ya abierta, tocar el widget otra vez lleva a Río.
+            scenario.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, opened) }
+            waitForText("Sin internet: es lo último que se bajó.")
+            compose.onNodeWithText("Río").assertIsSelected()
         }
     }
 

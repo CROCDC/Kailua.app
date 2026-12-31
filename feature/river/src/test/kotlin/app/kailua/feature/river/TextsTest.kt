@@ -8,23 +8,30 @@ import app.kailua.core.domain.river.TideTurn
 import app.kailua.core.domain.river.WaterLevel
 import app.kailua.core.domain.river.WindReading
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.Instant
 import java.time.ZoneId
 
 class TextsTest {
 
+    /** Las 13 en Buenos Aires. */
     private val now = Instant.parse("2026-12-30T16:00:00Z").toEpochMilli()
     private val zone = ZoneId.of("America/Argentina/Buenos_Aires")
     private val tide = TideOutlook.of(TideStation.SAN_FERNANDO, RiverReport(), now)
 
+    private fun inHours(hours: Int) = now + hours * 3_600_000L
+
     @Test
     fun `la hora dice de que dia es`() {
-        fun text(hours: Int) = clockText(now + hours * 3_600_000L, now, zone)
-        assertEquals("15:00", text(2))
-        assertEquals("mañana 01:00", text(12))
-        assertEquals("01/01 01:00", text(36))
+        assertEquals(listOf("15:00", "mañana 01:00", "01/01 01:00"), listOf(2, 12, 36).map { clockText(inHours(it), now, zone) })
+        assertEquals(listOf("hoy", "mañana", "01/01"), listOf(2, 12, 36).map { dayText(inHours(it), now, zone) })
         assertEquals("13 h", hourText(now, zone))
+    }
+
+    @Test
+    fun `en una frase, la hora de hoy va con a las y la de otro dia no`() {
+        assertEquals(listOf("a las 15:00", "mañana 01:00", "01/01 01:00"), listOf(2, 12, 36).map { whenText(inHours(it), now, zone) })
     }
 
     @Test
@@ -35,17 +42,19 @@ class TextsTest {
     }
 
     @Test
-    fun `de la proxima dice cuanto falta y cuanto puede errar`() {
-        val high = TideTurn(true, now + 9 * 3_600_000L, 3.5, 0.44)
+    fun `de cada vuelta dice que es, cuanto falta y cuanto puede errar`() {
+        val high = TideTurn(true, inHours(9), 3.5, 0.44)
         assertEquals("Pleamar", high.title)
         assertEquals("Bajamar", high.copy(high = false).title)
-        assertEquals("en 9 h 00 min · ±0,4 m", tide.awayText(high))
+        assertEquals("en 9 h 00 min", tide.awayText(high))
+        assertEquals("±0,4", high.marginText)
     }
 
     @Test
-    fun `la crecida, por venir o ya pasada`() {
-        assertEquals("Crecida: 3,0 m a las ${clockText(now + 3_600_000L, now)}", tide.alertText(now + 3_600_000L))
-        assertEquals("Crecida: ya pasó los 3,0 m", tide.alertText(now))
+    fun `la crecida, por venir hoy o manana, o ya pasada`() {
+        assertEquals("Crecida: 3,0 m a las 14:00", tide.alertText(inHours(1), zone))
+        assertEquals("Crecida: 3,0 m mañana 01:00", tide.alertText(inHours(12), zone))
+        assertEquals("Crecida: ya pasó los 3,0 m", tide.alertText(now, zone))
     }
 
     @Test
@@ -57,12 +66,18 @@ class TextsTest {
     }
 
     @Test
-    fun `el viento dice de donde viene`() {
-        fun wind(knots: Double, from: Double?) = WindReading(0, knots, null, from)
+    fun `el viento dice de donde viene, y la racha si la hay`() {
+        fun wind(knots: Double, from: Double?, gust: Double? = null) = WindReading(0, knots, gust, from)
         assertEquals("del SE, 140°", wind(10.0, 140.0).fromText())
         assertEquals("del N, 350°", wind(10.0, 350.0).fromText())
         assertEquals("variable", wind(3.0, null).fromText())
         assertEquals("calma", wind(0.0, null).fromText())
+        assertEquals("racha 19", wind(12.0, 140.0, gust = 18.6).gustText())
+        assertNull(wind(12.0, 140.0).gustText())
+        assertEquals("Del SE, 140° · racha 19", wind(12.0, 140.0, gust = 19.0).sentence())
+        assertEquals("Del N, 350°", wind(10.0, 350.0).sentence())
+        assertEquals("Variable · racha 15", wind(3.0, null, gust = 15.0).sentence())
+        assertEquals("Calma", wind(0.0, null).sentence())
     }
 
     @Test

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Lo que se ve el instante que tarda el primer dibujo. Sin números: uno de muestra se confundiría con uno de verdad.
+  Y sin fondo: todavía no se sabe si es de noche, y un destello blanco encandila.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:fontFamily="sans-serif-medium"
+        android:text="@string/river_widget_starting"
+        android:textColor="@color/river_widget_soft_day"
+        android:textSize="16dp" />
+</FrameLayout>

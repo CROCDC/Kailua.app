@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import java.io.File
@@ -38,14 +39,19 @@ internal class SavedRiverRepository @Inject constructor(
     override val state: StateFlow<RiverState> = _state.asStateFlow()
 
     private val busy = Mutex()
+    private val loading = Mutex()
     private var loaded = false
+
+    override suspend fun load() = loading.withLock {
+        if (!loaded) withContext(Dispatchers.IO) { loadSaved() }
+        loaded = true
+    }
 
     override suspend fun refresh() {
         if (!busy.tryLock()) return
         try {
+            load()
             withContext(Dispatchers.IO) {
-                if (!loaded) loadSaved()
-                loaded = true
                 _state.update { it.copy(refreshing = true) }
                 val failed = coroutineScope { RIVER_FEEDS.map { feed -> async { feed.source.takeUnless { download(feed) } } }.awaitAll() }
                 val updatedMs = clock.instant().toEpochMilli().takeIf { failed.all { it == null } }
