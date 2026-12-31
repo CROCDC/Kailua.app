@@ -6,7 +6,6 @@ import app.kailua.core.domain.BoatState
 import app.kailua.core.domain.RawLine
 import app.kailua.core.testing.WIND
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -15,6 +14,7 @@ import java.io.File
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.concurrent.atomic.AtomicReference
+import java.util.zip.GZIPInputStream
 import kotlin.concurrent.thread
 
 class LogRecorderTest {
@@ -31,41 +31,35 @@ class LogRecorderTest {
     private fun line(text: String) = RawLine(now.get(), text)
 
     @Test
-    fun `sin conexion al barco no graba, aunque se lo pidan`() {
-        recorder.start()
+    fun `sin conexion al barco no hay nada que grabar ni que cortar`() {
+        recorder.cut()
         recorder.append(line(WIND))
         recorder.append(now.get(), BoatState())
-        recorder.stop()
-        assertEquals(LogRecorder.Status(), recorder.status)
+        recorder.disconnect()
+        assertTrue(recorder.saved.isEmpty())
         assertTrue(names().isEmpty())
     }
 
     @Test
-    fun `graba sola al conectar, y una sola por mas que se pida otra`() {
+    fun `graba sola al conectar, y una sola por mas que se conecte otra vez`() {
         recorder.connect()
-        recorder.start()
         recorder.connect()
         assertEquals(setOf("nmea-2026-12-26_12-00-00.txt", "datos-2026-12-26_12-00-00.csv"), names())
-        assertEquals(LogRecorder.Status(names(), ended = false), recorder.status)
+        assertEquals(names(), recorder.saved)
+        recorder.disconnect()
+        assertTrue(recorder.saved.isEmpty())
     }
 
     @Test
-    fun `terminada a mano no guarda mas, y la siguiente va a otro archivo`() {
+    fun `cortarla cierra una y abre la siguiente, sin quedarse nunca sin grabar`() {
         recorder.connect()
         recorder.append(line("PRIMERA"))
-        recorder.stop()
-        recorder.stop()
-        assertEquals(LogRecorder.Status(ended = true), recorder.status)
-        recorder.append(line("PERDIDA"))
-        recorder.append(now.get(), BoatState())
-
         now.set(now.get().plusSeconds(60))
-        recorder.start()
+        recorder.cut()
+        assertEquals(setOf("nmea-2026-12-26_12-01-00.txt", "datos-2026-12-26_12-01-00.csv"), recorder.saved)
         recorder.append(line("SEGUNDA"))
-        assertEquals(setOf("nmea-2026-12-26_12-01-00.txt", "datos-2026-12-26_12-01-00.csv"), recorder.status.files)
-        assertFalse(recorder.status.ended)
+        recorder.append(now.get(), BoatState())
         recorder.disconnect()
-        assertEquals("desconectado no es terminada a mano", LogRecorder.Status(), recorder.status)
 
         assertEquals("2026-12-26 12:00:00.000 PRIMERA\n", File(dir, "nmea-2026-12-26_12-00-00.txt").readText())
         assertEquals("2026-12-26 12:01:00.000 SEGUNDA\n", File(dir, "nmea-2026-12-26_12-01-00.txt").readText())
@@ -73,29 +67,29 @@ class LogRecorderTest {
     }
 
     @Test
-    fun `con todos apurados a la vez, cada linea va entera a un solo archivo`() {
+    fun `con todos apurados a la vez no se pierde ni se repite una linea`() {
         recorder.connect()
         val writers = (1..4).map { writer ->
             thread { repeat(500) { recorder.append(line("linea $writer-$it")) } }
         }
-        val switcher = thread {
+        val cutter = thread {
             repeat(20) {
-                recorder.stop()
+                recorder.cut()
                 store.compressFinished()
-                recorder.start()
-                recorder.start()
+                assertEquals("nunca sin grabar, nunca dos", 2, recorder.saved.size)
             }
         }
-        (writers + switcher).forEach { it.join() }
+        (writers + cutter).forEach { it.join() }
         recorder.disconnect()
         store.compressFinished()
-        // Nada a medias, nada repetido, y nunca dos grabaciones abiertas juntas.
-        val saved = names().filter { it.startsWith("nmea-") }.flatMap { name ->
-            java.util.zip.GZIPInputStream(File(dir, name).inputStream()).bufferedReader().readLines()
-        }
         assertTrue("${names()}", names().none { it.endsWith(".txt") || it.endsWith(".partial") })
-        assertEquals(saved.size, saved.toSet().size)
+        val saved = names().filter { it.startsWith("nmea-") }.flatMap { name ->
+            GZIPInputStream(File(dir, name).inputStream()).bufferedReader().readLines()
+        }
+        assertEquals(2_000, saved.size)
+        assertEquals(2_000, saved.toSet().size)
         assertTrue(saved.all { Regex("""2026-12-26 12:00:00\.000 linea \d-\d+""").matches(it) })
-        assertEquals(names().count { it.startsWith("nmea-") }, names().count { it.startsWith("datos-") })
+        assertEquals("21 grabaciones, cada una con su planilla", 21, names().count { it.startsWith("datos-") })
+        assertEquals(21, names().count { it.startsWith("nmea-") })
     }
 }

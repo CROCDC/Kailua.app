@@ -74,15 +74,10 @@ internal class DefaultBoatRepository @Inject constructor(
         replaying.value = null
     }
 
-    override fun stopRecording() {
-        recorder.stop()
+    override fun cutRecording() {
+        recorder.cut()
         _session.update { it.recorded() }
         scope.launch(Dispatchers.IO) { logs.compressFinished() }
-    }
-
-    override fun startRecording() {
-        recorder.start()
-        _session.update { it.recorded() }
     }
 
     private suspend fun run(config: SourceConfig) {
@@ -110,8 +105,7 @@ internal class DefaultBoatRepository @Inject constructor(
     }
 
     /** Lo que se graba lo sabe el grabador: la sesión lo copia. */
-    private fun BoatSession.recorded(): BoatSession =
-        recorder.status.let { copy(recording = it.files, recordingEnded = it.ended) }
+    private fun BoatSession.recorded(): BoatSession = copy(recording = recorder.saved)
 
     /** Sin esto, un dato quedaría congelado en pantalla cuando deja de llegar todo. */
     private suspend fun keepTime() = settings.settings.collectLatest { current ->

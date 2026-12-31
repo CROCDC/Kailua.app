@@ -58,7 +58,6 @@ class LogsScreenTest {
         show(BoatSession())
         compose.onNodeWithText("Pausar").assertIsNotEnabled()
         compose.onNodeWithText("Todavía no hay registros", substring = true).assertIsDisplayed()
-        compose.onAllNodesWithText("Grabar").assertCountEquals(0)
     }
 
     @Test
@@ -102,37 +101,34 @@ class LogsScreenTest {
     }
 
     @Test
-    fun `la que se esta grabando dice desde cuando y se termina, pero no se borra ni se reproduce`() {
-        var stopped = 0
+    fun `la que se esta grabando dice desde cuando, y terminarla es empezar otra`() {
+        var cut = 0
         show(
-            BoatSession(recording = setOf(nmea.name, track.name)),
+            BoatSession(link = LinkStatus.CONNECTED, recording = setOf(nmea.name, track.name)),
             logs(nmea, track, old),
-            LogsActions(stopRecording = { stopped++ }),
+            LogsActions(cutRecording = { cut++ }),
         )
         compose.onNodeWithText("Grabando desde las 14:32").assertIsDisplayed()
         compose.onAllNodesWithText("Grabando", substring = true).assertCountEquals(1) // una sola, no una por archivo
         compose.onAllNodesWithText("Descargar").assertCountEquals(2)
         compose.onAllNodesWithText("Borrar").assertCountEquals(1)
         compose.onAllNodesWithText("Reproducir").assertCountEquals(1)
-        compose.onAllNodesWithText("Grabar").assertCountEquals(0)
-        compose.onNodeWithText("Terminar la grabación").performClick()
-        assertEquals(1, stopped)
+        compose.onNodeWithText("Terminar y empezar otra").performClick()
+        assertEquals(1, cut)
     }
 
     @Test
-    fun `terminada a mano se puede borrar, y ofrece grabar otra`() {
-        var started = 0
-        show(
-            BoatSession(link = LinkStatus.CONNECTED, recordingEnded = true),
-            logs(nmea, track),
-            LogsActions(startRecording = { started++ }),
-        )
-        compose.onNode(hasText("Grabación terminada: ya se puede borrar.", substring = true)).assertIsDisplayed()
-        compose.onAllNodesWithText("Terminar la grabación").assertCountEquals(0)
-        compose.onNodeWithText("Borrar").assertIsDisplayed()
-        compose.onNodeWithText("Reproducir").assertIsDisplayed()
-        compose.onNodeWithText("Grabar").performClick()
-        assertEquals(1, started)
+    fun `no hay forma de dejar de grabar, ni boton del que acordarse`() {
+        var session by mutableStateOf(BoatSession(link = LinkStatus.CONNECTED, recording = setOf(nmea.name, track.name)))
+        compose.setContent { KailuaTheme(night = false) { LogsScreen(session, logs(nmea, track), LogsActions()) } }
+        // Grabando, desconectado, y conectado sin lugar en el equipo: en ninguno se ofrece.
+        listOf(session, BoatSession(), BoatSession(link = LinkStatus.CONNECTED)).forEach { shown ->
+            session = shown
+            compose.waitForIdle()
+            listOf("Grabar", "Parar", "Detener", "Terminar la grabación").forEach {
+                compose.onAllNodesWithText(it).assertCountEquals(0)
+            }
+        }
     }
 
     @Test

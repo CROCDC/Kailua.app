@@ -131,7 +131,6 @@ class AppDiagnosticsTest {
         }
         show(BoatSession(link = LinkStatus.WAITING_WIFI))
         show(BoatSession(link = LinkStatus.CONNECTED))
-        show(BoatSession(link = LinkStatus.CONNECTED, recordingEnded = true))
         show(BoatSession(source = DataSource.SIMULATOR))
         show(BoatSession())
         visible.value = false
@@ -145,7 +144,6 @@ class AppDiagnosticsTest {
                 "Sin conexión al gateway: conexión cortada",
                 "Sin WiFi",
                 "Conectado al gateway, SIN GRABAR",
-                "Conectado al gateway, grabación terminada a mano",
                 "Datos simulados",
                 "Desconectado",
                 "La app queda atrás",

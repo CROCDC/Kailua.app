@@ -63,7 +63,7 @@ class LogsViewModel @Inject constructor(
         recording.files.forEach(logs::delete)
         when {
             logs.list().recordings().none { it.id == recording.id } -> "Borrado: ${recording.files.names()}"
-            recording.isIn(session.value.recording) -> "Se está grabando: para borrarla, primero hay que terminarla."
+            recording.isIn(session.value.recording) -> "Se está grabando: para borrarla, primero hay que terminarla y empezar otra."
             else -> "No se pudo borrar ${recording.files.names()}."
         }
     }
@@ -76,15 +76,10 @@ class LogsViewModel @Inject constructor(
         }
     }
 
-    /** Lo que sigue lo dice la pantalla: ya no se graba, y se puede borrar. */
-    fun stopRecording() = act {
-        boat.stopRecording()
-        null
-    }
-
-    fun startRecording() = act {
-        boat.startRecording()
-        null
+    /** La que estaba queda cerrada, y se sigue grabando en otra: nunca se deja de grabar. */
+    fun cutRecording() = act {
+        boat.cutRecording()
+        "Grabación terminada: ya se puede borrar. Se sigue grabando en una nueva."
     }
 
     fun replay(recording: LogRecording) {

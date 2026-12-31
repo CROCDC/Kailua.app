@@ -59,8 +59,7 @@ data class LogsActions(
     val replay: (LogRecording) -> Unit = {},
     val stopReplay: () -> Unit = {},
     val import: () -> Unit = {},
-    val stopRecording: () -> Unit = {},
-    val startRecording: () -> Unit = {},
+    val cutRecording: () -> Unit = {},
 )
 
 /** Lo que llegó del barco. Lo que le pasó a la app va aparte: [AppLogRoute]. */
@@ -82,8 +81,7 @@ fun InstrumentLogsRoute(viewModel: LogsViewModel = hiltViewModel()) {
             replay = viewModel::replay,
             stopReplay = viewModel::stopReplay,
             import = { picker.launch(arrayOf("*/*")) },
-            stopRecording = viewModel::stopRecording,
-            startRecording = viewModel::startRecording,
+            cutRecording = viewModel::cutRecording,
         ),
     )
 }
@@ -166,10 +164,6 @@ private fun SavedLogs(session: BoatSession, logs: LogsState, actions: LogsAction
                 if (logs.recordings.isEmpty()) {
                     Text("Todavía no hay registros. Cada conexión al gateway es una grabación: todo lo que llegó (NMEA) y una planilla.")
                 }
-                if (session.recordingEnded) {
-                    Text("Grabación terminada: ya se puede borrar. No se graba hasta tocar Grabar o hasta la próxima conexión.")
-                    BigButton("Grabar", selected = true, Modifier.fillMaxWidth(), KailuaIcons.Record, onClick = actions.startRecording)
-                }
                 if (session.source == DataSource.REPLAY && session.link != LinkStatus.DISCONNECTED) {
                     BigButton("Cortar la reproducción", selected = true, Modifier.fillMaxWidth(), KailuaIcons.Close, onClick = actions.stopReplay)
                 }
@@ -204,7 +198,10 @@ internal fun DeleteDialog(title: String, name: String, onDelete: () -> Unit, onC
     confirmIcon = KailuaIcons.Trash,
 )
 
-/** La que se está grabando se puede llevar, pero para borrarla o reproducirla hay que terminarla. */
+/**
+ * La que se está grabando se puede llevar, pero para borrarla o reproducirla hay que terminarla. Y
+ * terminarla es empezar otra en el acto: con datos del barco no hay forma de quedarse sin grabar.
+ */
 @Composable
 private fun SavedRecording(recording: LogRecording, isRecording: Boolean, actions: LogsActions, onDelete: () -> Unit) = Surface(
     modifier = Modifier.fillMaxWidth(),
@@ -219,7 +216,7 @@ private fun SavedRecording(recording: LogRecording, isRecording: Boolean, action
             Text(recording.contents(size), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (isRecording) {
-            QuietButton("Terminar la grabación", Modifier.fillMaxWidth(), KailuaIcons.Flag, onClick = actions.stopRecording)
+            QuietButton("Terminar y empezar otra", Modifier.fillMaxWidth(), KailuaIcons.Flag, onClick = actions.cutRecording)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             QuietButton("Descargar", Modifier.weight(1f), KailuaIcons.Download) { actions.download(recording) }

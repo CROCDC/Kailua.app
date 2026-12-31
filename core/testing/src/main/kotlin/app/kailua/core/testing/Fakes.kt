@@ -44,8 +44,7 @@ class FakeBoatRepository : BoatRepository {
     override fun disconnect() { calls += "desconectar" }
     override fun replay(log: LogFile) { calls += "reproducir ${log.name}" }
     override fun stopReplay() { calls += "cortar" }
-    override fun stopRecording() { calls += "terminar la grabación" }
-    override fun startRecording() { calls += "grabar" }
+    override fun cutRecording() { calls += "cortar la grabación" }
 }
 
 class FakeConnection : Connection {

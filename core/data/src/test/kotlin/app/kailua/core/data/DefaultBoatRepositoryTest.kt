@@ -184,66 +184,67 @@ class DefaultBoatRepositoryTest {
     }
 
     @Test
-    fun `la grabacion se termina a mano y se empieza otra, sin soltar el gateway`() {
+    fun `terminar la grabacion empieza otra en el acto, sin dejar de grabar ni soltar el gateway`() {
         val client = connected()
         client.sendLines(WIND)
         val first = await("grabando") { it.boat.aws != null && it.link == LinkStatus.CONNECTED }.recording
         assertEquals(2, first.size)
-        repository.stopRecording()
-        val ended = repository.session.value
-        assertTrue(ended.recording.isEmpty())
-        assertTrue(ended.recordingEnded)
-        assertEquals(LinkStatus.CONNECTED, ended.link)
+        repository.cutRecording()
+        val second = repository.session.value
+        assertTrue("sigue grabando", second.isRecording)
+        assertEquals(LinkStatus.CONNECTED, second.link)
+        assertEquals(2, second.recording.size)
+        assertTrue("en otros archivos", second.recording.none { it in first })
         client.sendLines(FIX)
-        assertTrue("los datos siguen llegando", await("posición") { it.boat.sog != null }.recordingEnded)
-        // Lo terminado queda comprimido, como el de cualquier conexión anterior.
+        waitFor("grabada en la nueva") { FIX in textOf(second.recording) }
+        assertEquals("una sola a la vez", 4, logs.list().size)
+        // Lo terminado queda comprimido, como el de cualquier conexión anterior, y se puede borrar.
         val compressed = first.single { it.startsWith("nmea") } + ".gz"
         waitFor("comprimido") { compressed in logs.list().map { it.name } }
-
-        repository.startRecording()
-        repository.startRecording()
-        val second = repository.session.value.recording
-        assertEquals("una sola a la vez", 4, logs.list().size)
-        assertEquals(2, second.size)
-        assertTrue(second.none { it in first })
-        assertFalse(repository.session.value.recordingEnded)
-        client.sendLines(WIND)
-        waitFor("grabada") { WIND in textOf(second) }
-        val before = GZIPInputStream(logs.file(LogFile(compressed, 0, 0)).inputStream()).bufferedReader().readLines()
-        assertEquals(listOf("# Conectando", "# Conectado", WIND), before.map { it.substringAfter(".000 ") })
-        assertFalse("lo que llegó en el medio no se guardó", FIX in textOf(second))
+        assertEquals(listOf("# Conectando", "# Conectado", WIND), recorded(compressed).map { it.substringAfter(".000 ") })
+        logs.list().filterNot { it.name in second.recording }.forEach(logs::delete)
+        assertEquals(second.recording, logs.list().map { it.name }.toSet())
+        assertTrue(repository.session.value.isRecording)
     }
 
     @Test
-    fun `terminada a mano, la proxima conexion vuelve a grabar sola`() {
-        connected()
-        // Conectado del todo: lo próximo que se vea desconectado es el final de esta conexión.
-        assertTrue(await("conectado") { it.link == LinkStatus.CONNECTED }.isRecording)
-        repository.stopRecording()
-        assertTrue(repository.session.value.recordingEnded)
+    fun `por mas que se corte la grabacion, cada linea que llega queda guardada una vez`() {
+        val client = connected()
+        await("conectado") { it.link == LinkStatus.CONNECTED }
+        val sent = (1..300).map { "\$KAI,$it" }
+        val cutter = Thread { repeat(10) { repository.cutRecording().also { Thread.sleep(15) } } }.apply { start() }
+        sent.chunked(10).forEach {
+            client.sendLines(*it.toTypedArray())
+            Thread.sleep(5)
+        }
+        cutter.join()
+        await("llegó todo") { session -> session.lines.any { it.text == sent.last() } }
         repository.disconnect()
-        assertFalse(await("desconectado") { it.link == LinkStatus.DISCONNECTED }.recordingEnded)
-        repository.connect()
-        gateway.awaitClient()
-        val again = await("reconectado") { it.link == LinkStatus.CONNECTED }
-        assertTrue(again.isRecording)
-        assertFalse(again.recordingEnded)
+        await("desconectado") { it.link == LinkStatus.DISCONNECTED }
+        val saved = logs.list().filterNot { it.isTrack }.sortedBy { it.modifiedMs }
+            .flatMap { recorded(it.name) }.map { it.substringAfter(".000 ") }.filter { it.startsWith("\$KAI") }
+        assertEquals("ni una perdida ni una repetida", sent.toSet(), saved.toSet())
+        assertEquals(sent.size, saved.size)
+        assertEquals("once grabaciones, de dos archivos", 22, logs.list().size)
     }
 
     @Test
-    fun `sin datos del barco no hay grabacion que empezar ni que terminar`() {
-        repository.startRecording()
-        repository.stopRecording()
+    fun `sin datos del barco no hay grabacion que cortar`() {
+        repository.cutRecording()
         assertEquals(BoatSession(), repository.session.value)
         runBlocking { settings.setSimulator(true) }
         repository.connect()
         await("simulado") { it.boat.tws != null }
-        repository.startRecording()
-        repository.stopRecording()
-        val session = repository.session.value
-        assertFalse(session.isRecording)
-        assertFalse(session.recordingEnded)
+        repository.cutRecording()
+        assertFalse(repository.session.value.isRecording)
         assertTrue(logs.list().isEmpty())
+    }
+
+    /** Las líneas de un NMEA guardado, esté comprimido o no. */
+    private fun recorded(name: String): List<String> {
+        val file = logs.file(LogFile(name, 0, 0))
+        val input = if (file.name.endsWith(".gz")) GZIPInputStream(file.inputStream()) else file.inputStream()
+        return input.bufferedReader().use { it.readLines() }
     }
 
     private fun waitFor(what: String, condition: () -> Boolean) {

@@ -46,9 +46,10 @@ Con datos del barco se graba siempre, sin que haya que pedirlo, y una sola graba
 una son dos archivos con la hora de inicio en el nombre: `datos-….csv`, un renglón por segundo con
 posición, velocidad, rumbo y viento, y `nmea-….txt`, todo lo que mandó el gateway. En **Barco →
 Registros** se ven como una sola, con la hora a la que empezó, y se descargan, se comparten y se
-borran juntos. La que se está grabando se puede terminar a mano, y recién ahí borrarla; desde ahí
-mismo se empieza otra, y si no, la próxima conexión vuelve a grabar sola. El NMEA de las terminadas se
-comprime solo (`.txt.gz`). Lo simulado y lo reproducido no se graba.
+borran juntos. No hay botón de grabar ni forma de dejar de grabar: si dependiera de acordarse, un
+olvido perdería el NMEA. Lo que se puede es terminar la que se está grabando, que empieza otra en el
+acto sin perder una línea, y recién ahí borrarla. El NMEA de las terminadas se comprime solo
+(`.txt.gz`). Lo simulado y lo reproducido no se graba.
 
 Lo que le pasa a la app va aparte, en `AppLog`: cortes de WiFi y del gateway, memoria, errores con su
 detalle y por qué Android la cerró la vez anterior. Se ve y se comparte en **Barco → App**. Un
