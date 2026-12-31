@@ -9,6 +9,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.net.wifi.WifiManager
+import android.os.Bundle
 import android.os.Looper
 import android.os.PowerManager
 import android.view.WindowManager
@@ -56,6 +57,7 @@ import app.kailua.core.testing.FakeBoatRepository
 import app.kailua.core.testing.FakeGateway
 import app.kailua.core.testing.WIND
 import app.kailua.core.testing.sendLines
+import app.kailua.feature.river.widget.RiverWidget
 import app.kailua.feature.river.widget.RiverWidgetProvider
 import app.kailua.feature.river.R as RiverR
 import dagger.hilt.android.testing.BindValue
@@ -600,6 +602,33 @@ class AppIntegrationTest {
             waitForText("Sin internet: es lo último que se bajó.")
             compose.onNodeWithText("Río").assertIsSelected()
         }
+    }
+
+    @Test
+    fun `el widget lleva a Rio aunque Android haya cerrado la app en otra seccion`() {
+        val saved = Bundle()
+        val before = Robolectric.buildActivity(MainActivity::class.java).setup()
+        compose.onNodeWithText("Barco").performClick()
+        waitForText("Anemómetro")
+        before.pause().stop().saveInstanceState(saved).destroy()
+
+        // Android la rearma con lo que guardó, y recién después le entrega el toque del widget.
+        val fromWidget = Intent(app, MainActivity::class.java).putExtra(RiverWidget.OPEN_RIVER, true)
+        val after = Robolectric.buildActivity(MainActivity::class.java).create(saved).start().restoreInstanceState(saved).postCreate(saved)
+        after.newIntent(fromWidget).resume().visible()
+        waitForText("Sin internet: es lo último que se bajó.")
+        compose.onNodeWithText("Río").assertIsSelected()
+        after.pause().stop().destroy()
+    }
+
+    @Test
+    fun `al volver desde la lista de recientes no se repite el pedido del widget`() {
+        // Si la abrió el widget, Android guarda ese aviso y lo repite cada vez que la reabre desde ahí.
+        val replayed = Intent(app, MainActivity::class.java).putExtra(RiverWidget.OPEN_RIVER, true).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+        val reopened = Robolectric.buildActivity(MainActivity::class.java, replayed).setup()
+        waitForText("Viento aparente")
+        compose.onNodeWithText("Navegar").assertIsSelected()
+        reopened.pause().stop().destroy()
     }
 
     @Test

@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -85,7 +86,9 @@ private enum class Destination(val title: String, val icon: ImageVector, val con
  */
 @Composable
 fun Home(session: BoatSession, night: Boolean, riverRequests: Int = 0, onNight: (Boolean) -> Unit) = Surface(Modifier.fillMaxSize()) {
-    var current by rememberSaveable(riverRequests) { mutableStateOf(if (riverRequests > 0) Destination.RIVER else Destination.NAVIGATE) }
+    var current by rememberSaveable { mutableStateOf(if (riverRequests > 0) Destination.RIVER else Destination.NAVIGATE) }
+    // Aparte del valor inicial: si Android la había cerrado, vuelve en la sección guardada, y el pedido llega después.
+    LaunchedEffect(riverRequests) { if (riverRequests > 0) current = Destination.RIVER }
     // Cada sección queda como se la dejó: volver a Barco no la devuelve a la primera solapa.
     val sections = rememberSaveableStateHolder()
     Column(Modifier.safeDrawingPadding()) {

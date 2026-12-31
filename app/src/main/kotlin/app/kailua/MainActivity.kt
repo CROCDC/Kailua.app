@@ -80,8 +80,13 @@ class MainActivity : ComponentActivity() {
         openFrom(intent)
     }
 
+    /**
+     * Si la abrió el widget, Android se guarda ese aviso y lo repite cada vez que se la reabre desde la lista de recientes:
+     * ése ya se atendió, y no vale de nuevo.
+     */
     private fun openFrom(intent: Intent) {
-        if (intent.getBooleanExtra(RiverWidget.OPEN_RIVER, false)) riverRequests++
+        val replayed = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (!replayed && intent.getBooleanExtra(RiverWidget.OPEN_RIVER, false)) riverRequests++
     }
 
     @Composable
