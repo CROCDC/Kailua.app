@@ -135,13 +135,18 @@ private fun GeoPoint.rounded(): GeoPoint {
     return GeoPoint(latitude.short(), longitude.short())
 }
 
-private val MODELS = listOf("ecmwf_ifs025", "gfs_seamless", "icon_seamless")
+/** ECMWF, el de 9 km: el de 25 tiene un solo punto en todo el ancho del río. */
+private val MODELS = listOf("ecmwf_ifs", "gfs_seamless", "icon_seamless")
 
 private fun List<GeoPoint>.query() = "?latitude=${joinToString(",") { it.latitude.toString() }}&longitude=${joinToString(",") { it.longitude.toString() }}"
 
+/**
+ * `cell_selection=sea`: si no se le dice, contesta con el punto de tierra más parecido, y ahí el viento sale la mitad que en el
+ * medio del río.
+ */
 private fun windAddress(places: List<GeoPoint>) = "https://api.open-meteo.com/v1/forecast${places.query()}" +
     "&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m&models=${MODELS.joinToString(",")}" +
-    "&wind_speed_unit=kn&timeformat=unixtime&forecast_days=3"
+    "&wind_speed_unit=kn&timeformat=unixtime&forecast_days=3&cell_selection=sea"
 
 private fun currentAddress(places: List<GeoPoint>) = "https://marine-api.open-meteo.com/v1/marine${places.query()}" +
     "&hourly=ocean_current_velocity,ocean_current_direction&wind_speed_unit=kn&timeformat=unixtime&forecast_days=3"

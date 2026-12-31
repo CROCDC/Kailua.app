@@ -27,7 +27,7 @@ import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** La respuesta de Open-Meteo está armada según su documentación: con varios modelos, cada serie lleva el nombre del suyo. */
+/** `resources/derrotas/viento.json` es una respuesta de verdad, recortada. Las otras son iguales, con los huecos que puede traer. */
 @RunWith(RobolectricTestRunner::class)
 class RouteForecastRepositoryTest {
 
@@ -46,7 +46,7 @@ class RouteForecastRepositoryTest {
     }
 
     private fun place(east: Int) = """{"latitude":-34.5,"hourly":{"time":[1798646400,1798650000,1798653600],
-        "wind_speed_10m_ecmwf_ifs025":[${10 + east},12,null],"wind_gusts_10m_ecmwf_ifs025":[14,null,null],"wind_direction_10m_ecmwf_ifs025":[180,190,null],
+        "wind_speed_10m_ecmwf_ifs":[${10 + east},12,null],"wind_gusts_10m_ecmwf_ifs":[14,null,null],"wind_direction_10m_ecmwf_ifs":[180,190,null],
         "wind_speed_10m_gfs_seamless":[${12 + east},20,null],"wind_gusts_10m_gfs_seamless":[18,30,null],"wind_direction_10m_gfs_seamless":[200,190,null],
         "wind_speed_10m_icon_seamless":[null,null,null],"wind_gusts_10m_icon_seamless":[null,null,null],"wind_direction_10m_icon_seamless":[null,null,null]}}"""
 
@@ -69,6 +69,18 @@ class RouteForecastRepositoryTest {
     private suspend fun SavedRouteForecastRepository.state(): RouteForecastState = forecast(route.id).first()
 
     @Test
+    fun `lee una respuesta de verdad`() = runBlocking {
+        val repository = repository(javaClass.getResource("/derrotas/viento.json")!!.readText(), null)
+        repository.refresh(route)
+        val hours = repository.state().forecast!!.places.first().hours
+        assertEquals(3, hours.size)
+        assertEquals(1798675200000L, hours[0].atMs)
+        assertEquals(18.033, hours[0].knots, 0.01)
+        assertEquals(26.2, hours[0].gustKnots!!, 0.0)
+        assertTrue("en el agua, no en la costa de enfrente", "cell_selection=sea" in asked.first())
+    }
+
+    @Test
     fun `junta los modelos en cada lugar de la derrota`() = runBlocking {
         val repository = repository(good, currents)
         assertEquals(RouteForecastState(), repository.state())
@@ -89,7 +101,7 @@ class RouteForecastRepositoryTest {
         assertEquals(GeoPoint(-34.416664, -57.5), forecast.currents[2].grid)
         assertEquals(listOf(true, true, false), forecast.currents.map { it.isUsable })
         assertTrue(asked[1].startsWith("https://marine-api.open-meteo.com/v1/marine?latitude=-34.48,-34.49,-34.5&"))
-        assertTrue("models=ecmwf_ifs025,gfs_seamless,icon_seamless" in address)
+        assertTrue("models=ecmwf_ifs,gfs_seamless,icon_seamless" in address)
     }
 
     @Test

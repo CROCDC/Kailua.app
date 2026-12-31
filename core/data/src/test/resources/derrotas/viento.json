@@ -1,0 +1,220 @@
+[
+ {
+  "latitude": -34.48155,
+  "longitude": -57.808563,
+  "utc_offset_seconds": 0,
+  "timezone": "GMT",
+  "timezone_abbreviation": "GMT",
+  "elevation": 0.0,
+  "hourly_units": {
+   "time": "unixtime",
+   "wind_speed_10m_ecmwf_ifs": "kn",
+   "wind_gusts_10m_ecmwf_ifs": "kn",
+   "wind_direction_10m_ecmwf_ifs": "°",
+   "wind_speed_10m_gfs_seamless": "kn",
+   "wind_gusts_10m_gfs_seamless": "kn",
+   "wind_direction_10m_gfs_seamless": "°",
+   "wind_speed_10m_icon_seamless": "kn",
+   "wind_gusts_10m_icon_seamless": "kn",
+   "wind_direction_10m_icon_seamless": "°"
+  },
+  "hourly": {
+   "time": [
+    1798675200,
+    1798678800,
+    1798682400
+   ],
+   "wind_speed_10m_ecmwf_ifs": [
+    17.2,
+    15.3,
+    13.6
+   ],
+   "wind_gusts_10m_ecmwf_ifs": [
+    26.2,
+    25.1,
+    22.5
+   ],
+   "wind_direction_10m_ecmwf_ifs": [
+    172,
+    166,
+    166
+   ],
+   "wind_speed_10m_gfs_seamless": [
+    18.9,
+    17.6,
+    17.3
+   ],
+   "wind_gusts_10m_gfs_seamless": [
+    22.0,
+    19.8,
+    18.1
+   ],
+   "wind_direction_10m_gfs_seamless": [
+    176,
+    186,
+    181
+   ],
+   "wind_speed_10m_icon_seamless": [
+    18.0,
+    16.8,
+    14.9
+   ],
+   "wind_gusts_10m_icon_seamless": [
+    25.1,
+    25.1,
+    23.1
+   ],
+   "wind_direction_10m_icon_seamless": [
+    167,
+    162,
+    159
+   ]
+  }
+ },
+ {
+  "latitude": -34.48155,
+  "longitude": -57.808563,
+  "utc_offset_seconds": 0,
+  "timezone": "GMT",
+  "timezone_abbreviation": "GMT",
+  "elevation": 0.0,
+  "location_id": 1,
+  "hourly_units": {
+   "time": "unixtime",
+   "wind_speed_10m_ecmwf_ifs": "kn",
+   "wind_gusts_10m_ecmwf_ifs": "kn",
+   "wind_direction_10m_ecmwf_ifs": "°",
+   "wind_speed_10m_gfs_seamless": "kn",
+   "wind_gusts_10m_gfs_seamless": "kn",
+   "wind_direction_10m_gfs_seamless": "°",
+   "wind_speed_10m_icon_seamless": "kn",
+   "wind_gusts_10m_icon_seamless": "kn",
+   "wind_direction_10m_icon_seamless": "°"
+  },
+  "hourly": {
+   "time": [
+    1798675200,
+    1798678800,
+    1798682400
+   ],
+   "wind_speed_10m_ecmwf_ifs": [
+    17.2,
+    15.3,
+    13.6
+   ],
+   "wind_gusts_10m_ecmwf_ifs": [
+    26.2,
+    25.1,
+    22.5
+   ],
+   "wind_direction_10m_ecmwf_ifs": [
+    172,
+    166,
+    166
+   ],
+   "wind_speed_10m_gfs_seamless": [
+    20.0,
+    18.5,
+    18.1
+   ],
+   "wind_gusts_10m_gfs_seamless": [
+    22.0,
+    19.8,
+    18.1
+   ],
+   "wind_direction_10m_gfs_seamless": [
+    180,
+    190,
+    185
+   ],
+   "wind_speed_10m_icon_seamless": [
+    19.6,
+    17.8,
+    16.2
+   ],
+   "wind_gusts_10m_icon_seamless": [
+    27.2,
+    26.6,
+    23.7
+   ],
+   "wind_direction_10m_icon_seamless": [
+    169,
+    166,
+    166
+   ]
+  }
+ },
+ {
+  "latitude": -34.48155,
+  "longitude": -57.69522,
+  "utc_offset_seconds": 0,
+  "timezone": "GMT",
+  "timezone_abbreviation": "GMT",
+  "elevation": 0.0,
+  "location_id": 2,
+  "hourly_units": {
+   "time": "unixtime",
+   "wind_speed_10m_ecmwf_ifs": "kn",
+   "wind_gusts_10m_ecmwf_ifs": "kn",
+   "wind_direction_10m_ecmwf_ifs": "°",
+   "wind_speed_10m_gfs_seamless": "kn",
+   "wind_gusts_10m_gfs_seamless": "kn",
+   "wind_direction_10m_gfs_seamless": "°",
+   "wind_speed_10m_icon_seamless": "kn",
+   "wind_gusts_10m_icon_seamless": "kn",
+   "wind_direction_10m_icon_seamless": "°"
+  },
+  "hourly": {
+   "time": [
+    1798675200,
+    1798678800,
+    1798682400
+   ],
+   "wind_speed_10m_ecmwf_ifs": [
+    18.2,
+    15.6,
+    14.3
+   ],
+   "wind_gusts_10m_ecmwf_ifs": [
+    27.4,
+    26.2,
+    22.9
+   ],
+   "wind_direction_10m_ecmwf_ifs": [
+    175,
+    168,
+    169
+   ],
+   "wind_speed_10m_gfs_seamless": [
+    20.0,
+    18.5,
+    18.1
+   ],
+   "wind_gusts_10m_gfs_seamless": [
+    22.0,
+    19.8,
+    18.1
+   ],
+   "wind_direction_10m_gfs_seamless": [
+    180,
+    190,
+    185
+   ],
+   "wind_speed_10m_icon_seamless": [
+    19.6,
+    17.8,
+    16.2
+   ],
+   "wind_gusts_10m_icon_seamless": [
+    27.2,
+    26.6,
+    23.7
+   ],
+   "wind_direction_10m_icon_seamless": [
+    169,
+    166,
+    166
+   ]
+  }
+ }
+]

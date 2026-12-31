@@ -85,7 +85,7 @@ punto menos sería otra derrota.
 Lo que viene (`RouteOutlook`) es el viento de cada hora en el lugar donde se va a estar a esa hora, y su ángulo con el tramo.
 Cuánto se avanza sale de la última media hora sobre la derrota (`RouteWatch`); hasta tener diez minutos, y antes de salir, de
 una velocidad puesta a mano, con bordos a 45° donde el viento entre más cerrado: no hay una polar propia todavía. El
-pronóstico es el promedio de ECMWF, GFS e ICON, y si no coinciden lo dice. A Open-Meteo se le mandan los lugares de la
+pronóstico es el promedio de ECMWF, GFS e ICON, siempre de puntos en el agua, y si no coinciden lo dice. A Open-Meteo se le mandan los lugares de la
 derrota redondeados a un kilómetro. Se baja cada media hora y queda guardado con la derrota.
 
 La **corriente** (`RouteCurrents`) sale de un modelo de 8 km, también por Open-Meteo, que avisa que no sirve para navegar cerca de
