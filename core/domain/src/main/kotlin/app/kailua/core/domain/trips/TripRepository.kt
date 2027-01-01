@@ -47,12 +47,17 @@ interface TripRepository {
     suspend fun resumeLast()
 
     suspend fun setSails(sails: Sails)
-    /** Null es apagarlo. */
-    suspend fun setEngine(engine: Engine?)
+    /** [engine] null es apagarlo. [powerPercent]: ver [EngineUse]. */
+    suspend fun setEngine(engine: Engine?, powerPercent: Int? = null)
     suspend fun addNote(text: String)
 
-    /** Las velas de una salida entera, si se las marcó mal o no se marcaron. Reemplaza los cambios marcados. */
-    suspend fun correctSails(tripId: Long, sails: Sails)
+    /**
+     * Cambia lo marcado en una salida, si se marcó mal o no se marcó, y rehace su resumen. Lo que midieron los
+     * equipos no se toca.
+     *
+     * @return con qué deshacerlo, o null si no cambió nada.
+     */
+    suspend fun correct(tripId: Long, correction: TripCorrection): TripCorrection.Undo?
 
     /** Null si no existe. */
     suspend fun load(tripId: Long): TripRecord?

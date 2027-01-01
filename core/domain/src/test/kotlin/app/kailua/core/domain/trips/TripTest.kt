@@ -47,6 +47,8 @@ class TripTest {
         assertEquals("con fuera de borda", Rig(engine = Engine.OUTBOARD).label)
         assertEquals("Mayor y Génova 1 + motor", Rig(MAIN_AND_GENOA).label)
         assertEquals("Mayor y Génova 1 + fuera de borda", Rig(MAIN_AND_GENOA, Engine.OUTBOARD).label)
+        assertEquals("a motor al 50 %", Rig(powerPercent = 50).label)
+        assertEquals("Mayor y Génova 1 + fuera de borda al 75 %", Rig(MAIN_AND_GENOA, Engine.OUTBOARD, 75).label)
     }
 
     @Test

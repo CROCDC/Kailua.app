@@ -62,7 +62,7 @@ fun TripsRoute(viewModel: TripsViewModel = hiltViewModel()) {
             trip = trip,
             message = exporting?.takeIf { it.tripId == trip.id }?.message,
             headsails = trips.headsails,
-            onCorrectSails = { viewModel.correctSails(trip.id, it) },
+            correcting = Correcting(edit = viewModel::edit, save = viewModel::correct, undo = viewModel::undo),
             onClose = (viewModel::close).takeIf { alone },
             onExport = { viewModel.export(trip.id, it) },
             onDelete = { viewModel.delete(trip.id) },
@@ -71,6 +71,10 @@ fun TripsRoute(viewModel: TripsViewModel = hiltViewModel()) {
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val shown = open
+        // Atrás deja la corrección sin guardar y vuelve a la salida; otra vez, a la lista.
+        BackHandler(enabled = shown != null && (shown.draft != null || maxWidth < TWO_PANES)) {
+            if (shown?.draft != null) viewModel.edit(null) else viewModel.close()
+        }
         when {
             maxWidth >= TWO_PANES -> Row {
                 TripsScreen(trips, advice, actions, Modifier.width(420.dp), exporting, openId = shown?.id)
@@ -81,10 +85,7 @@ fun TripsRoute(viewModel: TripsViewModel = hiltViewModel()) {
                     detail(shown, false, Modifier.weight(1f).padding(top = 4.dp))
                 }
             }
-            shown != null -> {
-                BackHandler(onBack = viewModel::close)
-                detail(shown, true, Modifier)
-            }
+            shown != null -> detail(shown, true, Modifier)
             else -> TripsScreen(trips, advice, actions, exporting = exporting)
         }
     }

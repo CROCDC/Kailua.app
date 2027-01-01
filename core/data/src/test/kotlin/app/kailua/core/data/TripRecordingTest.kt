@@ -1,5 +1,6 @@
 package app.kailua.core.data
 
+import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteFullException
 import android.provider.MediaStore
 import android.provider.MediaStore.MediaColumns
@@ -17,10 +18,12 @@ import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.RawLine
 import app.kailua.core.domain.SourceEvent
 import app.kailua.core.domain.trips.Engine
+import app.kailua.core.domain.trips.EngineUse
 import app.kailua.core.domain.trips.CurrentTrip
 import app.kailua.core.domain.trips.Mainsail
 import app.kailua.core.domain.trips.RecentTrack
 import app.kailua.core.domain.trips.Sails
+import app.kailua.core.domain.trips.TripCorrection
 import app.kailua.core.domain.trips.TripEvent
 import app.kailua.core.domain.trips.TripExport
 import app.kailua.core.domain.trips.milesBetween
@@ -183,23 +186,26 @@ class TripRecordingTest {
     }
 
     @Test
-    fun `se guarda cual motor, y corregir las velas no lo toca`() = runTest {
+    fun `se guarda cual motor y cuanto se le daba, y corregir las velas no lo toca`() = runTest {
         val trips = Process(this).trips
         trips.start()
-        val marked = listOf(Engine.OUTBOARD, null, Engine.INBOARD, Engine.OUTBOARD)
+        val marked = listOf(EngineUse(Engine.OUTBOARD), EngineUse(null), EngineUse(Engine.INBOARD, 50), EngineUse(Engine.OUTBOARD, 100))
         marked.forEach {
-            trips.setEngine(it)
-            sail(10)
+            trips.setEngine(it.engine, it.powerPercent)
+            sail(70)
         }
+        assertEquals("se sigue sabiendo navegando", marked.last(), trips.now()!!.rig.engineUse)
         trips.finish()
-        trips.correctSails(1, Sails(Mainsail.FULL))
-        assertEquals(marked, trips.load(1)!!.events.filterIsInstance<TripEvent.EngineChanged>().map { it.engine })
+        trips.correct(1, TripCorrection.Change(START.toEpochMilli(), sails = Sails(Mainsail.FULL)))
+        assertEquals(marked, trips.load(1)!!.events.filterIsInstance<TripEvent.EngineChanged>().map { EngineUse(it.engine, it.powerPercent) })
 
         val (_, gpx) = trips.exported(TripExport.GPX)
-        listOf("Fuera de borda encendido", "Motor apagado", "Motor encendido").forEach { mark -> assertTrue(mark, gpx.any { mark in it }) }
+        listOf("Fuera de borda encendido", "Motor apagado", "Motor al 50 %", "Fuera de borda al 100 %").forEach { mark -> assertTrue(mark, gpx.any { mark in it }) }
         val (_, rows) = trips.exported(TripExport.SAMPLES)
         val column = rows[0].split(',').indexOf("motor")
         assertEquals(setOf("fuera de borda", "no", "si"), rows.drop(1).map { it.split(',')[column] }.filter { it.isNotEmpty() }.toSet())
+        val power = rows[0].split(',').indexOf("motor_potencia_por_ciento")
+        assertEquals(setOf("si" to "50", "fuera de borda" to "100"), rows.drop(1).map { it.split(',') }.filter { it[power].isNotEmpty() }.map { it[column] to it[power] }.toSet())
     }
 
     @Test
@@ -330,15 +336,51 @@ class TripRecordingTest {
         trips.finish()
         assertEquals(60_000.0, trips.finished.first().single().sailingMs.toDouble(), 2_000.0)
         val right = Sails(Mainsail.FULL, "Génova 1")
-        trips.correctSails(1, right)
+        val undo = trips.correct(1, TripCorrection.Change(START.toEpochMilli(), sails = right))!!
         val events = trips.load(1)!!.events
-        assertEquals(listOf(right), events.filterIsInstance<TripEvent.SailsChanged>().map { it.sails })
-        assertEquals("lo demás queda", 3, events.size)
+        assertEquals("quedan hasta que se marcaron otras", listOf(right, Sails(Mainsail.FULL)), events.filterIsInstance<TripEvent.SailsChanged>().map { it.sails })
+        assertEquals("lo demás queda", 4, events.size)
         assertEquals(120_000.0, trips.finished.first().single().sailingMs.toDouble(), 2_000.0)
-        trips.correctSails(99, right)
+
+        assertNull("si no cambia nada, no hay qué deshacer", trips.correct(1, TripCorrection.RemoveChange(START.toEpochMilli())))
+        trips.correct(1, undo)
+        assertEquals(undo.previous, trips.load(1)!!.events)
+        assertEquals("y el resumen también vuelve", 60_000.0, trips.finished.first().single().sailingMs.toDouble(), 2_000.0)
+        assertNull("ya no está", trips.correct(99, undo))
+    }
+
+    @Test
+    fun `corregir la que esta en curso no la termina`() = runTest {
+        val trips = Process(this).trips
         trips.start()
-        trips.correctSails(2, right)
-        assertEquals("en curso también", right, trips.now()!!.rig.sails)
+        sail(60)
+        val right = Sails(Mainsail.FULL, "Génova 1")
+        trips.correct(1, TripCorrection.Change(START.toEpochMilli(), sails = right))
+        assertEquals(right, trips.now()!!.rig.sails)
+        sail(60)
+        assertEquals(emptyList<Any>(), trips.finished.first())
+        assertEquals(120.0, trips.load(1)!!.samples.size.toDouble(), 2.0)
+    }
+
+    /** El resumen y lo marcado cambian juntos o no cambia ninguno. */
+    @Test
+    fun `si no se puede guardar la correccion queda todo como estaba`() = runTest {
+        val trips = Process(this).trips
+        trips.start()
+        trips.setEngine(null)
+        sail(120)
+        trips.addNote("delfines")
+        trips.finish()
+        val before = trips.load(1)!!.events to trips.finished.first()
+        database.openHelper.writableDatabase.execSQL("CREATE TRIGGER lleno BEFORE INSERT ON events WHEN NEW.kind = 'nota' BEGIN SELECT RAISE(ABORT, 'lleno'); END")
+        var failure: Throwable? = null
+        try {
+            trips.correct(1, TripCorrection.Change(START.toEpochMilli(), sails = Sails(Mainsail.FULL)))
+        } catch (e: SQLiteException) {
+            failure = e
+        }
+        assertTrue(failure is SQLiteException)
+        assertEquals(before, trips.load(1)!!.events to trips.finished.first())
     }
 
     // --- la amarra ---
@@ -418,7 +460,8 @@ class TripRecordingTest {
         assertEquals(4, gpx.count { "<k:ais_emitio>si</k:ais_emitio>" in it })
         val (_, rows) = trips.exported(TripExport.SAMPLES)
         assertEquals(rows[0].split(',').size, rows[1].split(',').size)
-        assertEquals(4, rows.drop(1).count { it.substringAfterLast(',').isNotEmpty() })
+        val longitude = rows[0].split(',').indexOf("ais_emitio_longitud")
+        assertEquals(4, rows.drop(1).count { it.split(',')[longitude].isNotEmpty() })
     }
 
     @Test
@@ -470,7 +513,7 @@ class TripRecordingTest {
 
         val (_, samples) = trips.exported(TripExport.SAMPLES)
         assertEquals(trips.load(1)!!.samples.size + 1, samples.size)
-        assertTrue(samples[2], samples[2].endsWith("\"Mayor y Génova \"\"liviana\"\", 1\",no,,,"))
+        assertTrue(samples[2], samples[2].endsWith("\"Mayor y Génova \"\"liviana\"\", 1\",no,,,,"))
         assertTrue(samples[2], samples[2].contains(",-34.675000,-57.920000,6.0,90.0,40,11.7,"))
 
         val (polarName, polar) = trips.exported(TripExport.POLAR)

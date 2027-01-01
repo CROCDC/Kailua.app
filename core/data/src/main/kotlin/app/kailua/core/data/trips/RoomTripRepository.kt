@@ -11,6 +11,7 @@ import app.kailua.core.domain.trips.RecentTrack
 import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.trips.Sample
 import app.kailua.core.domain.trips.TripAnalysis
+import app.kailua.core.domain.trips.TripCorrection
 import app.kailua.core.domain.trips.TripEvent
 import app.kailua.core.domain.trips.TripExport
 import app.kailua.core.domain.trips.TripRecord
@@ -118,19 +119,21 @@ internal class RoomTripRepository @Inject constructor(
             val lastMs = dao.lastSample(open.id)?.atMs ?: open.startedMs
             val nowMs = clock.nowMs()
             val row = open.copy(endedMs = if (nowMs - lastMs > BoatTripRecorder.ABANDONED_MS) lastMs else maxOf(nowMs, lastMs))
-            summarize(row)
+            dao.update(row.copy(summary = summaryOf(record(row))))
         }
     }
 
-    private suspend fun summarize(row: TripRow) {
-        val analysis = TripAnalysis(record(row), settings.settings.first().alignmentDeg)
-        dao.update(row.copy(summary = analysis.summary.toColumns()))
-    }
+    private suspend fun summaryOf(record: TripRecord): SummaryColumns =
+        TripAnalysis(record, settings.settings.first().alignmentDeg).summary.toColumns()
 
-    override suspend fun correctSails(tripId: Long, sails: Sails) = lock.withLock {
-        val row = dao.trip(tripId) ?: return@withLock
-        dao.replace(TripEvent.SailsChanged(row.startedMs, sails).toRow(tripId))
-        if (row.endedMs != null) summarize(row)
+    override suspend fun correct(tripId: Long, correction: TripCorrection): TripCorrection.Undo? = lock.withLock {
+        val row = dao.trip(tripId) ?: return null
+        val record = record(row)
+        val corrected = correction.applyTo(record.trip, record.events)
+        if (corrected == record.events) return null
+        val summary = if (row.endedMs == null) null else summaryOf(record.copy(events = corrected))
+        dao.correct(row.copy(summary = summary), corrected.map { it.toRow(tripId) })
+        TripCorrection.Undo(corrected, previous = record.events)
     }
 
     override suspend fun resumeLast() = lock.withLock {
@@ -139,7 +142,7 @@ internal class RoomTripRepository @Inject constructor(
 
     override suspend fun setSails(sails: Sails) = add { TripEvent.SailsChanged(it, sails) }
 
-    override suspend fun setEngine(engine: Engine?) = add { TripEvent.EngineChanged(it, engine) }
+    override suspend fun setEngine(engine: Engine?, powerPercent: Int?) = add { TripEvent.EngineChanged(it, engine, powerPercent) }
 
     override suspend fun addNote(text: String) = add { TripEvent.Note(it, text) }
 

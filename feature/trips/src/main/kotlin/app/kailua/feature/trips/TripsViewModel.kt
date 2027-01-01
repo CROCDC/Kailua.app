@@ -4,12 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.kailua.core.domain.BoatSource
 import app.kailua.core.domain.settings.SettingsRepository
-import app.kailua.core.domain.trips.Engine
+import app.kailua.core.domain.trips.EngineUse
 import app.kailua.core.domain.trips.CurrentTrip
 import app.kailua.core.domain.trips.ExportedTrip
 import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.trips.TripAdvice
 import app.kailua.core.domain.trips.TripAnalysis
+import app.kailua.core.domain.trips.TripCorrection
 import app.kailua.core.domain.trips.TripExport
 import app.kailua.core.domain.trips.TripGuide
 import app.kailua.core.domain.trips.TripRepository
@@ -45,8 +46,19 @@ data class TripsState(
     }
 }
 
-/** La salida que se está mirando. @property analysis null mientras se calcula. */
-data class OpenTrip(val id: Long, val analysis: TripAnalysis? = null)
+/**
+ * La salida que se está mirando.
+ *
+ * @property analysis null mientras se calcula.
+ * @property draft el cambio o la nota que se está corrigiendo. Null si no se está corrigiendo nada.
+ * @property undo lo corregido desde que se abrió, lo último al final.
+ */
+data class OpenTrip(
+    val id: Long,
+    val analysis: TripAnalysis? = null,
+    val draft: TripCorrection.Placed? = null,
+    val undo: List<TripCorrection.Undo> = emptyList(),
+)
 
 /**
  * Cómo va el archivo pedido de una salida.
@@ -82,7 +94,7 @@ class TripsViewModel @Inject constructor(
     fun finish() = act { finish() }
     fun resumeLast() = act { resumeLast() }
     fun setSails(sails: Sails) = act { setSails(sails) }
-    fun setEngine(engine: Engine?) = act { setEngine(engine) }
+    fun setEngine(use: EngineUse) = act { setEngine(use.engine, use.powerPercent) }
     fun addNote(text: String) = act { addNote(text) }
 
     private fun act(action: suspend TripRepository.() -> Unit) {
@@ -112,10 +124,27 @@ class TripsViewModel @Inject constructor(
         _open.update { if (it?.id == tripId) analysis?.let { ready -> it.copy(analysis = ready) } else it }
     }
 
-    fun correctSails(tripId: Long, sails: Sails) {
+    /** Empieza a corregir, o sigue. Null es dejarlo como estaba. */
+    fun edit(draft: TripCorrection.Placed?) = _open.update { it?.copy(draft = draft) }
+
+    fun correct(correction: TripCorrection) = change { id ->
+        val undo = trips.correct(id, correction)
+        _open.update { if (it?.id == id && undo != null) it.copy(undo = it.undo + undo) else it }
+    }
+
+    fun undo() {
+        val last = _open.value?.undo?.lastOrNull() ?: return
+        _open.update { it?.copy(undo = it.undo - last) }
+        change { id -> trips.correct(id, last) }
+    }
+
+    /** Rehacer el resumen de un día entero no puede trabar la pantalla. */
+    private fun change(action: suspend (tripId: Long) -> Unit) {
+        val id = _open.value?.id ?: return
+        edit(null)
         viewModelScope.launch {
-            trips.correctSails(tripId, sails)
-            analyze(tripId)
+            withContext(Dispatchers.Default) { action(id) }
+            analyze(id)
         }
     }
 

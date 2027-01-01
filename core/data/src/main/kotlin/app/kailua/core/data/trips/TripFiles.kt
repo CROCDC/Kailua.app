@@ -113,7 +113,7 @@ private fun Engine?.csv() = when (this) {
 }
 
 private fun TripAnalysis.samplesCsv(): Sequence<String> = sequence {
-    yield("hora_utc,latitud,longitud,sog_kn,cog_grados,awa_crudo_grados,aws_kn,tws_est_kn,twa_est_grados,twd_est_grados,vmg_est_kn,velas,motor,ais_barcos_10_min,ais_emitio_latitud,ais_emitio_longitud")
+    yield("hora_utc,latitud,longitud,sog_kn,cog_grados,awa_crudo_grados,aws_kn,tws_est_kn,twa_est_grados,twd_est_grados,vmg_est_kn,velas,motor,ais_barcos_10_min,ais_emitio_latitud,ais_emitio_longitud,motor_potencia_por_ciento")
     for (point in track) {
         val sample = point.sample
         val wind = point.trueWind
@@ -124,6 +124,7 @@ private fun TripAnalysis.samplesCsv(): Sequence<String> = sequence {
                 wind?.speedKnots.text(1), wind?.angleDeg.text(0), wind?.directionDeg.text(0), wind?.vmgKnots.text(1),
                 point.rig.sails.label.csv(), point.rig.engine.csv(),
                 sample.aisHeard?.toString().orEmpty(), sample.aisSent?.latitude.text(6), sample.aisSent?.longitude.text(6),
+                point.rig.powerPercent?.toString().orEmpty(),
             ).joinToString(","),
         )
     }
@@ -144,7 +145,7 @@ private fun TripAnalysis.legsCsv(): Sequence<String> = sequence {
 
 private fun TripEvent.label(): String = when (this) {
     is TripEvent.SailsChanged -> sails.label
-    is TripEvent.EngineChanged -> engine?.let { "${it.label} encendido" } ?: "Motor apagado"
+    is TripEvent.EngineChanged -> engine?.let { it.label + (powerPercent?.let { percent -> " al $percent %" } ?: " encendido") } ?: "Motor apagado"
     is TripEvent.Note -> text
 }
 

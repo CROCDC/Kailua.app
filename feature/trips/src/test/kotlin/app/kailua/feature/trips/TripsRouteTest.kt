@@ -11,7 +11,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -25,16 +28,21 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.trips.Engine
+import app.kailua.core.domain.trips.EngineUse
 import app.kailua.core.domain.trips.CurrentTrip
 import app.kailua.core.domain.trips.Mainsail
+import app.kailua.core.domain.trips.Rig
 import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.trips.Sample
 import app.kailua.core.domain.trips.Trip
 import app.kailua.core.domain.trips.TripAdvice
+import app.kailua.core.domain.trips.TripCorrection
 import app.kailua.core.domain.trips.TripEvent
 import app.kailua.core.domain.trips.TripGuide
 import app.kailua.core.domain.trips.TripRecord
@@ -88,7 +96,11 @@ class TripsRouteTest {
 
     private fun back() = compose.onNodeWithContentDescription("Volver").performClick()
 
-    private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+    private fun tap(text: String) = compose.onNodeWithText(text).let { node ->
+        // Guardar y Cancelar están siempre a la vista, afuera de lo que se desplaza.
+        if (runCatching { node.performScrollTo() }.isFailure) node.assertIsDisplayed()
+        node.performClick()
+    }
 
     private fun waitForText(text: String) = compose.waitUntil(5_000) {
         compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
@@ -288,7 +300,8 @@ class TripsRouteTest {
         waitForText("Vela + fuera de borda")
         compose.onNode(hasText("Vela + fuera de borda") and hasText("15 min")).assertExists()
         compose.onNode(hasText("Fuera de borda") and hasText("5 min")).assertExists()
-        compose.onNodeWithText("Fuera de borda encendido", substring = true).assertExists()
+        compose.onNodeWithText("Con fuera de borda").assertExists()
+        compose.onNodeWithText("Mayor + fuera de borda").assertExists()
     }
 
     @Test
@@ -333,9 +346,9 @@ class TripsRouteTest {
             compose.onNode(hasText(label) and hasText(value)).assertExists()
         }
         compose.onNodeWithText("Viento real").assertExists()
-        assertEquals("en las velas y en lo que pasó", 2, compose.onAllNodesWithText("Mayor y Génova 1").fetchSemanticsNodes().size)
+        compose.onNode(hasText("A motor") and hasText("10 min · 0,8 mn · 5,0 kn")).assertExists()
+        compose.onNode(hasText("Mayor y Génova 1") and hasText("15 min", substring = true)).assertExists()
         compose.onNodeWithText("«delfines»", substring = true).assertExists()
-        compose.onNodeWithText("Motor apagado", substring = true).assertExists()
         assertEquals(2, compose.onAllNodesWithText("a 58° estribor", substring = true).fetchSemanticsNodes().size)
 
         tap("Traza GPX")
@@ -439,7 +452,9 @@ class TripsRouteTest {
         open()
         waitForText("Lo que pasó")
         compose.onNode(hasText("Duración") and hasText("25 min")).assertExists()
-        compose.onAllNodesWithText("Corregir las velas").assertCountEquals(0) // todavía se cambian navegando
+        // Todavía se marca navegando.
+        compose.onAllNodesWithText("Agregar un cambio").assertCountEquals(0)
+        compose.onNodeWithText("«delfines»").assertHasNoClickAction()
         back()
         waitForText("Terminar salida")
         tap("Terminar salida")
@@ -449,32 +464,216 @@ class TripsRouteTest {
         assertEquals(listOf("sin motor", "Mayor", "terminar", "borrar 1"), trips.calls)
     }
 
-    @Test
-    fun `las velas de una salida vieja se corrigen desde el detalle`() {
-        trips.records[7] = record()
-        trips.finished.value = listOf(TripSummary(record().trip))
+    // --- corregir ---
+
+    /** Abre la de [record]: diez minutos a motor, y el resto a vela con una nota. */
+    private fun openRecord(change: (TripRecord) -> TripRecord = { it }): TripRecord {
+        val record = change(record())
+        trips.records[7] = record
+        trips.finished.value = listOf(TripSummary(record.trip))
         start()
         waitForText("Distancia")
         open()
-        waitForText("Corregir las velas")
-        tap("Corregir las velas")
-        compose.onNodeWithText("Mayor").assertIsSelected()
-        tap("Cancelar")
-        tap("Corregir las velas")
-        tap("Génova 2")
-        compose.onNodeWithText("Quedan para toda la salida.").assertExists()
-        tap("Guardar velas")
-        waitForText("Mayor y Génova 2")
-        assertEquals(listOf("corregir 7: Mayor y Génova 2"), trips.calls)
+        waitForText("Agregar un cambio")
+        return record
+    }
 
-        val twice = listOf(TripEvent.SailsChanged(1, Sails(Mainsail.FULL)), TripEvent.SailsChanged(2, Sails(Mainsail.REEF_1)))
-        trips.records[7] = record().copy(events = twice)
-        back()
-        waitForText("Distancia")
-        open()
-        waitForText("Mayor, después 1 rizo")
-        tap("Corregir las velas")
-        compose.onNodeWithText("en lugar de los 2 cambios marcados", substring = true).assertExists()
+    private fun events() = trips.records[7]!!.events
+
+    @Test
+    fun `cual motor se prendio y a que potencia, con las velas que siguen puestas`() {
+        val record = openRecord()
+        val startMs = record.trip.startedMs
+        tap("Agregar un cambio")
+        waitForText("Tocá lo que cambió")
+        compose.onNodeWithText("Guardar").assertIsNotEnabled()
+        // Propone la mitad del rato más largo, y muestra lo que había.
+        compose.onNodeWithText("Ninguno").assertIsSelected()
+        compose.onNodeWithText("Mayor").assertIsSelected()
+        compose.onNodeWithText("Génova 1").assertIsSelected()
+        compose.onAllNodesWithText("Potencia").assertCountEquals(0)
+        tap("Fuera de borda")
+        compose.onNodeWithText("Sin marcar").assertIsSelected()
+        tap("75 %")
+        compose.onNodeWithText("El motor queda así hasta el final.").assertExists()
+        tap("Guardar")
+        waitForText("Mayor y Génova 1 + fuera de borda al 75")
+        val added = events().filterIsInstance<TripEvent.EngineChanged>().last()
+        assertEquals(EngineUse(Engine.OUTBOARD, 75), EngineUse(added.engine, added.powerPercent))
+        assertEquals("en punto", 0, added.atMs % 60_000)
+        assertTrue(added.atMs - startMs in 960_000..1_080_000)
+        compose.onNode(hasText("Vela + fuera de borda") and hasText("min", substring = true)).assertExists()
+
+        tap("Deshacer lo último")
+        compose.waitUntil(5_000) { events() == record.events }
+        waitForText("Agregar un cambio")
+        compose.onAllNodesWithText("Deshacer lo último").assertCountEquals(0)
+        assertEquals(listOf("corregir 7", "corregir 7"), trips.calls)
+    }
+
+    @Test
+    fun `un cambio se toca y se corrige, con su hora`() {
+        val record = openRecord()
+        val changedMs = record.trip.startedMs + 600_000
+        tap("Mayor y Génova 1")
+        waitForText("Corregir el cambio")
+        compose.onNodeWithText(hour(changedMs)).assertExists()
+        compose.onNodeWithText("Queda así hasta el final.").assertExists()
+        repeat(2) { tap("1 min antes") }
+        tap("1 min después")
+        compose.onNodeWithText(hour(changedMs - 60_000)).assertExists()
+        tap("1 rizo")
+        tap("Spinnaker")
+        tap("Interno")
+        tap("50 %")
+        tap("Guardar")
+        waitForText("1 rizo y Spinnaker + motor al 50")
+        assertEquals(
+            listOf(
+                TripEvent.SailsChanged(changedMs - 60_000, Sails(Mainsail.REEF_1, "Spinnaker")),
+                TripEvent.EngineChanged(changedMs - 60_000, Engine.INBOARD, 50),
+                record.events.last(),
+            ),
+            events(),
+        )
+    }
+
+    @Test
+    fun `como salio se corrige sin elegir la hora`() {
+        val record = openRecord()
+        tap("10 min · 0,8 mn · 5,0 kn")
+        waitForText("Cómo saliste, ${hour(record.trip.startedMs)}")
+        compose.onAllNodesWithText("1 min antes").assertCountEquals(0)
+        compose.onAllNodesWithText("Sacar este cambio").assertCountEquals(0)
+        compose.onNodeWithText("Interno").assertIsSelected()
+        tap("Mayor")
+        compose.onNodeWithText("Queda así hasta las ${hour(record.trip.startedMs + 600_000)}.").assertExists()
+        tap("Guardar")
+        waitForText("Mayor + motor")
+        assertEquals(TripEvent.SailsChanged(record.trip.startedMs, Sails(Mainsail.FULL)), events().first())
+    }
+
+    @Test
+    fun `lo que no fue se saca`() {
+        openRecord()
+        tap("Mayor y Génova 1")
+        waitForText("Sacar este cambio")
+        tap("Sacar este cambio")
+        waitForText("Agregar un cambio")
+        compose.waitUntil(5_000) { events().size == 1 }
+        waitForText("25 min · ")
+        compose.onAllNodesWithText("Mayor y Génova 1").assertCountEquals(0)
+    }
+
+    @Test
+    fun `cancelar, volver y el boton de atras dejan todo como estaba`() {
+        val record = openRecord()
+        listOf<() -> Unit>(
+            { tap("Cancelar") },
+            { compose.onNodeWithContentDescription("Volver a la salida").performClick() },
+            { compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() } },
+        ).forEach { leave ->
+            tap("Agregar un cambio")
+            waitForText("Tocá lo que cambió")
+            tap("Spinnaker")
+            leave()
+            waitForText("Lo que pasó")
+        }
+        assertEquals(record.events, events())
+        assertEquals(emptyList<String>(), trips.calls)
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitForText("Empezar salida")
+    }
+
+    @Test
+    fun `las notas se agregan, se corrigen y se borran`() {
+        val startMs = openRecord().trip.startedMs
+        tap("Agregar una nota")
+        waitForText("Nota")
+        compose.onNodeWithText("Guardar").assertIsNotEnabled()
+        compose.onNode(hasSetTextAction()).performTextReplacement(" toninas ")
+        tap("Guardar")
+        waitForText("«toninas»")
+        tap("«delfines»")
+        waitForText("Corregir la nota")
+        compose.onNode(hasSetTextAction()).performTextReplacement("dos delfines")
+        tap("1 min antes")
+        tap("Guardar")
+        waitForText("«dos delfines»")
+        assertTrue(TripEvent.Note(startMs + 640_000, "dos delfines") in events())
+        tap("«toninas»")
+        waitForText("Borrar la nota")
+        tap("Borrar la nota")
+        compose.waitUntil(5_000) { events().filterIsInstance<TripEvent.Note>().map { it.text } == listOf("dos delfines") }
+        waitForText("Deshacer lo último")
+    }
+
+    @Test
+    fun `el momento se elige tocando o arrastrando sobre la velocidad`() {
+        val startMs = openRecord().trip.startedMs
+        tap("Agregar un cambio")
+        waitForText("Tocá lo que cambió")
+        val strip = compose.onNodeWithContentDescription("Velocidad en la salida", substring = true)
+        fun chosen() = strip.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+        strip.performTouchInput { click(percentOffset(0.2f, 0.5f)) } // de 25 minutos, el 5
+        assertEquals(hour(startMs + 300_000), chosen())
+        compose.onNodeWithText("Interno").assertIsSelected()
+        strip.performTouchInput { swipe(percentOffset(0.2f, 0.5f), percentOffset(0.6f, 0.5f)) }
+        assertEquals(hour(startMs + 900_000), chosen())
+        compose.onNodeWithText("Ninguno").assertIsSelected()
+        compose.onNodeWithText("5,0 kn").assertExists()
+        strip.performTouchInput { click(percentOffset(0.7f, 0.5f)) }
+        compose.onNodeWithText("Sin datos en ese momento").assertExists() // en el hueco
+        strip.performTouchInput { click(centerRight) }
+        compose.onNodeWithText("1 min después").assertIsNotEnabled()
+        strip.performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        compose.onNodeWithText("1 min antes").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `dice hasta cuando vale lo corregido`() {
+        val both = TripCorrection.Change(0, Sails(), EngineUse(null))
+        fun text(sailsMs: Long?, engineMs: Long?, draft: TripCorrection.Change = both) = TripCorrection.Preview(Rig(), sailsMs, engineMs).text(draft)
+        assertEquals("Queda así hasta las ${hour(nowMs)}.", text(nowMs, nowMs))
+        assertEquals("El motor queda así hasta las ${hour(nowMs)}, y las velas hasta el final.", text(null, nowMs))
+        assertEquals("Las velas quedan así hasta el final.", text(null, nowMs, both.copy(engine = null)))
+    }
+
+    @Test
+    @Config(qualifiers = "w1100dp-h800dp")
+    fun `en la tablet se corrige al lado de la lista`() {
+        openRecord()
+        tap("«delfines»")
+        waitForText("Corregir la nota")
+        compose.onNodeWithText("Empezar salida").assertIsDisplayed()
+        compose.onNodeWithText("Guardar").assertIsDisplayed()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitForText("Lo que pasó")
+    }
+
+    @Test
+    fun `la potencia tambien se marca navegando, si hay un motor prendido`() {
+        sailing(TripEvent.EngineChanged(0, Engine.OUTBOARD, 40))
+        startControls()
+        waitForText("Potencia")
+        compose.onNodeWithText("40 %").assertIsSelected() // una que no está en la lista se ve igual
+        tap("100 %")
+        sailing(TripEvent.EngineChanged(0, null))
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Potencia").fetchSemanticsNodes().isEmpty() }
+        assertEquals(listOf("fuera de borda al 100 %"), trips.calls)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp")
+    fun `en el telefono la potencia esta en la hoja de las velas`() {
+        sailing()
+        startControls(roomy = false)
+        waitForText("Sin velas")
+        compose.onNodeWithContentDescription("Cambiar las velas").performClick()
+        waitForText("Potencia del motor")
+        tap("25 %")
+        compose.waitForIdle()
+        assertEquals(listOf("motor al 25 %"), trips.calls)
     }
 
     @Test
@@ -488,8 +687,14 @@ class TripsRouteTest {
         waitForText("Sin posiciones: no hay traza.")
         compose.onNodeWithText("SIMULADA: no cuenta para tu barco.").assertExists()
         compose.onNodeWithText("Ninguno: hace falta", substring = true).assertExists()
-        compose.onNodeWithText("Motor encendido", substring = true).assertExists()
+        compose.onNode(hasText("A motor") and hasText("1 s · 0,0 mn")).assertExists()
         compose.onAllNodesWithText("Sin datos").assertCountEquals(0)
+        // Y se puede corregir igual.
+        tap("Agregar un cambio")
+        waitForText("Sin datos en ese momento")
+        tap("Ninguno")
+        tap("Guardar")
+        waitForText("Sin velas ni motor")
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         waitForText("Empezar salida")
     }

@@ -29,12 +29,38 @@ class TripAnalysis(val record: TripRecord, alignmentDeg: Double) {
     val summary: TripSummary = summarize()
     val ais: TripAis? = record.samples.ais()
 
+    /** La salida contada por lo que se marcó: nunca vacía, empieza con cómo salió. */
+    val stages: List<TripStage> = stages()
+
     /** Con el fuera de borda y sin velas. Como [sailingWithOutboardMs], es parte de [TripSummary.engineMs]. */
     val outboardMs: Long = millis { it.engine == Engine.OUTBOARD && !it.sails.isUp }
     val sailingWithOutboardMs: Long = millis { it.engine == Engine.OUTBOARD && it.sails.isUp }
 
     /** De una en curso, hasta su última muestra. */
     val durationMs: Long get() = (record.trip.endedMs ?: record.samples.lastOrNull()?.atMs ?: record.trip.startedMs) - record.trip.startedMs
+
+    /** Cuándo terminó, o hasta cuándo se sabe. */
+    val endMs: Long get() = record.trip.startedMs + durationMs
+
+    /** Lo que se sabe del barco en ese momento. Null en un hueco, o antes de que llegue el primer dato. */
+    fun at(atMs: Long): TrackPoint? = track.getOrNull(track.firstAt(atMs + 1) - 1)?.takeIf { atMs - it.sample.atMs <= GAP_MS }
+
+    private fun stages(): List<TripStage> {
+        val changes = record.events.rigChanges(record.trip.startedMs)
+        var rig = Rig()
+        return changes.mapIndexed { index, change ->
+            rig += change
+            val toMs = maxOf(changes.getOrNull(index + 1)?.atMs ?: endMs, change.atMs)
+            val points = track.firstAt(change.atMs) until track.firstAt(toMs)
+            TripStage(
+                change = change,
+                rig = rig,
+                toMs = toMs,
+                miles = points.sumOf { if (it < track.lastIndex) milesBetween(track[it].sample, track[it + 1].sample) else 0.0 },
+                averageSogKnots = points.mapNotNull { track[it].sogKnots }.takeIf { it.isNotEmpty() }?.average(),
+            )
+        }
+    }
 
     private fun millis(counts: (Rig) -> Boolean): Long =
         track.zipWithNext { from, to -> if (!to.afterGap && counts(from.rig)) to.sample.atMs - from.sample.atMs else 0 }.sum()

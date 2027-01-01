@@ -40,6 +40,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.trips.Engine
+import app.kailua.core.domain.trips.EngineUse
 import app.kailua.core.domain.trips.CurrentTrip
 import app.kailua.core.domain.trips.GAP_MS
 import app.kailua.core.domain.trips.TripAdvice
@@ -161,6 +162,10 @@ internal fun BriefControls(current: CurrentTrip, state: TripsState, actions: Tri
                 }
                 if (current.trip.source != DataSource.LIVE) Text(SIMULATED_TRIP, style = MaterialTheme.typography.titleSmall)
                 SailChoice(current.rig.sails, state.headsails, onChange = actions.setSails)
+                if (current.rig.engineOn) {
+                    Text("Potencia del motor", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleLarge)
+                    PowerChoice(current.rig.engineUse, Modifier.fillMaxWidth(), actions.setEngine)
+                }
                 NoteAndFinish(actions, Modifier.padding(top = 6.dp), finish = "Terminar salida") { open = false }
             }
         }
@@ -223,18 +228,35 @@ private fun AllControls(current: CurrentTrip, state: TripsState, actions: TripsA
             val sails = current.rig.sails
             if (oneRow) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    EngineChoice(current, actions, Modifier.width(290.dp), height = 64.dp)
-                    MainsailChoice(sails, Modifier.weight(1f).heightIn(min = 64.dp), actions.setSails)
-                    HeadsailChoice(sails, state.headsails, Modifier.weight(1.1f), actions.setSails)
+                    // La potencia va en el lugar que ya ocupa la segunda tira de las velas de proa.
+                    Column(Modifier.weight(1.7f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            EngineChoice(current, actions, Modifier.width(290.dp), height = 64.dp)
+                            MainsailChoice(sails, Modifier.weight(1f).heightIn(min = 64.dp), actions.setSails)
+                        }
+                        Power(current, actions)
+                    }
+                    HeadsailChoice(sails, state.headsails, Modifier.weight(1f), actions.setSails)
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     EngineChoice(current, actions, Modifier.weight(1.35f), height = 60.dp)
                     MainsailChoice(sails, Modifier.weight(1.7f).heightIn(min = 60.dp), actions.setSails)
                 }
+                Power(current, actions)
                 HeadsailChoice(sails, state.headsails, Modifier.fillMaxWidth(), actions.setSails)
             }
         }
+    }
+}
+
+/** Solo con un motor prendido: a vela no hay nada que marcar. */
+@Composable
+private fun Power(current: CurrentTrip, actions: TripsActions) {
+    if (!current.rig.engineOn) return
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Potencia", style = MaterialTheme.typography.titleMedium)
+        PowerChoice(current.rig.engineUse, Modifier.weight(1f), actions.setEngine)
     }
 }
 
@@ -244,7 +266,15 @@ private fun AllControls(current: CurrentTrip, state: TripsState, actions: TripsA
  */
 @Composable
 private fun EngineChoice(current: CurrentTrip, actions: TripsActions, modifier: Modifier, height: Dp) =
-    Segmented(listOf(null) + Engine.entries, current.rig.engine, Engine?::choice, modifier, height, actions.setEngine)
+    Segmented(listOf(null) + Engine.entries, current.rig.engine, Engine?::choice, modifier, height) { actions.setEngine(EngineUse(it)) }
+
+/** Cuánto se le da al motor. Ningún equipo de a bordo lo mide: es a ojo, y de a cuartos alcanza. */
+@Composable
+internal fun PowerChoice(use: EngineUse, modifier: Modifier = Modifier, onChange: (EngineUse) -> Unit) {
+    // Si se guardó otra, se sigue viendo.
+    val options = (listOf(null, 25, 50, 75, 100) + use.powerPercent).distinct()
+    Segmented(options, use.powerPercent, { it?.let { percent -> "$percent %" } ?: "Sin marcar" }, modifier) { onChange(use.copy(powerPercent = it)) }
+}
 
 private fun Engine?.choice() = when (this) {
     null -> "A vela"

@@ -48,7 +48,9 @@ import app.kailua.core.domain.river.TideStation
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.domain.trips.Engine
 import app.kailua.core.domain.trips.Mainsail
+import app.kailua.core.domain.trips.Rig
 import app.kailua.core.domain.trips.Sails
+import app.kailua.core.domain.trips.rig
 import app.kailua.core.domain.trips.TripGuide
 import app.kailua.core.domain.trips.TripRepository
 import app.kailua.core.testing.FIX
@@ -485,7 +487,21 @@ class AppIntegrationTest {
 
         compose.onNodeWithText("Salidas").performClick()
         compose.onNodeWithContentDescription("Ver").performClick()
-        waitForText("Motor apagado")
+        waitForText("Lo que pasó")
+
+        // De vuelta en la amarra: salió con el fuera de borda, y a media máquina.
+        compose.onNodeWithText("Génova 1").performScrollTo().performClick()
+        waitForText("Cómo saliste")
+        compose.onNodeWithText("Fuera de borda").performScrollTo().performClick()
+        compose.onNodeWithText("50 %").performScrollTo().performClick()
+        compose.onNodeWithText("Guardar").performClick()
+        waitForText("Génova 1 + fuera de borda al 50")
+        val corrected = runBlocking { trips.load(trips.finished.first().single().trip.id) }!!
+        assertEquals(Rig(Sails(headsail = "Génova 1"), Engine.OUTBOARD, 50), corrected.events.rig)
+        assertEquals(0L, runBlocking { trips.finished.first() }.single().sailingMs)
+        compose.onNodeWithText("Deshacer lo último").performScrollTo().performClick()
+        waitFor("lo de antes") { runBlocking { trips.load(corrected.trip.id) }!!.events.rig.isSailing }
+
         waitForText("Borrar")
         compose.onNodeWithText("Borrar").performClick()
         compose.onNodeWithText("Borrarla").performClick()

@@ -74,7 +74,11 @@ internal data class SampleRow(
     val aisSentLongitude: Double? = null,
 )
 
-/** Un solo tipo de fila para todos los eventos: [kind] dice qué columnas valen. */
+/**
+ * Un solo tipo de fila para todos los eventos: [kind] dice qué columnas valen.
+ *
+ * @property text lo que dice una nota, o la potencia de un motor, de 100. Las versiones que no la conocen no la miran.
+ */
 @Entity(
     tableName = "events",
     foreignKeys = [ForeignKey(TripRow::class, ["id"], ["tripId"], onDelete = ForeignKey.CASCADE)],
@@ -106,14 +110,16 @@ internal interface TripDao {
         events.forEach { insert(it.copy(tripId = id)) }
     }
 
+    /** Todo junto: el resumen nunca cuenta otra cosa que lo que está marcado, aunque la app se cierre en el medio. */
     @Transaction
-    suspend fun replace(event: EventRow) {
-        deleteEvents(event.tripId, event.kind)
-        insert(event)
+    suspend fun correct(trip: TripRow, events: List<EventRow>) {
+        update(trip)
+        deleteEvents(trip.id)
+        events.forEach { insert(it) }
     }
 
-    @Query("DELETE FROM events WHERE tripId = :tripId AND kind = :kind")
-    suspend fun deleteEvents(tripId: Long, kind: String)
+    @Query("DELETE FROM events WHERE tripId = :tripId")
+    suspend fun deleteEvents(tripId: Long)
 
     @Insert suspend fun insert(event: EventRow)
 

@@ -20,7 +20,7 @@ import app.kailua.core.domain.trips.Engine
 import app.kailua.core.domain.trips.CurrentTrip
 import app.kailua.core.domain.trips.ExportedTrip
 import app.kailua.core.domain.trips.Sails
-import app.kailua.core.domain.trips.TripEvent
+import app.kailua.core.domain.trips.TripCorrection
 import app.kailua.core.domain.trips.TripExport
 import app.kailua.core.domain.trips.TripRecord
 import app.kailua.core.domain.trips.TripRepository
@@ -123,11 +123,16 @@ class FakeTripRepository : TripRepository {
     override suspend fun finish() { calls += "terminar" }
     override suspend fun resumeLast() { calls += "seguir" }
     override suspend fun setSails(sails: Sails) { calls += sails.label }
-    override suspend fun setEngine(engine: Engine?) { calls += engine?.label?.lowercase() ?: "sin motor" }
+    override suspend fun setEngine(engine: Engine?, powerPercent: Int?) {
+        calls += (engine?.label?.lowercase() ?: "sin motor") + (powerPercent?.let { " al $it %" } ?: "")
+    }
     override suspend fun addNote(text: String) { calls += "nota $text" }
-    override suspend fun correctSails(tripId: Long, sails: Sails) {
-        calls += "corregir $tripId: ${sails.label}"
-        records.computeIfPresent(tripId) { _, it -> it.copy(events = listOf(TripEvent.SailsChanged(it.trip.startedMs, sails))) }
+    override suspend fun correct(tripId: Long, correction: TripCorrection): TripCorrection.Undo? {
+        calls += "corregir $tripId"
+        val record = records[tripId] ?: return null
+        val corrected = correction.applyTo(record.trip, record.events)
+        records[tripId] = record.copy(events = corrected)
+        return TripCorrection.Undo(corrected, previous = record.events).takeIf { corrected != record.events }
     }
     override suspend fun load(tripId: Long): TripRecord? = records[tripId]
     override suspend fun delete(tripId: Long) { calls += "borrar $tripId" }
