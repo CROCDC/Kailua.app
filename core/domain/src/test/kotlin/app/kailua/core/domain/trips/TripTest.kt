@@ -28,6 +28,13 @@ class TripTest {
     private fun analysis(samples: List<Sample>, events: List<TripEvent> = underSail, alignment: Double = 0.0) =
         TripAnalysis(TripRecord(Trip(1, 0, samples.lastOrNull()?.atMs, DataSource.LIVE), samples, events), alignment)
 
+    @Test
+    fun `el angulo aparente sale con el anemometro alineado, sin pasarse de banda`() {
+        val analysis = analysis(samples(2, awa = { 178.0 }) + Sample(2_000L), alignment = 5.0)
+        assertEquals(-177.0, analysis.awaDeg(analysis.track.first())!!, DELTA)
+        assertNull(analysis.awaDeg(analysis.track.last()))
+    }
+
     // --- velas y motor ---
 
     @Test

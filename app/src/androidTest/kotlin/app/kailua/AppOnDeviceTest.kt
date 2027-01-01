@@ -4,6 +4,10 @@ import android.Manifest
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.pdf.PdfRenderer
+import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import android.provider.MediaStore.MediaColumns
@@ -65,9 +69,9 @@ class AppOnDeviceTest {
         try { it.text } catch (_: StaleObjectException) { null }
     }
 
-    private fun scrollTo(text: String): UiObject2 {
+    private fun scrollTo(text: String, selector: BySelector = By.textContains(text)): UiObject2 {
         repeat(5) {
-            device.wait(Until.findObject(By.textContains(text)), 2_000)?.let { return it }
+            device.wait(Until.findObject(selector), 2_000)?.let { return it }
             device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 0.8f)
         }
         return find(text)
@@ -176,19 +180,43 @@ class AppOnDeviceTest {
         find("Empezar salida")
         scrollTo("SIMULADA").click() // toda la tarjeta abre la salida
         find("no cuenta para tu barco") // el detalle; lo demás queda más abajo
-        scrollTo("Traza GPX").click()
-        checkNotNull(device.wait(Until.findObject(By.pkg(Pattern.compile("android|.*intentresolver"))), 15_000)) { "No ofrece compartir" }
-        device.pressBack()
-        val name = scrollTo("Guardado en Descargas").text.substringAfter(": ")
-        assertTrue(name, name.endsWith("-SIMULADO.gpx"))
-        val gpx = readFromDownloads(name)
-        assertTrue(gpx, "<trkpt " in gpx && gpx.trimEnd().endsWith("</gpx>"))
-        app.contentResolver.delete(MediaStore.Downloads.EXTERNAL_CONTENT_URI, "${MediaColumns.DISPLAY_NAME} = ?", arrayOf(name))
+        exportTrip("PDF")
+        val pdf = scrollTo("Guardado en Descargas").text.substringAfter(": ")
+        assertTrue(pdf, pdf.endsWith("-SIMULADO.pdf"))
+        assertIsDrawn(pdf)
+        exportTrip("Para una IA")
+        val txt = pdf.removeSuffix("pdf") + "txt"
+        val text = readFromDownloads(txt)
+        assertTrue(text, "es SIMULADA" in text && "## Registro, cada 10 s" in text)
+        for (file in listOf(pdf, txt)) {
+            app.contentResolver.delete(MediaStore.Downloads.EXTERNAL_CONTENT_URI, "${MediaColumns.DISPLAY_NAME} = ?", arrayOf(file))
+        }
         scrollTo("Borrar la salida").click()
         find("Borrarla").click()
         find("Empezar salida")
         assertTrue("se fue de la lista", device.wait(Until.gone(By.textContains("SIMULADA")), 10_000))
         setSimulator(false)
+    }
+
+    /** Cuando ofrece compartirlo ya está en Descargas. */
+    private fun exportTrip(button: String) {
+        scrollTo(button, By.text(button)).click() // entero: la explicación de abajo también dice PDF
+        checkNotNull(device.wait(Until.findObject(By.pkg(Pattern.compile("android|.*intentresolver"))), 15_000)) { "No ofrece compartir" }
+        device.pressBack()
+    }
+
+    /** El lector de PDF del equipo lo abre, y no está en blanco. */
+    private fun assertIsDrawn(name: String) {
+        PdfRenderer(app.contentResolver.openFileDescriptor(downloadUri(name), "r")!!).use { pdf ->
+            assertTrue("${pdf.pageCount} hojas", pdf.pageCount >= 2)
+            pdf.openPage(0).use { page ->
+                val bitmap = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
+                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                val pixels = IntArray(page.width * page.height).also { bitmap.getPixels(it, 0, page.width, 0, 0, page.width, page.height) }
+                assertTrue("las letras", pixels.count { Color.luminance(it) < 0.2f } > 1_000)
+                assertTrue("el fondo de la traza", bitmap.getPixel(60, 300) != Color.WHITE)
+            }
+        }
     }
 
     @Test
@@ -206,7 +234,10 @@ class AppOnDeviceTest {
         assertEquals(content, readFromDownloads())
     }
 
-    private fun readFromDownloads(name: String = logName): String {
+    private fun readFromDownloads(name: String = logName): String =
+        app.contentResolver.openInputStream(downloadUri(name))!!.bufferedReader().use { it.readText() }
+
+    private fun downloadUri(name: String): Uri {
         val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
         val id = app.contentResolver.query(
             collection,
@@ -218,8 +249,7 @@ class AppOnDeviceTest {
             assertTrue("no está en Descargas", it.moveToFirst())
             it.getLong(0)
         }
-        return app.contentResolver.openInputStream(collection.buildUpon().appendPath("$id").build())!!
-            .bufferedReader().use { it.readText() }
+        return collection.buildUpon().appendPath("$id").build()
     }
 
     private companion object {

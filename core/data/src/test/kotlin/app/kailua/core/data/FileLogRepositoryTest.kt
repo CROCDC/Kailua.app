@@ -7,6 +7,7 @@ import app.kailua.core.data.logs.FileLogRepository
 import app.kailua.core.data.logs.LogStore
 import app.kailua.core.data.logs.Downloads
 import app.kailua.core.testing.WIND
+import app.kailua.core.testing.forgetSharedFolders
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue

@@ -74,6 +74,18 @@ eligiendo el momento sobre la velocidad. Una corrección (`TripCorrection`) solo
 midieron los equipos, y vale hasta el próximo cambio de lo mismo: las velas olvidadas al salir quedan izadas aunque
 después se haya prendido y apagado el motor. Se guarda junto con el resumen rehecho, y se puede deshacer.
 
+Una salida se lleva entera en un solo archivo, de dos maneras (`TripExport`):
+
+- **PDF**, para mirarla (`TripPdf`). La primera hoja es todo dibujado: la traza, con el número de cada cambio y hacia dónde
+  iba el viento, y debajo, con las mismas horas, la velocidad, el viento real y el aparente, de dónde venía, las velas y el
+  motor con su potencia. En las otras va escrito: lo que pasó, los instrumentos cada tanto y los tramos estables.
+- **Para una IA**, en texto simple (`TripText`). Primero dice qué es cada dato, en qué unidad y si se midió o se estimó, que
+  los números solos no lo dicen; después, los mismos datos en tablas. El registro va de a intervalos, para que entre entero.
+
+Los arma `feature:trips`, con los mismos textos que la pantalla, y `core:data` los pide por su contrato (`TripReport`) y los
+deja en Descargas. El PDF lo escribe `Pdf`, sin el de Android: en los tests ese no existe, y así se prueba el archivo de
+verdad, también que ningún texto pise a otro. Segundo por segundo, los datos están en los registros, en Barco.
+
 El aviso fijo del servicio (`BoatNotification`) muestra los datos del barco con cualquier app y con la
 pantalla bloqueada. Un dato vencido tampoco se muestra ahí. No usa recursos de la app: lo dibuja Android en otro
 proceso, que recién actualizada puede tener los de la versión anterior, y si no los encuentra la cierra.

@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,18 +40,16 @@ import app.kailua.core.domain.trips.SteadyLeg
 import app.kailua.core.domain.trips.TripAis
 import app.kailua.core.domain.trips.TripAnalysis
 import app.kailua.core.domain.trips.TripExport
+import app.kailua.core.ui.BigButton
 import app.kailua.core.ui.EstimatedMark
 import app.kailua.core.ui.Figure
 import app.kailua.core.ui.IconButton
 import app.kailua.core.ui.KailuaIcons
-import app.kailua.core.ui.NO_DATA
 import app.kailua.core.ui.NumberStyle
 import app.kailua.core.ui.QuietButton
 import app.kailua.core.ui.ValueRow
-import app.kailua.core.ui.decimal
 import app.kailua.core.ui.duration
 import app.kailua.core.ui.knots
-import app.kailua.core.ui.shortDuration
 import app.kailua.core.ui.sideAngle
 import app.kailua.core.nmea.GeoPoint
 
@@ -139,30 +135,17 @@ private fun Happened(hour: String, text: String) = Row(
 
 @Composable
 private fun Summary(analysis: TripAnalysis) = BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val summary = analysis.summary
-    val figures = listOfNotNull(
-        Triple("Distancia", decimal(summary.miles), "mn"),
-        Triple("Duración", shortDuration(analysis.durationMs), null),
-        Triple("A vela", shortDuration(summary.sailingMs), null),
-        Triple("A motor", shortDuration(summary.engineMs - analysis.outboardMs - analysis.sailingWithOutboardMs), null),
-        Triple("Fuera de borda", shortDuration(analysis.outboardMs), null).takeIf { analysis.outboardMs > 0 },
-        Triple("Vela + fuera de borda", shortDuration(analysis.sailingWithOutboardMs), null).takeIf { analysis.sailingWithOutboardMs > 0 },
-        Triple("Velocidad media", summary.averageSogKnots?.let(::decimal) ?: NO_DATA, "kn"),
-        Triple("Máxima en 10 s", summary.maxSogKnots?.let(::decimal) ?: NO_DATA, "kn"),
-        Triple("Sin datos", shortDuration(summary.gapMs), null).takeIf { summary.gapMs > 0 },
-    )
     val columns = if (maxWidth >= 560.dp) 4 else 2
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        figures.chunked(columns).forEach { row ->
+        analysis.figures().chunked(columns).forEach { row ->
             Row(Modifier.fillMaxWidth()) {
                 row.forEach { (label, value, unit) -> Figure(label, value, Modifier.weight(1f), unit, 36.sp) }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        val (min, max) = summary.minTwsKnots to summary.maxTwsKnots
         Column(Modifier.semantics(mergeDescendants = true) {}) {
             Text(
-                text = if (min != null && max != null) "${decimal(min)} a ${knots(max)}" else NO_DATA,
+                text = analysis.summary.windText(),
                 style = NumberStyle,
                 fontSize = 36.sp,
                 maxLines = 1,
@@ -251,13 +234,16 @@ internal fun Track(analysis: TripAnalysis, height: Dp = 260.dp, boat: GeoPoint? 
 
 private fun Offset.plus(margin: Float) = Offset(x + margin, y + margin)
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Exports(message: String?, onExport: (TripExport) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TripExport.entries.forEach { QuietButton(it.label, icon = KailuaIcons.Share) { onExport(it) } }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TripExport.entries.forEach { BigButton(it.label, selected = false, Modifier.weight(1f), KailuaIcons.Share) { onExport(it) } }
     }
     message?.let { Text(it) }
+    Text(
+        "Los dos llevan la traza, la velocidad, el viento, las velas y el motor. El PDF es para mirarla; el otro, el mismo dato en texto simple.",
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 private fun SteadyLeg.text() =

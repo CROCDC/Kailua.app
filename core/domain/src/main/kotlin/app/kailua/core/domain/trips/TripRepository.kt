@@ -3,6 +3,7 @@ package app.kailua.core.domain.trips
 import app.kailua.core.nmea.GeoPoint
 import kotlinx.coroutines.flow.Flow
 import java.io.IOException
+import java.io.OutputStream
 
 /** La salida en curso, con lo que hace falta para mostrarla sin releerla entera cada segundo. */
 data class CurrentTrip(
@@ -18,12 +19,19 @@ data class CurrentTrip(
 
 data class TripRecord(val trip: Trip, val samples: List<Sample>, val events: List<TripEvent>)
 
-enum class TripExport(val label: String, val mimeType: String) {
-    GPX("Traza GPX", "application/gpx+xml"), SAMPLES("Muestras CSV", "text/csv"), POLAR("Tramos CSV", "text/csv")
+/** Una salida entera en un solo archivo: [PDF] dibujada, para mirarla, y [TEXT] escrita, para dársela a una IA. */
+enum class TripExport(val label: String, val extension: String, val mimeType: String) {
+    PDF("PDF", "pdf", "application/pdf"), TEXT("Para una IA", "txt", "text/plain")
 }
 
 /** @property uri con la que otra app puede leerlo. */
 data class ExportedTrip(val name: String, val uri: String, val mimeType: String)
+
+/** Arma el archivo de una salida. */
+fun interface TripReport {
+    @Throws(IOException::class)
+    fun write(analysis: TripAnalysis, format: TripExport, out: OutputStream)
+}
 
 /** Las salidas guardadas. A lo sumo una está en curso, aunque la app se cierre. */
 interface TripRepository {

@@ -1,5 +1,8 @@
 package app.kailua.core.domain.trips
 
+import app.kailua.core.domain.meanAngle
+import app.kailua.core.domain.normalize180
+
 /**
  * El resumen de una salida terminada.
  *
@@ -23,7 +26,7 @@ data class TripSummary(
 }
 
 /** Todo lo que se muestra de una salida, calculado de lo crudo. */
-class TripAnalysis(val record: TripRecord, alignmentDeg: Double) {
+class TripAnalysis(val record: TripRecord, private val alignmentDeg: Double) {
     val track: List<TrackPoint> = record.track(alignmentDeg)
     val legs: List<SteadyLeg> = track.steadyLegs()
     val summary: TripSummary = summarize()
@@ -45,6 +48,9 @@ class TripAnalysis(val record: TripRecord, alignmentDeg: Double) {
     /** Lo que se sabe del barco en ese momento. Null en un hueco, o antes de que llegue el primer dato. */
     fun at(atMs: Long): TrackPoint? = track.getOrNull(track.firstAt(atMs + 1) - 1)?.takeIf { atMs - it.sample.atMs <= GAP_MS }
 
+    /** El ángulo del viento aparente con el anemómetro ya alineado, de −180 a 180. */
+    fun awaDeg(point: TrackPoint): Double? = point.sample.awaDeg?.let { normalize180(it + alignmentDeg) }
+
     private fun stages(): List<TripStage> {
         val changes = record.events.rigChanges(record.trip.startedMs)
         var rig = Rig()
@@ -57,7 +63,9 @@ class TripAnalysis(val record: TripRecord, alignmentDeg: Double) {
                 rig = rig,
                 toMs = toMs,
                 miles = points.sumOf { if (it < track.lastIndex) milesBetween(track[it].sample, track[it + 1].sample) else 0.0 },
-                averageSogKnots = points.mapNotNull { track[it].sogKnots }.takeIf { it.isNotEmpty() }?.average(),
+                averageSogKnots = points.mapNotNull { track[it].sogKnots }.averageOrNull(),
+                averageTwsKnots = points.mapNotNull { track[it].trueWind?.speedKnots }.averageOrNull(),
+                windDirectionDeg = meanAngle(points.mapNotNull { track[it].trueWind?.directionDeg }),
             )
         }
     }
@@ -86,7 +94,7 @@ class TripAnalysis(val record: TripRecord, alignmentDeg: Double) {
             sailingMs = sailingMs,
             engineMs = engineMs,
             gapMs = (durationMs - recordedMs).takeIf { it > GAP_MS } ?: 0,
-            averageSogKnots = sogs.takeIf { it.isNotEmpty() }?.average(),
+            averageSogKnots = sogs.averageOrNull(),
             maxSogKnots = sogs.maxOrNull(),
             minTwsKnots = winds.percentile(5),
             maxTwsKnots = winds.percentile(95),
@@ -94,6 +102,8 @@ class TripAnalysis(val record: TripRecord, alignmentDeg: Double) {
         )
     }
 }
+
+fun List<Double>.averageOrNull(): Double? = if (isEmpty()) null else average()
 
 /** De una lista ordenada. */
 internal fun List<Double>.percentile(percent: Int): Double? =
