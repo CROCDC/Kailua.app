@@ -10,23 +10,31 @@ import kotlin.math.abs
  * @property other la otra forma de decir que sí, si hay dos.
  */
 enum class TripAdvice(val question: String, val accept: String, val reject: String = "No", val other: String? = null) {
-    START("Parece que saliste. ¿Empezamos la salida?", "Empezar"),
-    STARTED("Saliste de la amarra: la salida empezó sola.", "Bien", "Descartarla"),
+    STARTED("Saliste: la salida empezó sola.", "Bien", "Descartarla"),
     FINISH("Volviste a donde empezó la salida. ¿La terminamos?", "Terminar"),
     ENGINE("¿Vas con motor?", "El interno", other = "Fuera de borda"),
 }
 
-/** Lo que la app hace sola, porque ya conoce la amarra. */
+/** Lo que la app hace sola, sin preguntar. */
 sealed interface TripAction {
     /** @property sinceMs cuando se soltó la amarra. */
-    data class Start(val sinceMs: Long) : TripAction
+    data class Start(val sinceMs: Long, val because: Departure) : TripAction
     data object Finish : TripAction
+}
+
+/** En qué se notó que salió. */
+enum class Departure(val label: String) {
+    BERTH("Dejó la amarra"),
+    CHART("En marcha, y con una ruta o un trazado en Navionics"),
+    UNDER_WAY("En marcha desde un lugar que no conoce"),
 }
 
 /**
  * Lo que se ve ahora, para aconsejar.
  *
  * @property berths las amarras conocidas: ver [berths].
+ * @property charting con una ruta activa o un trazado en curso en Navionics: ver [ChartWatch].
+ * @property live con los datos del barco. Una navegación inventada no empieza salidas.
  */
 data class Situation(
     val atMs: Long,
@@ -35,6 +43,8 @@ data class Situation(
     val trueWind: TrueWind?,
     val trip: CurrentTrip?,
     val berths: List<GeoPoint> = emptyList(),
+    val charting: Boolean = false,
+    val live: Boolean = true,
 )
 
 /** La última vez que el barco estuvo quieto. */
@@ -50,9 +60,14 @@ data class Rest(val atMs: Long, val position: GeoPoint) {
 /**
  * Aconseja cuando algo se sostiene un rato. Inmutable: cada situación da el que sigue.
  *
- * De una amarra conocida la salida empieza sola, al alejarse: moverse adentro de la dársena no
- * alcanza, y estar cerca del río tampoco dice nada, porque en el medio puede haber tierra. De un
- * lugar que no conoce, pregunta.
+ * La salida empieza sola, sin preguntar, con lo primero de esto que pase:
+ * - Con una ruta o un trazado en Navionics, apenas se pone en marcha.
+ * - De una amarra conocida, al alejarse: moverse adentro de la dársena no alcanza, y estar cerca
+ *   del río tampoco dice nada, porque en el medio puede haber tierra.
+ * - De un lugar que no conoce, al minuto de andar.
+ *
+ * Terminada o descartada una, lo que sigue andando no es otra: hace falta que antes se quede quieto
+ * un rato, o que se vaya de la amarra.
  *
  * Volver a la amarra es volver a donde empezó la salida: no hace falta cargar nada.
  *
@@ -66,16 +81,13 @@ data class TripAdvisor(
     private val engineSinceMs: Long? = null,
     private val leftMooring: Boolean = false,
     private val startedAloneMs: Long? = null,
+    private val stillSinceMs: Long? = null,
+    private val sameOuting: Boolean = false,
     private val rejected: Set<TripAdvice> = emptySet(),
     val advice: TripAdvice? = null,
     val action: TripAction? = null,
 ) {
     data class Since(val tripId: Long, val atMs: Long)
-
-    /** Cuándo salió de donde estaba. Null si no se está moviendo. */
-    val departedMs: Long? get() = movingSinceMs?.let { moving ->
-        lastRest?.takeIf { moving - it.atMs <= CASTING_OFF_MS }?.departureMs ?: moving
-    }
 
     fun next(now: Situation): TripAdvisor {
         val sog = now.sogKnots
@@ -96,18 +108,27 @@ data class TripAdvisor(
         }
         val hasLeftBerth = knownBerth != null && lasted(moving, START_MS) &&
             now.position != null && milesBetween(now.position, knownBerth.position) > OUTSIDE_MILES
+        val still = if (resting != null) stillSinceMs ?: now.atMs else null
+        val same = trip != null || (sameOuting && !lasted(still, SETTLED_MS))
+        val departure = when {
+            trip != null || !now.live -> null
+            hasLeftBerth -> Departure.BERTH
+            same -> null
+            now.charting && lasted(moving, CHARTING_MS) -> Departure.CHART
+            knownBerth == null && lasted(moving, START_MS) -> Departure.UNDER_WAY
+            else -> null
+        }
 
         // Un «no» vale mientras dure lo que lo motivó.
         val stillRejected = rejected.filterTo(mutableSetOf()) {
             when (it) {
-                TripAdvice.START -> moving != null
                 TripAdvice.STARTED -> trip != null
                 TripAdvice.FINISH -> rest != null
                 TripAdvice.ENGINE -> engine != null
             }
         }
         val action = when {
-            hasLeftBerth -> TripAction.Start(knownBerth.departureMs)
+            departure != null && moving != null -> TripAction.Start(knownBerth?.departureMs ?: departedMs(moving), departure)
             lasted(rest?.atMs, FINISH_ALONE_MS) && TripAdvice.FINISH !in stillRejected -> TripAction.Finish
             else -> null
         }
@@ -118,7 +139,6 @@ data class TripAdvisor(
             startedAloneMs?.takeUnless { lasted(it, if (trip == null) APPEARS_MS else NOTICE_MS) }
         }
         val wanted = when {
-            trip == null && knownBerth == null && lasted(moving, START_MS) -> TripAdvice.START
             lasted(rest?.atMs, FINISH_MS) -> TripAdvice.FINISH
             lasted(engine, ENGINE_MS) -> TripAdvice.ENGINE
             trip != null && alone != null -> TripAdvice.STARTED
@@ -132,6 +152,8 @@ data class TripAdvisor(
             engineSinceMs = engine,
             leftMooring = left,
             startedAloneMs = alone,
+            stillSinceMs = still,
+            sameOuting = same,
             rejected = stillRejected,
             advice = wanted?.takeUnless { it in stillRejected },
             action = action,
@@ -140,11 +162,14 @@ data class TripAdvisor(
 
     /** Ya se contestó: no se insiste. */
     fun answered(): TripAdvisor = copy(
-        // Descartada la que empezó sola, tampoco se pregunta: sigue andando, pero no es una salida.
-        rejected = rejected + listOfNotNull(advice, TripAdvice.START.takeIf { advice == TripAdvice.STARTED }),
+        rejected = rejected + listOfNotNull(advice),
         startedAloneMs = startedAloneMs.takeIf { advice != TripAdvice.STARTED },
         advice = null,
     )
+
+    /** Cuándo salió de donde estaba, si se mueve desde [movingMs]. */
+    private fun departedMs(movingMs: Long): Long =
+        lastRest?.takeIf { movingMs - it.atMs <= CASTING_OFF_MS }?.departureMs ?: movingMs
 
     /** Marcado a vela, y andando de un modo que a vela no se puede. */
     private fun looksLikeEngine(rig: Rig, sog: Double?, wind: TrueWind?): Boolean {
@@ -157,6 +182,12 @@ data class TripAdvisor(
     private companion object {
         const val MOVING_KNOTS = 2.0
         const val START_MS = 60_000L
+
+        /** Con la ruta o el trazado ya se sabe que sale: alcanza con que no sea un salto del GPS. */
+        const val CHARTING_MS = 10_000L
+
+        /** Quieto todo esto, lo que venga es otra salida. */
+        const val SETTLED_MS = 5 * 60_000L
         const val FINISH_MS = 3 * 60_000L
         const val FINISH_ALONE_MS = 10 * 60_000L
         const val ENGINE_MS = 60_000L
@@ -169,7 +200,7 @@ data class TripAdvisor(
          */
         const val OUTSIDE_MILES = 0.5
 
-        /** Lo más que se tarda en salir por el canal. Después, se pregunta. */
+        /** Lo más que se tarda en salir por el canal. Después, es como un lugar que no conoce. */
         const val LEAVING_MS = RecentTrack.LENGTH_MS
         const val CASTING_OFF_MS = 5 * 60_000L
         const val APPEARS_MS = 5_000L

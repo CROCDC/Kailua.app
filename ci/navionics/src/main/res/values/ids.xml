@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="routeButton" type="id" />
+    <item name="trackButton" type="id" />
+    <item name="route_navigation_console" type="id" />
+</resources>

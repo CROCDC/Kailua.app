@@ -58,6 +58,7 @@ import app.kailua.feature.forecasts.ForecastsSync
 import app.kailua.feature.instruments.InstrumentsRoute
 import app.kailua.feature.logs.AppLogRoute
 import app.kailua.feature.logs.InstrumentLogsRoute
+import app.kailua.feature.navionics.NavionicsRoute
 import app.kailua.feature.panel.PanelRoute
 import app.kailua.feature.river.RiverRoute
 import app.kailua.feature.settings.SettingsRoute
@@ -76,7 +77,7 @@ private enum class Destination(val title: String, val icon: ImageVector, val con
     RIVER("Río", KailuaIcons.Waves, { River() }),
     TRIPS("Salidas", KailuaIcons.Route, { TripsRoute() }),
     BOAT("Barco", KailuaIcons.Gauge, { Boat() }),
-    SETTINGS("Ajustes", KailuaIcons.Sliders, { SettingsRoute { PanelRoute() } }),
+    SETTINGS("Ajustes", KailuaIcons.Sliders, { SettingsRoute(panel = { PanelRoute() }, navionics = { NavionicsRoute() }) }),
 }
 
 /**

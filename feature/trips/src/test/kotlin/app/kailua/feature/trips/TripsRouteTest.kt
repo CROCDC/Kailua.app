@@ -50,6 +50,7 @@ import app.kailua.core.domain.trips.TripSummary
 import app.kailua.core.nmea.GeoPoint
 import app.kailua.core.testing.FakeAppLog
 import app.kailua.core.testing.FakeBoatRepository
+import app.kailua.core.testing.FakeChartWatch
 import app.kailua.core.testing.FakeSettingsRepository
 import app.kailua.core.testing.FakeTripRepository
 import app.kailua.core.ui.KailuaTheme
@@ -73,7 +74,7 @@ class TripsRouteTest {
     private val boat = FakeBoatRepository()
     private val settings = FakeSettingsRepository()
     private val trips = FakeTripRepository()
-    private val guide = TripGuide(boat, trips, FakeAppLog())
+    private val guide = TripGuide(boat, trips, FakeChartWatch(), FakeAppLog())
     private val nowMs = System.currentTimeMillis()
 
     private fun start() {
@@ -259,18 +260,18 @@ class TripsRouteTest {
         val actions = TripsActions(accept = asked::add, reject = { asked += "no $it" })
         compose.setContent {
             KailuaTheme(night = false) {
-                if (navigating) Scrolling { TripControls(TripsState(), TripAdvice.STARTED, roomy = false, actions) } else TripsScreen(TripsState(), TripAdvice.START, actions)
+                if (navigating) Scrolling { TripControls(TripsState(), TripAdvice.STARTED, roomy = false, actions) } else TripsScreen(TripsState(), TripAdvice.FINISH, actions)
             }
         }
-        compose.onNodeWithText("Parece que saliste. ¿Empezamos la salida?").assertIsDisplayed()
-        tap("Empezar")
+        compose.onNodeWithText("Volviste a donde empezó la salida. ¿La terminamos?").assertIsDisplayed()
+        tap("Terminar")
         tap("No")
         navigating = true
-        compose.onNodeWithText("Saliste de la amarra: la salida empezó sola.").assertIsDisplayed()
+        compose.onNodeWithText("Saliste: la salida empezó sola.").assertIsDisplayed()
         compose.onAllNodesWithText("Empezar salida").assertCountEquals(0)
         tap("Bien")
         tap("Descartarla")
-        assertEquals(listOf(TripAdvice.START, "no START", TripAdvice.STARTED, "no STARTED"), asked)
+        assertEquals(listOf(TripAdvice.FINISH, "no FINISH", TripAdvice.STARTED, "no STARTED"), asked)
     }
 
     @Test
@@ -729,10 +730,9 @@ class TripsRouteTest {
         viewModel.accept(TripAdvice.ENGINE)
         viewModel.acceptOther(TripAdvice.ENGINE)
         viewModel.accept(TripAdvice.FINISH)
-        viewModel.accept(TripAdvice.START)
-        viewModel.reject(TripAdvice.START)
+        viewModel.reject(TripAdvice.STARTED)
         compose.waitForIdle()
-        assertEquals(listOf("motor", "fuera de borda", "terminar", "empezar"), trips.calls)
+        assertEquals(listOf("motor", "fuera de borda", "terminar"), trips.calls)
         assertTrue(viewModel.advice.value == null)
     }
 }

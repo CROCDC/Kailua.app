@@ -23,6 +23,7 @@ class AutomaticTripTest {
     private var advisor = TripAdvisor()
     private var now = Situation(0, berth, 0.0, null, null, listOf(berth))
     private var startedMs: Long? = null
+    private var because: Departure? = null
     private var finishes = 0
 
     /** Un segundo, con la salida que empieza y termina cuando la app lo pide. */
@@ -32,6 +33,7 @@ class AutomaticTripTest {
         when (val action = advisor.action) {
             is TripAction.Start -> {
                 startedMs = action.sinceMs
+                because = action.because
                 now = now.copy(trip = CurrentTrip(Trip(1, action.sinceMs, null, DataSource.LIVE), start = berth))
             }
             TripAction.Finish -> {
@@ -61,6 +63,7 @@ class AutomaticTripTest {
         assertNull("todavía en el canal", startedMs)
         go(outside)
         assertEquals(leftMs - 30_000, startedMs)
+        assertEquals(Departure.BERTH, because)
         assertEquals(TripAdvice.STARTED, advisor.advice)
         go(river)
         assertNull("el aviso no queda para siempre", advisor.advice)
@@ -124,22 +127,65 @@ class AutomaticTripTest {
     }
 
     @Test
-    fun `de un lugar que no conoce pregunta, y sabe cuando se fue`() {
+    fun `de un lugar que no conoce tambien empieza sola, desde que se fue`() {
         now = now.copy(berths = emptyList())
         stay(5)
         val leftMs = now.atMs
         go(mouth)
-        assertNull(startedMs)
-        assertEquals(TripAdvice.START, advisor.advice)
-        assertEquals(leftMs - 30_000, advisor.departedMs)
+        assertEquals(leftMs - 30_000, startedMs)
+        assertEquals(Departure.UNDER_WAY, because)
+        assertEquals("avisa, no pregunta", TripAdvice.STARTED, advisor.advice)
     }
 
     @Test
-    fun `prendida ya navegando, pregunta`() {
+    fun `prendida ya navegando, empieza desde que la app lo ve`() {
         stay(3, river, sog = 5.0)
+        assertEquals(1000L, startedMs)
+        assertEquals(TripAdvice.STARTED, advisor.advice)
+    }
+
+    @Test
+    fun `con una ruta o un trazado en Navionics empieza apenas se mueve, desde la amarra`() {
+        now = now.copy(charting = true)
+        stay(30)
+        assertNull("amarrado todavía no salió", startedMs)
+        val leftMs = now.atMs
+        stay(1, berth, sog = 1.0) // soltando amarras
+        repeat(10) { second(berth, 3.0) }
+        assertNull("puede ser un salto del GPS", startedMs)
+        second(berth, 3.0)
+        assertEquals(leftMs - 30_000, startedMs)
+        assertEquals(Departure.CHART, because)
+        second(berth, 3.0)
+        assertEquals(TripAdvice.STARTED, advisor.advice)
+    }
+
+    @Test
+    fun `un trazado que quedo prendido no empieza otra al terminar la salida`() {
+        now = now.copy(charting = true)
+        stay(5)
+        go(mouth)
+        go(river)
+        go(mouth)
+        now = now.copy(trip = null) // la terminó a mano, entrando
+        startedMs = null
+        go(berth)
+        stay(4)
+        assertNull("la misma vuelta no es otra salida", startedMs)
+        stay(60)
         assertNull(startedMs)
-        assertEquals(TripAdvice.START, advisor.advice)
-        assertEquals("desde que la app lo ve", 1000L, advisor.departedMs)
+        go(channelEnd)
+        assertEquals("quieto un rato, es otra", Departure.CHART, because)
+        assertTrue(startedMs != null)
+    }
+
+    @Test
+    fun `lo simulado no empieza ninguna`() {
+        now = now.copy(live = false, charting = true, berths = emptyList())
+        stay(5)
+        stay(60, river, sog = 5.0)
+        assertNull(startedMs)
+        assertNull(advisor.advice)
     }
 
     @Test

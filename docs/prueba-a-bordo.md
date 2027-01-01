@@ -8,7 +8,8 @@ Unos 15 minutos, con los instrumentos encendidos y la tablet en la WiFi del KC-2
 que esa red no tiene internet, elegir seguir conectado.
 
 La primera vez la app pide avisar, no tener límite de batería y, en **Ajustes → Panel flotante**, mostrarse sobre otras
-apps. Hacen falta los tres.
+apps. Hacen falta los tres. Para que la salida empiece con la ruta o el trazado de Navionics, además, el de **Ajustes → Ruta de
+Navionics**.
 
 ## 1. Los datos son los del barco
 

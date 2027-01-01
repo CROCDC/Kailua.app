@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Lo prende el usuario en Accesibilidad. Solo Android puede conectarse. -->
+        <service
+            android:name=".NavionicsService"
+            android:exported="true"
+            android:label="@string/navionics_service"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/navionics_service" />
+        </service>
+    </application>
+</manifest>

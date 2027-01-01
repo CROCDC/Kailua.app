@@ -74,7 +74,8 @@ class TripPrompts @Inject constructor(
             .putExtra(TripAnswerReceiver.ADVICE, advice.name)
             .putExtra(TripAnswerReceiver.ACCEPTED, accepted)
             .putExtra(TripAnswerReceiver.OTHER, other),
-        PendingIntent.FLAG_IMMUTABLE,
+        // Actualizado: Android guarda los de la versión anterior, que con el mismo número preguntaban otra cosa.
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
     private companion object {
@@ -90,7 +91,8 @@ class TripAnswerReceiver : BroadcastReceiver() {
     lateinit var guide: TripGuide
 
     override fun onReceive(context: Context, intent: Intent) {
-        val advice = TripAdvice.valueOf(intent.getStringExtra(ADVICE)!!)
+        // Un aviso de la versión anterior puede preguntar algo que ya no se pregunta.
+        val advice = TripAdvice.entries.find { it.name == intent.getStringExtra(ADVICE) } ?: return
         val pending = goAsync()
         MainScope().launch {
             try {

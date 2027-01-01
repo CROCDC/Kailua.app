@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="navionics_service">Kailua: ver la ruta de Navionics</string>
+    <string name="navionics_service_description">Mira en la pantalla de Navionics si hay una ruta activa o un trazado en curso, para empezar la salida sola. No mira ninguna otra app, no toca nada y no guarda ni manda lo que ve.</string>
+</resources>

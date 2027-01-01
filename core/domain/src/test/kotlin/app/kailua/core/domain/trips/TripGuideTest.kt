@@ -8,6 +8,7 @@ import app.kailua.core.nmea.GeoPoint
 import app.kailua.core.nmea.NmeaWriter
 import app.kailua.core.testing.FakeAppLog
 import app.kailua.core.testing.FakeBoatRepository
+import app.kailua.core.testing.FakeChartWatch
 import app.kailua.core.testing.FakeTripRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -26,7 +27,7 @@ class TripGuideTest {
     fun `lo que llega del barco se vuelve una sugerencia, que se acepta o no`() = runTest {
         val boat = FakeBoatRepository()
         val trips = FakeTripRepository()
-        val guide = TripGuide(boat, trips, FakeAppLog())
+        val guide = TripGuide(boat, trips, FakeChartWatch(), FakeAppLog())
         val running = launch { guide.run() }
         var second = 0
         fun sail(seconds: Int, sog: Double = 5.0) = repeat(seconds) {
@@ -36,20 +37,21 @@ class TripGuideTest {
                 .fold(BoatSession()) { session, line -> session.on(SourceEvent.Line(line), now, RawLine(Instant.EPOCH, line)) }
             runCurrent()
         }
+        trips.current.value = CurrentTrip(Trip(1, 0, null, DataSource.LIVE), listOf(TripEvent.EngineChanged(0, null)))
         sail(60)
         assertNull(guide.advice.value)
         sail(2)
-        assertEquals(TripAdvice.START, guide.advice.value)
-        guide.reject(TripAdvice.START)
+        assertEquals(TripAdvice.ENGINE, guide.advice.value)
+        guide.reject(TripAdvice.ENGINE)
         assertNull(guide.advice.value)
         sail(100)
         assertNull(guide.advice.value)
         sail(1, sog = 0.0)
         sail(62)
-        assertEquals(TripAdvice.START, guide.advice.value)
+        assertEquals(TripAdvice.ENGINE, guide.advice.value)
         TripAdvice.entries.forEach { guide.accept(it) }
         guide.accept(TripAdvice.ENGINE, other = true)
-        assertEquals(listOf("empezar hace 92 s", "terminar", "motor", "fuera de borda"), trips.calls)
+        assertEquals(listOf("terminar", "motor", "fuera de borda"), trips.calls)
         running.cancel()
         runCurrent()
         assertNull("sin conexión no se sugiere nada", guide.advice.value)
@@ -60,7 +62,7 @@ class TripGuideTest {
         val boat = FakeBoatRepository()
         val trips = FakeTripRepository()
         val log = FakeAppLog()
-        val guide = TripGuide(boat, trips, log)
+        val guide = TripGuide(boat, trips, FakeChartWatch(), log)
         val berth = GeoPoint(-34.675, -57.92)
         trips.berths.value = listOf(berth)
         backgroundScope.launch { guide.run() }
@@ -73,7 +75,8 @@ class TripGuideTest {
         }
         sail(10, sog = 0.0, north = 0.0, DataSource.SIMULATOR)
         sail(70, sog = 5.0, north = 0.02, DataSource.SIMULATOR)
-        assertEquals("lo simulado no sale de la amarra", TripAdvice.START, guide.advice.value)
+        assertEquals("lo simulado no sale de ningún lado", emptyList<String>(), trips.calls)
+        assertNull(guide.advice.value)
 
         sail(10, sog = 0.0, north = 0.0)
         trips.broken = true
@@ -99,5 +102,34 @@ class TripGuideTest {
         sail(1, sog = 5.0, north = 0.02)
         guide.reject(TripAdvice.STARTED)
         assertEquals("borrar 5", trips.calls.last())
+    }
+
+    @Test
+    fun `con lo que se vio en Navionics empieza apenas se mueve, y a la hora ya no vale`() = runTest {
+        val boat = FakeBoatRepository()
+        val trips = FakeTripRepository()
+        val chart = FakeChartWatch()
+        val log = FakeAppLog()
+        val guide = TripGuide(boat, trips, chart, log)
+        backgroundScope.launch { guide.run() }
+        var second = 0
+        fun sail(seconds: Int, sog: Double) = repeat(seconds) {
+            val now = second++ * 1000L
+            val line = NmeaWriter.rmc(LocalDateTime.of(2026, 1, 1, 0, 0), GeoPoint(-34.675, -57.92), sog, 0.0)
+            boat.session.value = BoatSession(source = DataSource.LIVE).on(SourceEvent.Line(line), now, RawLine(Instant.EPOCH, line))
+            runCurrent()
+        }
+        sail(1, sog = 0.0)
+        chart.lastNavigatingMs.value = 0
+        sail(3601, sog = 0.0)
+        sail(15, sog = 4.0)
+        assertEquals("lo vio hace más de una hora", emptyList<String>(), trips.calls)
+        sail(10, sog = 0.0)
+        chart.lastNavigatingMs.value = second * 1000L
+        sail(600, sog = 0.0)
+        assertEquals("amarrado no salió", emptyList<String>(), trips.calls)
+        sail(11, sog = 4.0)
+        assertEquals("empezar hace 41 s", trips.calls.single())
+        assertEquals("En marcha, y con una ruta o un trazado en Navionics: la salida empieza sola", log.entries.single())
     }
 }

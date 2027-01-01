@@ -18,7 +18,7 @@ android {
         // red local, que es donde está el gateway.
         targetSdk = 36
         versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 1
-        versionName = "0.16"
+        versionName = "0.17"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GIT_SHA", "\"${providers.gradleProperty("gitSha").orNull?.take(7) ?: "local"}\"")
     }
@@ -65,6 +65,7 @@ dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:ui"))
     implementation(project(":feature:instruments"))
+    implementation(project(":feature:navionics"))
     implementation(project(":feature:panel"))
     implementation(project(":feature:status"))
     implementation(project(":feature:logs"))

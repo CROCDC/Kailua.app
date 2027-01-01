@@ -5,6 +5,7 @@ import app.kailua.core.domain.TrueWind
 import app.kailua.core.nmea.GeoPoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TripAdvisorTest {
@@ -33,23 +34,33 @@ class TripAdvisorTest {
         return advisor.advice
     }
 
-    @Test
-    fun `sugiere empezar cuando anda un minuto seguido`() {
-        assertNull(pass(300, sog = 0.4))
-        assertNull(pass(50, sog = 3.0))
-        assertNull("frenó: empieza de nuevo", pass(5, sog = 1.0))
-        assertNull(pass(60, sog = 3.0))
-        assertEquals(TripAdvice.START, pass(1, sog = 3.0))
-        assertNull("sin GPS no sabe", pass(1, sog = null))
+    /** Lo que hace sola después de un rato así. */
+    private fun action(seconds: Int, sog: Double?, trip: CurrentTrip? = null): TripAction? {
+        pass(seconds, sog, trip)
+        return advisor.action
     }
 
     @Test
-    fun `un no vale hasta que vuelva a frenar`() {
+    fun `empieza sola cuando anda un minuto seguido, sin preguntar`() {
+        assertNull(action(300, sog = 0.4))
+        assertNull(action(50, sog = 3.0))
+        assertNull("frenó: empieza de nuevo", action(5, sog = 1.0))
+        assertNull(action(60, sog = 3.0))
+        assertEquals(TripAction.Start(299_000 - 30_000, Departure.UNDER_WAY), action(1, sog = 3.0))
+        assertNull("no pregunta nada", advisor.advice)
+        assertNull("sin GPS no sabe", action(1, sog = null))
+    }
+
+    @Test
+    fun `terminada o descartada en marcha, no empieza otra hasta quedarse quieto un rato`() {
         pass(61, sog = 3.0)
-        advisor = advisor.answered()
-        assertNull(pass(3600, sog = 3.0))
-        pass(1, sog = 0.0)
-        assertEquals(TripAdvice.START, pass(61, sog = 3.0))
+        pass(10, sog = 3.0, trip())
+        assertNull("sigue andando", action(3600, sog = 3.0))
+        assertNull(action(60, sog = 0.0))
+        assertNull("frenó un momento, y es la misma", action(3600, sog = 3.0))
+        assertNull(action(301, sog = 0.0))
+        assertNull(action(60, sog = 3.0))
+        assertTrue(action(1, sog = 3.0) is TripAction.Start)
     }
 
     @Test

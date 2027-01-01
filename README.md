@@ -36,7 +36,7 @@ feature:*  ──►  core:domain  ◄──  core:data
 | `core:data` | Implementa los contratos: gateway, reproducción, simulador, registros, ajustes, GitHub |
 | `core:ui` | Tema, formatos y componentes compartidos |
 | `core:testing` | Gateway y repositorios falsos para los tests |
-| `feature:*` | Una pantalla cada uno, con su ViewModel. `feature:river` trae además el widget de la pantalla de inicio |
+| `feature:*` | Una pantalla cada uno, con su ViewModel. `feature:river` trae además el widget de la pantalla de inicio, y `feature:navionics`, el servicio que mira Navionics |
 | `app` | Navegación, servicio y armado |
 | `build-logic` | Plugins de convención de Gradle |
 
@@ -62,10 +62,25 @@ rinde el barco. El viento real, las distancias y los tramos estables se calculan
 así que corregir un cálculo corrige también las salidas viejas. Un rato sin datos queda como hueco: no
 se inventa. Las del simulador se marcan y no cuentan.
 
-Las amarras se aprenden de las salidas: son los lugares donde el barco estaba quieto al empezar o al
-terminar. De una conocida, la salida empieza sola al alejarse más de media milla e incluye lo navegado
-desde que se soltó; termina sola a los diez minutos de volver y quedarse quieto. De un lugar que no
-conoce, pregunta. No hay ninguna posición escrita en el código.
+La salida empieza sola, sin preguntar, e incluye lo navegado desde que se soltó. Alcanza con lo primero de esto que pase
+(`TripAdvisor`), y en el registro de la app queda anotado cuál fue:
+
+- **Navionics tiene una ruta activa o un trazado en curso** y el barco anda 10 segundos a más de 2 nudos.
+- **Se alejó más de media milla de una amarra conocida.** Se aprenden de las salidas: son los lugares donde el barco estaba
+  quieto al empezar o al terminar. No hay ninguna posición escrita en el código.
+- **Anda desde hace un minuto**, y no salió de una amarra conocida.
+
+Un aviso cuenta que empezó y deja descartarla con un toque. Terminada o descartada una, no empieza otra hasta que el barco
+se quede quieto cinco minutos o se vaya de la amarra. Termina sola a los diez minutos de volver y quedarse quieto. Lo
+simulado no empieza ninguna.
+
+Lo de Navionics lo mira `feature:navionics` con un servicio de accesibilidad, que se prende en los ajustes de Android. Android
+le avisa solo lo que cambia en Navionics, y de ahí mira si están tres vistas, por su nombre interno: no lee textos, así que no
+depende del idioma. Los nombres salen de la versión 24.5.1; si Navionics los cambia, las otras dos formas siguen andando.
+
+- Una ruta que se está planificando no cuenta: la consola de navegación aparece recién al activarla.
+- Con otra app adelante o la pantalla apagada vale lo último que se vio, durante una hora.
+- En un teléfono acostado Navionics esconde la consola de la ruta: ahí se ve el trazado, pero no una ruta que se activó acostado.
 
 Cada salida empieza con las velas de siempre, elegidas en Ajustes, y se cambian navegando con un toque.
 
@@ -200,6 +215,8 @@ En CI, además, corren sobre el APK que se publica, en Android 13, 15 y 16, cont
   ahorro más agresivo; después un corte del gateway, uno de la WiFi, y la app muerta. Compara lo
   que se mandó con lo que se grabó, y que la salida empezada al principio siga entera. La
   pantalla queda apagada 3 minutos.
+- `ci/navionics.py`: con un Navionics falso, del mismo paquete y los mismos nombres de vista, la salida empieza sola con una
+  ruta activa o un trazado, y no con una ruta que se está planificando.
 - `ci/actualizacion.py`: la app se actualiza a sí misma, también desde la versión publicada, y vuelve a abrirse.
 
 La misma navegación con una hora de pantalla apagada no corre en CI, porque es muy larga. De vez

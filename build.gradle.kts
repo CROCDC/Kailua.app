@@ -3,6 +3,6 @@ plugins {
 }
 
 dependencies {
-    // core:testing son ayudas para los tests: no se mide.
-    subprojects.filter { it.buildFile.exists() && it.path != ":core:testing" }.forEach { kover(it) }
+    // core:testing son ayudas para los tests, y ci:navionics una app falsa para el emulador: no se miden.
+    subprojects.filter { it.buildFile.exists() && it.path !in setOf(":core:testing", ":ci:navionics") }.forEach { kover(it) }
 }

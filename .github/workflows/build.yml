@@ -97,6 +97,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: El APK que se publica
         run: ./gradlew :app:assembleRelease -PversionCode=${{ github.run_number }} && cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/kailua.apk"
+      - name: Un Navionics falso
+        run: ./gradlew :ci:navionics:assembleDebug && cp ci/navionics/build/outputs/apk/debug/navionics-debug.apk "$RUNNER_TEMP/navionics.apk"
       - name: La versión publicada y tres de ésta, para probar la actualización
         env:
           GH_TOKEN: ${{ github.token }}
@@ -120,6 +122,7 @@ jobs:
           script: |
             python3 ci/actualizacion.py "$RUNNER_TEMP/versiones"
             python3 ci/resistencia.py "$RUNNER_TEMP/kailua.apk"
+            python3 ci/navionics.py "$RUNNER_TEMP/kailua.apk" "$RUNNER_TEMP/navionics.apk"
 
   apk:
     name: APK

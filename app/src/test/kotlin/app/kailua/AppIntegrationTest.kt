@@ -46,17 +46,21 @@ import app.kailua.core.domain.logs.AppLogRepository
 import app.kailua.core.domain.logs.LogRepository
 import app.kailua.core.domain.river.TideStation
 import app.kailua.core.domain.settings.SettingsRepository
+import app.kailua.core.domain.trips.ChartWatch
 import app.kailua.core.domain.trips.Engine
 import app.kailua.core.domain.trips.Mainsail
 import app.kailua.core.domain.trips.Rig
 import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.trips.rig
+import app.kailua.core.domain.trips.TripAdvice
 import app.kailua.core.domain.trips.TripGuide
 import app.kailua.core.domain.trips.TripRepository
 import app.kailua.core.testing.FIX
 import app.kailua.core.testing.FakeAppLog
 import app.kailua.core.testing.FakeBoatRepository
+import app.kailua.core.testing.FakeChartWatch
 import app.kailua.core.testing.FakeGateway
+import app.kailua.feature.navionics.NavionicsService
 import app.kailua.core.testing.WIND
 import app.kailua.core.testing.forgetSharedFolders
 import app.kailua.core.testing.sendLines
@@ -125,6 +129,7 @@ class AppIntegrationTest {
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var logs: LogRepository
     @Inject lateinit var trips: TripRepository
+    @Inject lateinit var chart: ChartWatch
     @Inject lateinit var appLogs: AppLogRepository
 
     private val app = ApplicationProvider.getApplicationContext<Application>()
@@ -524,10 +529,10 @@ class AppIntegrationTest {
     }
 
     @Test
-    fun `con la app atras, la sugerencia es un aviso que se contesta con un toque`() {
+    fun `con la app atras, la salida que empezo sola y la sugerencia son un aviso que se contesta con un toque`() {
         val prompts = MutableStateFlow(false)
         val boat = FakeBoatRepository()
-        val guide = TripGuide(boat, trips, FakeAppLog())
+        val guide = TripGuide(boat, trips, FakeChartWatch(), FakeAppLog())
         val scope = MainScope()
         scope.launch { guide.run() }
         scope.launch { TripPrompts(app, guide).run(prompts) }
@@ -536,21 +541,26 @@ class AppIntegrationTest {
         waitFor("el aviso") {
             // La base de datos contesta desde otro hilo: se navega hasta que la guía haya visto el minuto.
             val nowMs = second++ * 1000L
-            boat.session.value = BoatSession().on(SourceEvent.Line(FIX), nowMs, RawLine(Instant.EPOCH, FIX))
+            boat.session.value = BoatSession(source = DataSource.LIVE).on(SourceEvent.Line(FIX), nowMs, RawLine(Instant.EPOCH, FIX))
             shadowOf(Looper.getMainLooper()).idle()
             shown.size() == 1
         }
         assertTrue("recién al minuto", second > 60)
         val notification = shown.allNotifications.single()
-        assertEquals(listOf("Empezar", "No"), notification.actions.map { it.title.toString() })
+        assertEquals(listOf("Bien", "Descartarla"), notification.actions.map { it.title.toString() })
+        assertNotNull("la salida ya empezó", runBlocking { trips.current.first() })
+        app.sendBroadcast(Intent(app, TripAnswerReceiver::class.java).putExtra(TripAnswerReceiver.ADVICE, "START")) // de una versión anterior
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("lo que ya no se pregunta no hace nada", 1, shown.size())
         prompts.value = true
         waitFor("a la vista no hace falta") { shown.size() == 0 }
         prompts.value = false
         waitFor("otra vez") { shown.size() == 1 }
-        notification.actions[0].actionIntent.send()
-        waitFor("empezó") { runBlocking { trips.current.first() } != null }
-        notification.actions[1].actionIntent.send()
+        notification.actions.forEach { it.actionIntent.send() }
         shadowOf(Looper.getMainLooper()).idle()
+        assertNotNull("la guía de la app no estaba preguntando: no la borra", runBlocking { trips.current.first() })
+        runBlocking { guide.accept(TripAdvice.STARTED) }
+        waitFor("se fue el aviso") { shown.size() == 0 }
 
         runBlocking { trips.setEngine(null) }
         waitFor("sin velas ni motor, y andando") {
@@ -566,6 +576,16 @@ class AppIntegrationTest {
         scope.cancel()
         waitFor("sin aviso") { shown.size() == 0 }
         runBlocking { trips.finish() }
+    }
+
+    @Test
+    fun `lo que se ve en Navionics llega a la guia de las salidas`() {
+        val controller = Robolectric.buildService(NavionicsService::class.java).create()
+        controller.get().watch.saw(true)
+        assertNotNull(chart.lastNavigatingMs.value)
+        controller.get().onUnbind(Intent())
+        assertNull(chart.lastNavigatingMs.value)
+        controller.destroy()
     }
 
     @Test

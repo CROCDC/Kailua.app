@@ -17,13 +17,14 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Mira cómo va el barco: empieza y termina las salidas de la amarra que ya conoce, y en lo demás
+ * Mira cómo va el barco y lo que hay en Navionics: empieza y termina las salidas sola, y en lo demás
  * sugiere. Lo leen la pantalla y el aviso, que así nunca se contradicen.
  */
 @Singleton
 class TripGuide @Inject constructor(
     private val boat: BoatSource,
     private val trips: TripRepository,
+    private val chart: ChartWatch,
     private val log: AppLog,
 ) {
     private val advisor = MutableStateFlow(TripAdvisor())
@@ -35,7 +36,9 @@ class TripGuide @Inject constructor(
     suspend fun run() {
         advisor.value = TripAdvisor()
         try {
-            combine(boat.session, trips.current, trips.berths) { session, trip, berths -> session.situation(trip, berths) }
+            combine(boat.session, trips.current, trips.berths, chart.lastNavigatingMs) { session, trip, berths, chartMs ->
+                session.situation(trip, berths, chartMs)
+            }
                 .collect { now ->
                     advisor.update { it.next(now) }
                     _advice.value = advisor.value.advice
@@ -48,7 +51,10 @@ class TripGuide @Inject constructor(
 
     /** Si no se puede guardar, la conexión sigue y se vuelve a intentar: la acción se repite. */
     private suspend fun act(action: TripAction, now: Situation) {
-        val what = if (action is TripAction.Start) "Dejó la amarra: la salida empieza sola" else "Volvió a la amarra: la salida termina sola"
+        val what = when (action) {
+            is TripAction.Start -> "${action.because.label}: la salida empieza sola"
+            TripAction.Finish -> "Volvió a la amarra: la salida termina sola"
+        }
         try {
             when (action) {
                 is TripAction.Start -> trips.start(agoMs = now.atMs - action.sinceMs)
@@ -66,7 +72,6 @@ class TripGuide @Inject constructor(
 
     /** @param other si se eligió [TripAdvice.other]. */
     suspend fun accept(advice: TripAdvice, other: Boolean = false) = when (advice) {
-        TripAdvice.START -> trips.start(agoMs = advisor.value.departedMs?.let { boat.session.value.nowMs - it } ?: 0)
         TripAdvice.STARTED -> answered()
         TripAdvice.FINISH -> trips.finish()
         TripAdvice.ENGINE -> trips.setEngine(if (other) Engine.OUTBOARD else Engine.INBOARD)
@@ -85,12 +90,19 @@ class TripGuide @Inject constructor(
     }
 
     /** Lo simulado no sale de ninguna amarra. */
-    private fun BoatSession.situation(trip: CurrentTrip?, berths: List<GeoPoint>) = Situation(
+    private fun BoatSession.situation(trip: CurrentTrip?, berths: List<GeoPoint>, chartMs: Long?) = Situation(
         atMs = nowMs,
         position = boat.position?.value,
         sogKnots = boat.sog?.value,
         trueWind = boat.tws?.let { TrueWind(it.value, boat.twa?.value, boat.twd?.value, boat.vmg?.value) },
         trip = trip,
         berths = if (source == DataSource.LIVE) berths else emptyList(),
+        charting = chartMs != null && nowMs - chartMs <= CHART_MEMORY_MS,
+        live = source == DataSource.LIVE,
     )
+
+    private companion object {
+        /** Lo que vale lo último visto en Navionics, con otra app adelante o la pantalla apagada. */
+        const val CHART_MEMORY_MS = 60 * 60_000L
+    }
 }

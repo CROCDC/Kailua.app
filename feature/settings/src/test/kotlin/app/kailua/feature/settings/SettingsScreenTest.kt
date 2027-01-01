@@ -60,7 +60,7 @@ class SettingsScreenTest {
             override fun openUri(uri: String) { calls += "abrir $uri" }
         }
         CompositionLocalProvider(LocalUriHandler provides browser) {
-            KailuaTheme(night = false) { SettingsScreen(settings, installed, update, progress, actions) { Text("AJUSTES DEL PANEL") } }
+            KailuaTheme(night = false) { SettingsScreen(settings, installed, update, progress, actions, { Text("AJUSTES DEL PANEL") }, { Text("LO DE NAVIONICS") }) }
         }
     }
 
@@ -178,6 +178,8 @@ class SettingsScreenTest {
         compose.onAllNodesWithText("Tema nocturno").assertCountEquals(0)
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText("Tema nocturno").assertIsDisplayed()
+        tap("Ruta de Navionics")
+        compose.onNodeWithText("LO DE NAVIONICS").assertIsDisplayed()
     }
 
     @Test

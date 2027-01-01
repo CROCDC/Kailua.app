@@ -67,9 +67,16 @@ data class SettingsActions(
     val setUsualSails: (Sails) -> Unit = {},
 )
 
-/** @param panel los ajustes del panel flotante, que viven en otro módulo. */
+/**
+ * @param panel los ajustes del panel flotante, que viven en otro módulo.
+ * @param navionics lo mismo, lo que se mira en Navionics.
+ */
 @Composable
-fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel(), panel: @Composable () -> Unit = {}) {
+fun SettingsRoute(
+    viewModel: SettingsViewModel = hiltViewModel(),
+    panel: @Composable () -> Unit = {},
+    navionics: @Composable () -> Unit = {},
+) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val update by viewModel.update.collectAsStateWithLifecycle()
     val progress by viewModel.progress.collectAsStateWithLifecycle()
@@ -91,6 +98,7 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel(), panel: @Compos
                 viewModel::setUsualSails,
             ),
             panel = panel,
+            navionics = navionics,
         )
     }
 }
@@ -98,6 +106,7 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel(), panel: @Compos
 /** Lo que no entra en un renglón tiene su página. */
 private enum class Page(val title: String, val icon: ImageVector) {
     PANEL("Panel flotante", KailuaIcons.Window),
+    NAVIONICS("Ruta de Navionics", KailuaIcons.Route),
     SAILS("Velas", KailuaIcons.Sailboat),
     ALIGNMENT("Alineación del anemómetro", KailuaIcons.Compass),
     GATEWAY("Gateway", KailuaIcons.Wifi),
@@ -121,6 +130,7 @@ fun SettingsScreen(
     progress: UpdateProgress,
     actions: SettingsActions,
     panel: @Composable () -> Unit = {},
+    navionics: @Composable () -> Unit = {},
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     var chosen by rememberSaveable { mutableStateOf<Page?>(null) }
     val twoPanes = maxWidth >= TWO_PANES
@@ -128,6 +138,7 @@ fun SettingsScreen(
     val page: @Composable (Page) -> Unit = {
         when (it) {
             Page.PANEL -> panel()
+            Page.NAVIONICS -> navionics()
             Page.SAILS -> SailsPage(settings, actions)
             Page.ALIGNMENT -> AlignmentPage(settings.alignmentDeg, actions.setAlignment)
             Page.GATEWAY -> GatewayPage(settings, actions.setGateway)
@@ -190,6 +201,7 @@ fun SettingsScreen(
 
 private fun Page.summary(settings: Settings, installed: InstalledVersion, update: UpdateStatus?): String = when (this) {
     Page.PANEL -> "Sobre Navionics y otras apps"
+    Page.NAVIONICS -> "Para que la salida empiece sola"
     Page.SAILS -> "De siempre: ${settings.usualSails.label}"
     Page.ALIGNMENT -> sideAngle(settings.alignmentDeg)
     Page.GATEWAY -> "${settings.host} : ${settings.port}"

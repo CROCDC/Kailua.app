@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android avisa solo lo que cambia en Navionics, y a lo sumo dos veces por segundo. Las vistas que la
+     consola usa para acomodarse no son para leer en voz alta: por eso se piden también. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews|flagRetrieveInteractiveWindows"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/navionics_service_description"
+    android:notificationTimeout="500"
+    android:packageNames="it.navionics.singleAppMarineLakesHD" />

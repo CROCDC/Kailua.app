@@ -18,6 +18,7 @@ import app.kailua.core.domain.river.RiverState
 import app.kailua.core.domain.river.TideStation
 import app.kailua.core.domain.settings.Settings
 import app.kailua.core.domain.settings.SettingsRepository
+import app.kailua.core.domain.trips.ChartWatch
 import app.kailua.core.domain.trips.Engine
 import app.kailua.core.domain.trips.CurrentTrip
 import app.kailua.core.domain.trips.ExportedTrip
@@ -162,6 +163,11 @@ class FakeTripRepository : TripRepository {
         if (fails) throw IOException("falla pedida")
         return ExportedTrip("$tripId.${format.name}", "content://salidas/$tripId.${format.name}", format.mimeType)
     }
+}
+
+/** Navionics, como si se lo estuviera mirando. */
+class FakeChartWatch : ChartWatch {
+    override val lastNavigatingMs = MutableStateFlow<Long?>(null)
 }
 
 class FakePanelRepository : PanelRepository {
