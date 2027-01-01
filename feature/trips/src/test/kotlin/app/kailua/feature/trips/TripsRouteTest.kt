@@ -103,7 +103,7 @@ class TripsRouteTest {
         node.performClick()
     }
 
-    /** Una opción que se llama igual en otra tira: «50 %» puede ser de la mayor, de la de proa o del motor. */
+    /** Una opción que se llama igual en otra tira: «50 %» puede ser de la de proa o del motor. */
     private fun pick(description: String) = compose.onNodeWithContentDescription(description).performScrollTo().performClick()
 
     private fun waitForText(text: String) = compose.waitUntil(5_000) {
@@ -157,18 +157,18 @@ class TripsRouteTest {
         sailing(TripEvent.SailsChanged(0, Sails(Mainsail.FULL)), TripEvent.EngineChanged(0, null))
         startControls()
         waitForText("En salida · 1 h 02 min · 5,3 mn")
-        compose.onNodeWithText("Mayor entera").assertIsSelected()
+        compose.onNodeWithText("Mayor").assertIsSelected()
         compose.onNodeWithText("A vela").assertIsSelected()
-        tap("Mayor entera") // ya está
+        tap("Mayor") // ya está
         tap("A vela")
-        pick("Mayor al 75 %")
+        tap("1 rizo")
         tap("Génova 2")
         tap("Sin proa")
         tap("A motor")
         tap("Fuera de borda")
         tap("Terminar")
         compose.waitForIdle()
-        assertEquals(listOf("Mayor al 75 %", "Mayor y Génova 2", "motor", "fuera de borda", "terminar"), trips.calls)
+        assertEquals(listOf("1 rizo", "Mayor y Génova 2", "motor", "fuera de borda", "terminar"), trips.calls)
         compose.onAllNodesWithText("Sin grabar", substring = true).assertCountEquals(0)
     }
 
@@ -179,20 +179,20 @@ class TripsRouteTest {
         startControls()
         waitForText("En salida")
         tap("A motor")
-        pick("Mayor al 75 %")
+        tap("1 rizo")
         tap("Spinnaker")
         tap("Anotar")
         compose.waitForIdle()
-        assertEquals(listOf("motor", "Mayor al 75 %", "Spinnaker"), trips.calls)
+        assertEquals(listOf("motor", "1 rizo", "Spinnaker"), trips.calls)
         compose.onNode(hasSetTextAction()).assertIsDisplayed()
     }
 
     @Test
     fun `cuanto va de la de proa se marca con un toque, sin tocar lo demas`() {
-        sailing(TripEvent.SailsChanged(0, Sails(Mainsail.FURLED_50, "Génova 1", 75)), TripEvent.EngineChanged(0, null))
+        sailing(TripEvent.SailsChanged(0, Sails(Mainsail.REEF_2, "Génova 1", 75)), TripEvent.EngineChanged(0, null))
         startControls()
         waitForText("En salida")
-        compose.onNodeWithContentDescription("Mayor al 50 %").assertIsSelected()
+        compose.onNodeWithText("2 rizos").assertIsSelected()
         compose.onNodeWithContentDescription("Génova 1 al 75 %").assertIsSelected()
         pick("Génova 1 al 50 %")
         pick("Génova 1 entera")
@@ -200,7 +200,7 @@ class TripsRouteTest {
         tap("Sin proa")
         compose.waitForIdle()
         assertEquals(
-            listOf("Mayor al 50 % y Génova 1 al 50 %", "Mayor al 50 % y Génova 1", "Mayor al 50 % y Génova 2", "Mayor al 50 %"),
+            listOf("2 rizos y Génova 1 al 50 %", "2 rizos y Génova 1", "2 rizos y Génova 2", "2 rizos"),
             trips.calls,
         )
     }
@@ -267,21 +267,21 @@ class TripsRouteTest {
         waitForText("Mayor y Génova 1")
         compose.onNodeWithText("1 h 02 min · 5,3 mn", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("A vela").assertIsSelected()
-        compose.onAllNodesWithContentDescription("Mayor al 50 %").assertCountEquals(0)
+        compose.onAllNodesWithText("2 rizos").assertCountEquals(0)
         tap("A motor")
         compose.onNodeWithContentDescription("Cambiar las velas").performClick()
         waitForText("Velas")
         compose.onNodeWithText("Salida simulada", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Mayor entera").assertIsSelected()
-        pick("Mayor al 50 %")
+        compose.onNodeWithText("Mayor").assertIsSelected()
+        tap("2 rizos")
         tap("Spinnaker")
         tap("Anotar")
         compose.onNode(hasSetTextAction()).performTextReplacement("rizo")
         compose.onNodeWithText("Guardar").performClick()
         compose.onNodeWithContentDescription("Cerrar las velas").performClick()
         compose.waitForIdle()
-        compose.onAllNodesWithContentDescription("Mayor al 50 %").assertCountEquals(0)
-        assertEquals(listOf("motor", "Mayor al 50 % y Génova 1", "Mayor y Spinnaker", "nota rizo"), trips.calls)
+        compose.onAllNodesWithText("2 rizos").assertCountEquals(0)
+        assertEquals(listOf("motor", "2 rizos y Génova 1", "Mayor y Spinnaker", "nota rizo"), trips.calls)
 
         compose.onNodeWithContentDescription("Cambiar las velas").performClick()
         waitForText("Terminar salida")
@@ -491,7 +491,7 @@ class TripsRouteTest {
         tap("A vela")
         compose.onNodeWithContentDescription("Cambiar las velas").performClick()
         waitForText("Velas")
-        tap("Mayor entera")
+        tap("Mayor")
         compose.onNodeWithContentDescription("Cerrar las velas").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("SIMULADA").assertIsDisplayed()
@@ -539,7 +539,7 @@ class TripsRouteTest {
         compose.onNodeWithText("Guardar").assertIsNotEnabled()
         // Propone la mitad del rato más largo, y muestra lo que había.
         compose.onNodeWithText("Ninguno").assertIsSelected()
-        compose.onNodeWithText("Mayor entera").assertIsSelected()
+        compose.onNodeWithText("Mayor").assertIsSelected()
         compose.onNodeWithText("Génova 1").assertIsSelected()
         compose.onAllNodesWithText("Potencia").assertCountEquals(0)
         tap("Fuera de borda")
@@ -572,15 +572,15 @@ class TripsRouteTest {
         repeat(2) { tap("1 min antes") }
         tap("1 min después")
         compose.onNodeWithText(hour(changedMs - 60_000)).assertExists()
-        pick("Mayor al 75 %")
+        tap("1 rizo")
         tap("Spinnaker")
         tap("Interno")
         pick("Potencia al 50 %")
         tap("Guardar")
-        waitForText("Mayor al 75\u00A0% y Spinnaker + motor al 50")
+        waitForText("1 rizo y Spinnaker + motor al 50")
         assertEquals(
             listOf(
-                TripEvent.SailsChanged(changedMs - 60_000, Sails(Mainsail.FURLED_75, "Spinnaker")),
+                TripEvent.SailsChanged(changedMs - 60_000, Sails(Mainsail.REEF_1, "Spinnaker")),
                 TripEvent.EngineChanged(changedMs - 60_000, Engine.INBOARD, 50),
                 record.events.last(),
             ),
@@ -596,7 +596,7 @@ class TripsRouteTest {
         compose.onAllNodesWithText("1 min antes").assertCountEquals(0)
         compose.onAllNodesWithText("Sacar este cambio").assertCountEquals(0)
         compose.onNodeWithText("Interno").assertIsSelected()
-        tap("Mayor entera")
+        tap("Mayor")
         compose.onNodeWithText("Queda así hasta las ${hour(record.trip.startedMs + 600_000)}.").assertExists()
         tap("Guardar")
         waitForText("Mayor + motor")

@@ -191,10 +191,10 @@ class TripRecordingTest {
     }
 
     @Test
-    fun `se guarda cuanto iba desenrollada cada vela`() = runTest {
+    fun `se guarda cuanto iba desenrollada la de proa`() = runTest {
         val trips = Process(this).trips
         trips.start()
-        val marked = listOf(Sails(Mainsail.FULL, "Génova 1"), Sails(Mainsail.FULL, "Génova 1", 50), Sails(Mainsail.FURLED_25, "Génova 1", 50), Sails(Mainsail.FURLED_50))
+        val marked = listOf(Sails(Mainsail.FULL, "Génova 1"), Sails(Mainsail.FULL, "Génova 1", 50), Sails(Mainsail.REEF_1, "Génova 1", 50), Sails(Mainsail.REEF_2))
         marked.forEach {
             trips.setSails(it)
             sail(70)

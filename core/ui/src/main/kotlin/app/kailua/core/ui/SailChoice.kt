@@ -27,18 +27,7 @@ fun SailChoice(sails: Sails, headsails: List<String>, modifier: Modifier = Modif
 
 @Composable
 fun MainsailChoice(sails: Sails, modifier: Modifier = Modifier, onChange: (Sails) -> Unit) =
-    // Una rizada, de antes de marcar cuánto se enrolla, se sigue viendo.
-    Segmented((MAINSAILS + sails.mainsail).distinct(), sails.mainsail, Mainsail::choice, modifier, describe = Mainsail::label) {
-        onChange(sails.copy(mainsail = it))
-    }
-
-private val MAINSAILS = listOf(Mainsail.DOWN, Mainsail.FURLED_25, Mainsail.FURLED_50, Mainsail.FURLED_75, Mainsail.FULL)
-
-private fun Mainsail.choice() = when (this) {
-    Mainsail.FURLED_25, Mainsail.FURLED_50, Mainsail.FURLED_75 -> "$percent %"
-    Mainsail.FULL -> "Mayor entera"
-    else -> label
-}
+    Segmented(Mainsail.entries, sails.mainsail, { it.label }, modifier) { onChange(sails.copy(mainsail = it)) }
 
 /** Cuánto hay desenrollado de la vela de proa puesta. Es a ojo, y de a cuartos alcanza. */
 @Composable

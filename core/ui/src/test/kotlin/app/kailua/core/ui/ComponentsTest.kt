@@ -248,18 +248,15 @@ class ComponentsTest {
     }
 
     @Test
-    fun `los rizos no se eligen, pero los de una salida vieja se ven`() {
-        var sails by mutableStateOf(Sails(Mainsail.REEF_1, "Génova 1", 60))
+    fun `un porcentaje que no es de la tira se ve igual, y rizar no lo toca`() {
+        var sails by mutableStateOf(Sails(Mainsail.FULL, "Génova 1", 60))
         compose.setContent {
             KailuaTheme(night = false) { SailChoice(sails, listOf("Génova 1"), Modifier.width(340.dp)) { sails = it } }
         }
-        compose.onNodeWithText("1 rizo").assertIsSelected()
         compose.onNodeWithText("60 %").assertIsSelected()
-        compose.onAllNodesWithText("2 rizos").assertCountEquals(0)
-        compose.onNodeWithText("Mayor entera").performClick()
+        compose.onNodeWithText("2 rizos").performClick()
         compose.waitForIdle()
-        assertEquals(Sails(Mainsail.FULL, "Génova 1", 60), sails)
-        compose.onAllNodesWithText("1 rizo").assertCountEquals(0)
+        assertEquals(Sails(Mainsail.REEF_2, "Génova 1", 60), sails)
     }
 
     @Test
@@ -272,12 +269,12 @@ class ComponentsTest {
         }
         compose.onNodeWithText("Tormentín").assertIsSelected()
         compose.onNodeWithContentDescription("Tormentín al 25 %").performClick()
-        compose.onNodeWithContentDescription("Mayor al 75 %").performClick()
+        compose.onNodeWithText("1 rizo").performClick()
         compose.waitForIdle()
-        assertEquals(Sails(Mainsail.FURLED_75, "Tormentín", 25), sails)
+        assertEquals(Sails(Mainsail.REEF_1, "Tormentín", 25), sails)
         compose.onNodeWithText("Génova 2").performClick()
         compose.waitForIdle()
-        assertEquals("otra se abre entera", Sails(Mainsail.FURLED_75, "Génova 2"), sails)
+        assertEquals("otra se abre entera", Sails(Mainsail.REEF_1, "Génova 2"), sails)
         compose.onAllNodesWithText("Tormentín").assertCountEquals(0)
         compose.onNodeWithText("Sin proa").performClick()
         compose.onNodeWithText("Sin mayor").performClick()

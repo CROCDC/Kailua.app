@@ -412,18 +412,18 @@ class AppIntegrationTest {
         waitForText("A motor")
         compose.onNodeWithText("A vela").performClick()
         compose.onNodeWithContentDescription("Cambiar las velas").performClick()
-        waitForText("Mayor entera")
-        compose.onNodeWithContentDescription("Mayor al 50 %").performClick()
-        waitFor("la mayor") { runBlocking { trips.current.first() }?.rig?.sails?.mainsail == Mainsail.FURLED_50 }
+        waitForText("2 rizos")
+        compose.onNodeWithText("2 rizos").performClick()
+        waitFor("la mayor") { runBlocking { trips.current.first() }?.rig?.sails?.mainsail == Mainsail.REEF_2 }
         compose.onNodeWithText("Génova 2").performClick()
-        waitFor("las velas") { runBlocking { trips.current.first() }?.rig?.sails == Sails(Mainsail.FURLED_50, "Génova 2") }
+        waitFor("las velas") { runBlocking { trips.current.first() }?.rig?.sails == Sails(Mainsail.REEF_2, "Génova 2") }
         compose.onNodeWithContentDescription("Génova 2 al 50 %").performScrollTo().performClick()
-        waitFor("cuánto va") { runBlocking { trips.current.first() }?.rig?.sails == Sails(Mainsail.FURLED_50, "Génova 2", 50) }
+        waitFor("cuánto va") { runBlocking { trips.current.first() }?.rig?.sails == Sails(Mainsail.REEF_2, "Génova 2", 50) }
         assertTrue(runBlocking { trips.current.first() }!!.rig.isSailing)
         compose.onNodeWithText("Terminar salida").performClick()
         waitFor("terminada") { runBlocking { trips.current.first() } == null }
         waitForText("Empezar salida")
-        compose.onAllNodesWithText("Mayor entera").assertCountEquals(0)
+        compose.onAllNodesWithText("2 rizos").assertCountEquals(0)
         running.destroy()
         runBlocking { trips.finished.first().forEach { trips.delete(it.trip.id) } }
     }

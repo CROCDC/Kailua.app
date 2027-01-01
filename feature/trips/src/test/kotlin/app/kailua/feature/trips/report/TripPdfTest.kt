@@ -55,11 +55,11 @@ class TripPdfTest {
     fun `las barras de las velas dicen cuanto iba desenrollado`() {
         val events = listOf(
             TripEvent.SailsChanged(SampleTrip.at(0), Sails(Mainsail.FULL, "Génova 1")),
-            TripEvent.SailsChanged(SampleTrip.at(100), Sails(Mainsail.FURLED_75, "Génova 1", 50)),
+            TripEvent.SailsChanged(SampleTrip.at(100), Sails(Mainsail.REEF_1, "Génova 1", 50)),
         )
         val pages = pages(SampleTrip.analysis(events = events))
-        pages.first().words.assertHas("entera", "Génova 1", "75 %", "Génova 1 al 50 %")
-        pages.drop(1).words().assertHas("Mayor al 75 % y Génova 1 al 50 % + motor")
+        pages.first().words.assertHas("entera", "Génova 1", "1 rizo", "Génova 1 al 50 %")
+        pages.drop(1).words().assertHas("1 rizo y Génova 1 al 50 % + motor")
     }
 
     @Test
@@ -128,9 +128,9 @@ class TripPdfTest {
 
     @Test
     fun `lo que se marco despues del ultimo dato no se sale de la hoja`() {
-        val events = SampleTrip.events + TripEvent.SailsChanged(SampleTrip.at(400), Sails(Mainsail.FURLED_50))
+        val events = SampleTrip.events + TripEvent.SailsChanged(SampleTrip.at(400), Sails(Mainsail.REEF_2))
         val pages = pages(SampleTrip.analysis(events = events, minutes = null))
-        pages.drop(1).words().assertHas("Mayor al 50 % + motor al 75 %")
+        pages.drop(1).words().assertHas("2 rizos + motor al 75 %")
     }
 
     @Test

@@ -38,7 +38,7 @@ internal fun TripAnalysis.toText(): Sequence<String> = sequence {
     yield("- aws y awa: viento aparente, medido por el anemómetro. El ángulo es desde la proa: negativo por babor, positivo por estribor.")
     yield("- tws, twd y twa: viento real, su dirección (de dónde viene) y su ángulo desde la proa. Son ESTIMADOS con el sog y el cog: la corriente y el abatimiento los corren. vmg, lo mismo: positivo contra el viento, negativo a favor.")
     yield("- Las velas y el motor los marcó una persona, y la potencia del motor es a ojo. Si no está, no se marcó.")
-    yield("- Las velas se enrollan: «Génova 1 al 50 %» es que había la mitad desenrollada, también a ojo. Sin porcentaje, iba entera.")
+    yield("- Las velas de proa se enrollan: «Génova 1 al 50 %» es que había la mitad desenrollada, también a ojo. Sin porcentaje, iba entera.")
     yield("- Vacío es que no hay dato.")
     yield("")
     yield("## Resumen")

@@ -113,14 +113,14 @@ class SettingsScreenTest {
         show(Settings(headsails = listOf("Génova 1", "Spinnaker"), usualSails = Sails(Mainsail.FULL, "Génova 1")))
         compose.onNodeWithText("De siempre: Mayor y Génova 1").assertIsDisplayed()
         tap("Velas")
-        compose.onNodeWithText("Mayor entera").assertIsSelected()
-        compose.onNodeWithContentDescription("Mayor al 75 %").performClick()
+        compose.onNodeWithText("Mayor").assertIsSelected()
+        tap("1 rizo")
         compose.onNodeWithContentDescription("Génova 1 al 50 %").performClick()
         compose.onNode(hasText("Spinnaker") and hasClickAction() and !hasSetTextAction()).performClick()
         compose.onNodeWithText("Guardar velas").assertIsNotEnabled()
         compose.onNode(hasSetTextAction()).performTextReplacement(" Génova 1 \n\nTormentín\nTormentín")
         tap("Guardar velas")
-        assertEquals(listOf("siempre Mayor al 75 % y Génova 1", "siempre Mayor y Génova 1 al 50 %", "siempre Mayor y Spinnaker", "velas [Génova 1, Tormentín]"), calls)
+        assertEquals(listOf("siempre 1 rizo y Génova 1", "siempre Mayor y Génova 1 al 50 %", "siempre Mayor y Spinnaker", "velas [Génova 1, Tormentín]"), calls)
     }
 
     @Test

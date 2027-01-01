@@ -30,19 +30,9 @@ data class Sample(
     val aisSent: GeoPoint? = null,
 )
 
-/**
- * Las velas del barco se enrollan: la mayor va entera o por cuartos, a ojo. Se guarda por el nombre: no cambiarlos.
- *
- * @property percent cuánto hay desenrollado, de 100. Null en los rizos, que ya no se eligen: están en salidas viejas.
- */
-enum class Mainsail(val label: String, val percent: Int?) {
-    DOWN("Sin mayor", 0),
-    FURLED_25("Mayor al 25 %", 25),
-    FURLED_50("Mayor al 50 %", 50),
-    FURLED_75("Mayor al 75 %", 75),
-    FULL("Mayor", 100),
-    REEF_1("1 rizo", null),
-    REEF_2("2 rizos", null),
+/** La mayor se riza; las de proa se enrollan: ver [Sails.headsailPercent]. */
+enum class Mainsail(val label: String) {
+    DOWN("Sin mayor"), FULL("Mayor"), REEF_1("1 rizo"), REEF_2("2 rizos")
 }
 
 /**

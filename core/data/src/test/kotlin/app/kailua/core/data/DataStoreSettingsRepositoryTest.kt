@@ -40,10 +40,10 @@ class DataStoreSettingsRepositoryTest {
         assertEquals(sails, repository.settings.first().usualSails)
         repository.setUsualSails(Sails(Mainsail.REEF_1))
         assertEquals(Sails(Mainsail.REEF_1), repository.settings.first().usualSails)
-        repository.setUsualSails(Sails(Mainsail.FURLED_75, "Tormentín", 50))
-        assertEquals(Sails(Mainsail.FURLED_75, "Tormentín", 50), repository.settings.first().usualSails)
+        repository.setUsualSails(Sails(Mainsail.REEF_1, "Tormentín", 50))
+        assertEquals(Sails(Mainsail.REEF_1, "Tormentín", 50), repository.settings.first().usualSails)
         repository.setHeadsails(emptyList())
-        assertEquals("la que ya no está a bordo no va puesta", Sails(Mainsail.FURLED_75), repository.settings.first().usualSails)
+        assertEquals("la que ya no está a bordo no va puesta", Sails(Mainsail.REEF_1), repository.settings.first().usualSails)
         assertEquals(emptyList<String>(), repository.settings.first().headsails)
     }
 }

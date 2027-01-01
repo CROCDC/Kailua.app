@@ -108,7 +108,7 @@ class TripMigrationTest {
             )
             assertEquals(saved, dao.events(7).map { it.toEvent() })
             assertEquals(listOf(Sample(2000, sogKnots = 5.2, aisHeard = 4)), dao.samples(7).map { it.toSample() })
-            val furled = TripEvent.SailsChanged(1800, Sails(Mainsail.FURLED_75, "Génova 1", 50))
+            val furled = TripEvent.SailsChanged(1800, Sails(Mainsail.REEF_1, "Génova 1", 50))
             dao.insert(furled.toRow(7))
             assertEquals(saved + furled, dao.events(7).map { it.toEvent() })
         }

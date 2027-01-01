@@ -74,7 +74,7 @@ class SettingsRouteTest {
         compose.onNode(hasText("Génova 1", substring = true) and hasSetTextAction()).performScrollTo().performTextReplacement(" Génova 1 \n\nTormentín\nTormentín")
         tap("Guardar velas")
         compose.waitForIdle()
-        tap("Mayor entera")
+        tap("Mayor")
         compose.waitForIdle()
         compose.onNode(hasText("Tormentín") and hasClickAction() and !hasSetTextAction()).performScrollTo().performClick()
         compose.waitForIdle()

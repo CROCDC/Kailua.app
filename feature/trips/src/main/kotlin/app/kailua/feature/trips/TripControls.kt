@@ -195,7 +195,7 @@ private fun SailsButton(current: CurrentTrip, state: TripsState, modifier: Modif
                     autoSize = TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = 18.sp, stepSize = 1.sp),
                     fontWeight = FontWeight.Bold,
                     lineHeight = 20.sp,
-                    maxLines = 2, // las dos a medio enrollar no entran en uno
+                    maxLines = 2, // con la de proa a medio enrollar no entran en uno
                 )
                 val style = MaterialTheme.typography.bodySmall
                 Text(
