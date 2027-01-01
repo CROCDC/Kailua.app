@@ -22,8 +22,11 @@ import kotlinx.coroutines.flow.Flow
  */
 @Database(
     entities = [TripRow::class, SampleRow::class, EventRow::class],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)], // 2: el AIS en cada muestra
+    version = 3,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2), // el AIS en cada muestra
+        AutoMigration(from = 2, to = 3), // cuánto hay desenrollado de la vela de proa
+    ],
 )
 internal abstract class TripDatabase : RoomDatabase() {
     abstract fun trips(): TripDao
@@ -77,6 +80,7 @@ internal data class SampleRow(
 /**
  * Un solo tipo de fila para todos los eventos: [kind] dice qué columnas valen.
  *
+ * @property headsailPercent null es entera: hasta la versión 2 no se podía marcar otra cosa.
  * @property text lo que dice una nota, o la potencia de un motor, de 100. Las versiones que no la conocen no la miran.
  */
 @Entity(
@@ -93,6 +97,7 @@ internal data class EventRow(
     val headsail: String? = null,
     val engineOn: Boolean? = null,
     @ColumnInfo(name = "note") val text: String? = null,
+    val headsailPercent: Int? = null,
 )
 
 @Dao

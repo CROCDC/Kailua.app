@@ -64,6 +64,23 @@ class TripTest {
         assertEquals("2 rizos", Sails(Mainsail.REEF_2).label)
         assertEquals("Spinnaker", Sails(headsail = "Spinnaker").label)
         assertEquals("Sin velas", Sails().label)
+        assertEquals("Mayor al 75 % y Génova 1 al 50 %", Sails(Mainsail.FURLED_75, "Génova 1", 50).label)
+        assertEquals("Génova 1 al 50 %", Sails(headsail = "Génova 1", headsailPercent = 50).label)
+    }
+
+    @Test
+    fun `otra vela de proa se abre entera`() {
+        val furled = Sails(Mainsail.FURLED_50, "Génova 1", 25)
+        assertEquals(Sails(Mainsail.FURLED_50, "Génova 2"), furled.withHeadsail("Génova 2"))
+        assertEquals(Sails(Mainsail.FURLED_50), furled.withHeadsail(null))
+    }
+
+    @Test
+    fun `enrollar un poco parte el tramo, y cada uno dice cuanto iba`() {
+        val half = MAIN_AND_GENOA.copy(headsailPercent = 50)
+        val legs = analysis(samples(601), underSail + TripEvent.SailsChanged(300_000, half)).legs
+        assertEquals(listOf(MAIN_AND_GENOA, half), legs.map { it.sails })
+        assertEquals("y espera un minuto a que se acomode", 360_000, legs.last().fromMs)
     }
 
     // --- distancia ---

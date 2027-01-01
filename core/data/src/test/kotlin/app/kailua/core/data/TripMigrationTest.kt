@@ -4,9 +4,11 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import app.kailua.core.data.trips.TripDatabase
 import app.kailua.core.data.trips.toEvent
+import app.kailua.core.data.trips.toRow
 import app.kailua.core.data.trips.toSample
 import app.kailua.core.data.trips.toSummary
 import app.kailua.core.domain.DataSource
+import app.kailua.core.domain.trips.Engine
 import app.kailua.core.domain.trips.Mainsail
 import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.trips.Sample
@@ -82,6 +84,33 @@ class TripMigrationTest {
             assertEquals(8, open.id)
             assertNull(open.summary)
             assertEquals(DataSource.SIMULATOR, open.toSummary().trip.source)
+        }
+        database.close()
+    }
+
+    @Test
+    fun `las velas de la version 2 se leen enteras, y sobre esa base se guarda cuanto va desenrollado`() {
+        createDatabase(2).use { db ->
+            db.execSQL("INSERT INTO trips (id, startedMs, source) VALUES (7, 1000, 'LIVE')")
+            db.execSQL("INSERT INTO samples (tripId, atMs, sogKnots, aisHeard) VALUES (7, 2000, 5.2, 4)")
+            db.execSQL("INSERT INTO events (tripId, atMs, kind, mainsail, headsail) VALUES (7, 1500, 'velas', 'FULL', 'Génova 1')")
+            db.execSQL("INSERT INTO events (tripId, atMs, kind, mainsail) VALUES (7, 1600, 'velas', 'REEF_2')")
+            db.execSQL("INSERT INTO events (tripId, atMs, kind, engineOn, note) VALUES (7, 1700, 'motor', 1, '50')")
+        }
+        val database = Room.databaseBuilder(app, TripDatabase::class.java, TripDatabase.NAME)
+            .allowMainThreadQueries().build()
+        runBlocking {
+            val dao = database.trips()
+            val saved = listOf(
+                TripEvent.SailsChanged(1500, Sails(Mainsail.FULL, "Génova 1")),
+                TripEvent.SailsChanged(1600, Sails(Mainsail.REEF_2)),
+                TripEvent.EngineChanged(1700, Engine.INBOARD, 50),
+            )
+            assertEquals(saved, dao.events(7).map { it.toEvent() })
+            assertEquals(listOf(Sample(2000, sogKnots = 5.2, aisHeard = 4)), dao.samples(7).map { it.toSample() })
+            val furled = TripEvent.SailsChanged(1800, Sails(Mainsail.FURLED_75, "Génova 1", 50))
+            dao.insert(furled.toRow(7))
+            assertEquals(saved + furled, dao.events(7).map { it.toEvent() })
         }
         database.close()
     }

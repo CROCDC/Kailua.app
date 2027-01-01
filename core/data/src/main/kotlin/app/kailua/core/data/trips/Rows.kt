@@ -8,6 +8,7 @@ import app.kailua.core.domain.trips.Sample
 import app.kailua.core.domain.trips.Trip
 import app.kailua.core.domain.trips.TripEvent
 import app.kailua.core.domain.trips.TripSummary
+import app.kailua.core.domain.trips.WHOLE_SAIL
 import app.kailua.core.nmea.GeoPoint
 
 /** Cómo se guarda cada cosa. Estas palabras ya están escritas en el equipo: no cambiarlas. */
@@ -55,15 +56,21 @@ internal fun Sample.toRow(tripId: Long) = SampleRow(
 )
 
 internal fun EventRow.toEvent(): TripEvent = when (kind) {
-    SAILS -> TripEvent.SailsChanged(atMs, Sails(Mainsail.valueOf(mainsail!!), headsail))
+    SAILS -> TripEvent.SailsChanged(atMs, Sails(Mainsail.valueOf(mainsail!!), headsail, headsailPercent ?: WHOLE_SAIL))
     ENGINE -> TripEvent.EngineChanged(atMs, Engine.INBOARD.takeIf { engineOn!! }, text?.toIntOrNull())
     OUTBOARD -> TripEvent.EngineChanged(atMs, Engine.OUTBOARD, text?.toIntOrNull())
     else -> TripEvent.Note(atMs, text.orEmpty())
 }
 
 internal fun TripEvent.toRow(tripId: Long): EventRow = when (this) {
-    is TripEvent.SailsChanged ->
-        EventRow(tripId = tripId, atMs = atMs, kind = SAILS, mainsail = sails.mainsail.name, headsail = sails.headsail)
+    is TripEvent.SailsChanged -> EventRow(
+        tripId = tripId,
+        atMs = atMs,
+        kind = SAILS,
+        mainsail = sails.mainsail.name,
+        headsail = sails.headsail,
+        headsailPercent = sails.headsailPercent.takeIf { sails.headsail != null },
+    )
     is TripEvent.EngineChanged -> EventRow(
         tripId = tripId,
         atMs = atMs,

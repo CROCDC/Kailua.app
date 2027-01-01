@@ -59,6 +59,18 @@ class TripTextTest {
     }
 
     @Test
+    fun `cuanto iba desenrollada cada vela esta en los cambios, en los tramos y en el registro`() {
+        val events = listOf(TripEvent.SailsChanged(SampleTrip.at(0), Sails(Mainsail.FURLED_75, "Génova 1", 50)), TripEvent.EngineChanged(SampleTrip.at(0), null))
+        val text = text(SampleTrip.analysis(events = events))
+        assertTrue("Sin porcentaje, iba entera" in text)
+        val tables = tables(text)
+        val sails = "Mayor al 75 % y Génova 1 al 50 %"
+        assertEquals(sails, tables.called("Velas y motor").row("2026-12-26 10:04")["velas"])
+        assertEquals(sails, tables.called("Registro").row("2026-12-26 11:30")["velas"])
+        assertTrue(tables.called("Tramos estables").drop(1).let { legs -> legs.isNotEmpty() && legs.all { it[2] == sails } })
+    }
+
+    @Test
     fun `el registro trae todo junto en cada minuto`() {
         val rows = tables(text(SampleTrip.analysis())).called("Registro, cada 1 min")
         assertEquals("uno por minuto, y el encabezado", 299 + 1, rows.size)

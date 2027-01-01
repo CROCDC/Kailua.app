@@ -30,20 +30,38 @@ data class Sample(
     val aisSent: GeoPoint? = null,
 )
 
-enum class Mainsail(val label: String) {
-    DOWN("Sin mayor"), FULL("Mayor"), REEF_1("1 rizo"), REEF_2("2 rizos")
+/**
+ * Las velas del barco se enrollan: la mayor va entera o por cuartos, a ojo. Se guarda por el nombre: no cambiarlos.
+ *
+ * @property percent cuánto hay desenrollado, de 100. Null en los rizos, que ya no se eligen: están en salidas viejas.
+ */
+enum class Mainsail(val label: String, val percent: Int?) {
+    DOWN("Sin mayor", 0),
+    FURLED_25("Mayor al 25 %", 25),
+    FURLED_50("Mayor al 50 %", 50),
+    FURLED_75("Mayor al 75 %", 75),
+    FULL("Mayor", 100),
+    REEF_1("1 rizo", null),
+    REEF_2("2 rizos", null),
 }
 
-/** @property headsail el nombre que le puso el usuario, o null si no hay ninguna. */
-data class Sails(val mainsail: Mainsail = Mainsail.DOWN, val headsail: String? = null) {
+/**
+ * @property headsail el nombre que le puso el usuario, o null si no hay ninguna.
+ * @property headsailPercent cuánto hay desenrollado de ella, de 100, a ojo. Sin ninguna no dice nada, y queda en 100.
+ */
+data class Sails(val mainsail: Mainsail = Mainsail.DOWN, val headsail: String? = null, val headsailPercent: Int = WHOLE_SAIL) {
     val isUp: Boolean get() = mainsail != Mainsail.DOWN || headsail != null
 
-    val label: String get() = when {
-        !isUp -> "Sin velas"
-        mainsail == Mainsail.DOWN -> headsail!!
-        else -> listOfNotNull(mainsail.label, headsail).joinToString(" y ")
-    }
+    private val headsailLabel: String? get() = headsail?.let { if (headsailPercent == WHOLE_SAIL) it else "$it al $headsailPercent %" }
+
+    val label: String get() =
+        listOfNotNull(mainsail.label.takeIf { mainsail != Mainsail.DOWN }, headsailLabel).joinToString(" y ").ifEmpty { "Sin velas" }
+
+    /** Otra de proa se abre entera: lo enrollado era de la que estaba. */
+    fun withHeadsail(name: String?): Sails = Sails(mainsail, name)
 }
+
+const val WHOLE_SAIL = 100
 
 /** Se usa de a uno. El fuera de borda suele ir junto con las velas. */
 enum class Engine(val label: String) { INBOARD("Motor"), OUTBOARD("Fuera de borda") }

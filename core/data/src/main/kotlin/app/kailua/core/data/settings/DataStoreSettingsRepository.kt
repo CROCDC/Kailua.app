@@ -12,6 +12,7 @@ import app.kailua.core.domain.settings.Settings
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.domain.trips.Mainsail
 import app.kailua.core.domain.trips.Sails
+import app.kailua.core.domain.trips.WHOLE_SAIL
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -24,6 +25,7 @@ internal class DataStoreSettingsRepository @Inject constructor(
     override val settings: Flow<Settings> = store.data.map { saved ->
         val default = Settings()
         val headsails = saved[HEADSAILS]?.lines()?.filter(String::isNotEmpty) ?: default.headsails
+        val usualHeadsail = saved[USUAL_HEADSAIL]?.takeIf { it in headsails } // si ya no está a bordo, ninguna
         Settings(
             host = saved[HOST] ?: default.host,
             port = saved[PORT] ?: default.port,
@@ -34,7 +36,8 @@ internal class DataStoreSettingsRepository @Inject constructor(
             headsails = headsails,
             usualSails = Sails(
                 mainsail = saved[USUAL_MAINSAIL]?.let(Mainsail::valueOf) ?: default.usualSails.mainsail,
-                headsail = saved[USUAL_HEADSAIL]?.takeIf { it in headsails }, // si ya no está a bordo, ninguna
+                headsail = usualHeadsail,
+                headsailPercent = saved[USUAL_HEADSAIL_PERCENT]?.takeIf { usualHeadsail != null } ?: WHOLE_SAIL,
             ),
             tideStation = saved[TIDE_STATION]?.let(TideStation::valueOf) ?: default.tideStation,
             forecastKey = saved[FORECAST_KEY],
@@ -72,6 +75,7 @@ internal class DataStoreSettingsRepository @Inject constructor(
         store.edit {
             it[USUAL_MAINSAIL] = sails.mainsail.name
             it[USUAL_HEADSAIL] = sails.headsail.orEmpty()
+            it[USUAL_HEADSAIL_PERCENT] = sails.headsailPercent
         }
     }
 
@@ -93,6 +97,7 @@ internal class DataStoreSettingsRepository @Inject constructor(
         val HEADSAILS = stringPreferencesKey("headsails")
         val USUAL_MAINSAIL = stringPreferencesKey("usual_mainsail")
         val USUAL_HEADSAIL = stringPreferencesKey("usual_headsail")
+        val USUAL_HEADSAIL_PERCENT = intPreferencesKey("usual_headsail_percent")
         val TIDE_STATION = stringPreferencesKey("tide_station")
         val FORECAST_KEY = stringPreferencesKey("forecast_key")
     }

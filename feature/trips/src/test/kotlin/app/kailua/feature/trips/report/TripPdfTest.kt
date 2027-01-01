@@ -52,6 +52,17 @@ class TripPdfTest {
     }
 
     @Test
+    fun `las barras de las velas dicen cuanto iba desenrollado`() {
+        val events = listOf(
+            TripEvent.SailsChanged(SampleTrip.at(0), Sails(Mainsail.FULL, "Génova 1")),
+            TripEvent.SailsChanged(SampleTrip.at(100), Sails(Mainsail.FURLED_75, "Génova 1", 50)),
+        )
+        val pages = pages(SampleTrip.analysis(events = events))
+        pages.first().words.assertHas("entera", "Génova 1", "75 %", "Génova 1 al 50 %")
+        pages.drop(1).words().assertHas("Mayor al 75 % y Génova 1 al 50 % + motor")
+    }
+
+    @Test
     fun `despues va escrito cada cambio, cada nota y los instrumentos`() {
         val words = pages(SampleTrip.analysis()).drop(1).words()
         assertEquals(listOf("1", "10:04", "A motor al 50 %", "19 min", "1,5 mn", "4,8 kn", "9,8 kn de 140°"), words.row("1", 7))
@@ -116,6 +127,13 @@ class TripPdfTest {
     }
 
     @Test
+    fun `lo que se marco despues del ultimo dato no se sale de la hoja`() {
+        val events = SampleTrip.events + TripEvent.SailsChanged(SampleTrip.at(400), Sails(Mainsail.FURLED_50))
+        val pages = pages(SampleTrip.analysis(events = events, minutes = null))
+        pages.drop(1).words().assertHas("Mayor al 50 % + motor al 75 %")
+    }
+
+    @Test
     fun `cualquier salida entra en la hoja`() {
         val random = Random(7)
         repeat(60) { round ->
@@ -126,7 +144,7 @@ class TripPdfTest {
                 when (random.nextInt(4)) {
                     0 -> TripEvent.Note(atMs, "nota ".repeat(random.nextInt(1, 60)))
                     1 -> TripEvent.EngineChanged(atMs, (Engine.entries + null).random(random), listOf(null, 25, 50, 75, 100).random(random))
-                    else -> TripEvent.SailsChanged(atMs, Sails(Mainsail.entries.random(random), listOf(null, "Génova 1", "Tormentín de capa, el naranja").random(random)))
+                    else -> TripEvent.SailsChanged(atMs, Sails(Mainsail.entries.random(random), listOf(null, "Génova 1", "Tormentín de capa, el naranja").random(random), listOf(25, 50, 75, 100).random(random)))
                 }
             }
             val from = random.nextInt(minutes)

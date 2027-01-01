@@ -191,6 +191,21 @@ class TripRecordingTest {
     }
 
     @Test
+    fun `se guarda cuanto iba desenrollada cada vela`() = runTest {
+        val trips = Process(this).trips
+        trips.start()
+        val marked = listOf(Sails(Mainsail.FULL, "Génova 1"), Sails(Mainsail.FULL, "Génova 1", 50), Sails(Mainsail.FURLED_25, "Génova 1", 50), Sails(Mainsail.FURLED_50))
+        marked.forEach {
+            trips.setSails(it)
+            sail(70)
+        }
+        assertEquals("se sigue sabiendo navegando", marked.last(), trips.now()!!.rig.sails)
+        trips.finish()
+        trips.correct(1, TripCorrection.Change(START.toEpochMilli(), engine = EngineUse(null)))
+        assertEquals(marked, trips.load(1)!!.events.filterIsInstance<TripEvent.SailsChanged>().map { it.sails })
+    }
+
+    @Test
     fun `se guarda cual motor y cuanto se le daba, y corregir las velas no lo toca`() = runTest {
         val trips = Process(this).trips
         trips.start()

@@ -1,0 +1,261 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 3,
+    "identityHash": "0157799e9fa3853d9009275e9f184766",
+    "entities": [
+      {
+        "tableName": "trips",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `startedMs` INTEGER NOT NULL, `endedMs` INTEGER, `source` TEXT NOT NULL, `miles` REAL, `sailingMs` INTEGER, `engineMs` INTEGER, `gapMs` INTEGER, `averageSogKnots` REAL, `maxSogKnots` REAL, `minTwsKnots` REAL, `maxTwsKnots` REAL, `steadyMs` INTEGER)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedMs",
+            "columnName": "startedMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endedMs",
+            "columnName": "endedMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "summary.miles",
+            "columnName": "miles",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "summary.sailingMs",
+            "columnName": "sailingMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "summary.engineMs",
+            "columnName": "engineMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "summary.gapMs",
+            "columnName": "gapMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "summary.averageSogKnots",
+            "columnName": "averageSogKnots",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "summary.maxSogKnots",
+            "columnName": "maxSogKnots",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "summary.minTwsKnots",
+            "columnName": "minTwsKnots",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "summary.maxTwsKnots",
+            "columnName": "maxTwsKnots",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "summary.steadyMs",
+            "columnName": "steadyMs",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "samples",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`tripId` INTEGER NOT NULL, `atMs` INTEGER NOT NULL, `latitude` REAL, `longitude` REAL, `sogKnots` REAL, `cogDeg` REAL, `awaDeg` REAL, `awsKnots` REAL, `aisHeard` INTEGER, `aisSentLatitude` REAL, `aisSentLongitude` REAL, PRIMARY KEY(`tripId`, `atMs`), FOREIGN KEY(`tripId`) REFERENCES `trips`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "tripId",
+            "columnName": "tripId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "atMs",
+            "columnName": "atMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "latitude",
+            "columnName": "latitude",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "longitude",
+            "columnName": "longitude",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "sogKnots",
+            "columnName": "sogKnots",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "cogDeg",
+            "columnName": "cogDeg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "awaDeg",
+            "columnName": "awaDeg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "awsKnots",
+            "columnName": "awsKnots",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "aisHeard",
+            "columnName": "aisHeard",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "aisSentLatitude",
+            "columnName": "aisSentLatitude",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "aisSentLongitude",
+            "columnName": "aisSentLongitude",
+            "affinity": "REAL"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "tripId",
+            "atMs"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "trips",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "tripId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "events",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `tripId` INTEGER NOT NULL, `atMs` INTEGER NOT NULL, `kind` TEXT NOT NULL, `mainsail` TEXT, `headsail` TEXT, `engineOn` INTEGER, `note` TEXT, `headsailPercent` INTEGER, FOREIGN KEY(`tripId`) REFERENCES `trips`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tripId",
+            "columnName": "tripId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "atMs",
+            "columnName": "atMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mainsail",
+            "columnName": "mainsail",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "headsail",
+            "columnName": "headsail",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "engineOn",
+            "columnName": "engineOn",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "text",
+            "columnName": "note",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "headsailPercent",
+            "columnName": "headsailPercent",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_events_tripId",
+            "unique": false,
+            "columnNames": [
+              "tripId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_events_tripId` ON `${TABLE_NAME}` (`tripId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "trips",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "tripId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0157799e9fa3853d9009275e9f184766')"
+    ]
+  }
+}

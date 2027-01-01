@@ -112,9 +112,12 @@ private fun MomentRow(moment: Moment, onClick: (() -> Unit)?) = Row(
     if (onClick != null) Icon(KailuaIcons.Pencil, contentDescription = null, Modifier.size(24.dp), tint = colors.primary)
 }
 
-/** `Mayor y Génova 1 + motor al 50 %`, `A motor`. El `%` no se separa de su número. */
+/** `Mayor y Génova 1 + motor al 50 %`, `A motor`. */
 internal fun Rig.title(): String =
-    if (!engineOn && !sails.isUp) "Sin velas ni motor" else label.replaceFirstChar { it.uppercase() }.replace(" %", "\u00A0%")
+    if (!engineOn && !sails.isUp) "Sin velas ni motor" else label.replaceFirstChar { it.uppercase() }.keepPercents()
+
+/** El `%` no se separa de su número. */
+internal fun String.keepPercents(): String = replace(" %", "\u00A0%")
 
 /** La mitad del rato más largo sin cambios: si falta algo, lo más probable es que falte ahí. */
 internal fun TripAnalysis.likelyMissing(): Long {

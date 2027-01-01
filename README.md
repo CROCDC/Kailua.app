@@ -57,7 +57,7 @@ detalle y por qué Android la cerró la vez anterior. Se ve y se comparte en **B
 error que se atrapa y no se muestra en pantalla se anota ahí.
 
 Una salida guarda en Room, cada segundo, lo que midieron los equipos, y con su hora lo que se marcó:
-velas, motor (el interno o el fuera de borda, y a ojo su potencia) y notas. Solo a vela, sin ningún motor, cuenta para lo que
+velas (cada una entera o por cuartos, a ojo, porque todas se enrollan), motor (el interno o el fuera de borda, y a ojo su potencia) y notas. Solo a vela, sin ningún motor, cuenta para lo que
 rinde el barco. El viento real, las distancias y los tramos estables se calculan siempre de ahí,
 así que corregir un cálculo corrige también las salidas viejas. Un rato sin datos queda como hueco: no
 se inventa. Las del simulador se marcan y no cuentan.
@@ -81,6 +81,11 @@ depende del idioma. Los nombres salen de la versión 24.5.1; si Navionics los ca
 - Una ruta que se está planificando no cuenta: la consola de navegación aparece recién al activarla.
 - Con otra app adelante o la pantalla apagada vale lo último que se vio, durante una hora.
 - En un teléfono acostado Navionics esconde la consola de la ruta: ahí se ve el trazado, pero no una ruta que se activó acostado.
+
+Cuánto hay desenrollado de cada vela es parte de las velas puestas: cambiarlo es una maniobra más, con su hora, y cada
+tramo estable es de un solo aparejo, así que lo que rinde el barco con el Génova 1 entero no se mezcla con lo que rinde al
+50 %. Los rizos ya no se eligen, pero se siguen leyendo en las salidas que los tienen. Lo marcado antes de la 0.18 no dice
+cuánto iba enrollado, y se muestra entero.
 
 Cada salida empieza con las velas de siempre, elegidas en Ajustes, y se cambian navegando con un toque.
 

@@ -4,8 +4,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -46,6 +49,7 @@ import app.kailua.core.domain.trips.GAP_MS
 import app.kailua.core.domain.trips.TripAdvice
 import app.kailua.core.ui.AlertBox
 import app.kailua.core.ui.BigButton
+import app.kailua.core.ui.FurlChoice
 import app.kailua.core.ui.HeadsailChoice
 import app.kailua.core.ui.IconButton
 import app.kailua.core.ui.KailuaIcons
@@ -134,9 +138,9 @@ internal fun BriefControls(current: CurrentTrip, state: TripsState, actions: Tri
         val setEngine = @Composable { modifier: Modifier -> EngineChoice(current, actions, modifier, height = 56.dp) }
         val sails = @Composable { modifier: Modifier -> SailsButton(current, state, modifier.heightIn(min = 56.dp)) { open = true } }
         if (maxWidth >= 380.dp) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                setEngine(Modifier.weight(1.3f))
-                sails(Modifier.weight(1f))
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                setEngine(Modifier.weight(1.3f).fillMaxHeight())
+                sails(Modifier.weight(1f).fillMaxHeight())
             }
         } else {
             // En un teléfono angosto las tres opciones no se leen en media pantalla.
@@ -184,13 +188,14 @@ private fun SailsButton(current: CurrentTrip, state: TripsState, modifier: Modif
         contentColor = colors.primary,
         border = BorderStroke(2.dp, colors.primary),
     ) {
-        Row(Modifier.padding(start = 12.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 12.dp, end = 6.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = if (current.rig.sails.isUp) current.rig.sails.label else "Sin velas",
+                    text = current.rig.sails.label.keepPercents(),
                     autoSize = TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = 18.sp, stepSize = 1.sp),
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
+                    lineHeight = 20.sp,
+                    maxLines = 2, // las dos a medio enrollar no entran en uno
                 )
                 val style = MaterialTheme.typography.bodySmall
                 Text(
@@ -228,12 +233,13 @@ private fun AllControls(current: CurrentTrip, state: TripsState, actions: TripsA
             val sails = current.rig.sails
             if (oneRow) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // La potencia va en el lugar que ya ocupa la segunda tira de las velas de proa.
+                    // Cuánto va de la de proa usa el lugar que ya ocupa la segunda tira de esas velas.
                     Column(Modifier.weight(1.7f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             EngineChoice(current, actions, Modifier.width(290.dp), height = 64.dp)
                             MainsailChoice(sails, Modifier.weight(1f).heightIn(min = 64.dp), actions.setSails)
                         }
+                        Furl(current, actions)
                         Power(current, actions)
                     }
                     HeadsailChoice(sails, state.headsails, Modifier.weight(1f), actions.setSails)
@@ -245,8 +251,19 @@ private fun AllControls(current: CurrentTrip, state: TripsState, actions: TripsA
                 }
                 Power(current, actions)
                 HeadsailChoice(sails, state.headsails, Modifier.fillMaxWidth(), actions.setSails)
+                Furl(current, actions)
             }
         }
+    }
+}
+
+/** Solo con una vela de proa puesta. */
+@Composable
+private fun Furl(current: CurrentTrip, actions: TripsActions) {
+    if (current.rig.sails.headsail == null) return
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Proa", style = MaterialTheme.typography.titleMedium)
+        FurlChoice(current.rig.sails, Modifier.weight(1f), actions.setSails)
     }
 }
 
@@ -273,7 +290,13 @@ private fun EngineChoice(current: CurrentTrip, actions: TripsActions, modifier: 
 internal fun PowerChoice(use: EngineUse, modifier: Modifier = Modifier, onChange: (EngineUse) -> Unit) {
     // Si se guardó otra, se sigue viendo.
     val options = (listOf(null, 25, 50, 75, 100) + use.powerPercent).distinct()
-    Segmented(options, use.powerPercent, { it?.let { percent -> "$percent %" } ?: "Sin marcar" }, modifier) { onChange(use.copy(powerPercent = it)) }
+    Segmented(
+        options = options,
+        selected = use.powerPercent,
+        label = { it?.let { percent -> "$percent %" } ?: "Sin marcar" },
+        modifier = modifier,
+        describe = { it?.let { percent -> "Potencia al $percent %" } ?: "Potencia sin marcar" },
+    ) { onChange(use.copy(powerPercent = it)) }
 }
 
 private fun Engine?.choice() = when (this) {

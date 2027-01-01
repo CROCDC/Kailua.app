@@ -29,7 +29,7 @@ import kotlin.math.roundToInt
  */
 internal fun PdfPage.timeCharts(analysis: TripAnalysis, area: Rect) {
     val time = Timeline(analysis, area.left + GUTTER, area.right)
-    changeNumbers(time.changes.map { Offset(it, area.top + NUMBER_RADIUS) })
+    changeNumbers(time.changes.map { Offset(it.coerceAtMost(area.right - NUMBER_RADIUS), area.top + NUMBER_RADIUS) })
     val graphs = area.height - NUMBERS_HEIGHT - 3 * TITLE_HEIGHT - 3 * ROW_HEIGHT - HOURS_HEIGHT
     var top = area.top + NUMBERS_HEIGHT
     fun box(share: Float): Rect {
@@ -45,8 +45,8 @@ internal fun PdfPage.timeCharts(analysis: TripAnalysis, area: Rect) {
         bars(name, analysis.spans(of).map { it.painted(paint) }, time, top)
         top += ROW_HEIGHT
     }
-    row("Mayor", { rig -> rig.sails.mainsail.takeIf { it != Mainsail.DOWN } }) { Paint(if (it == Mainsail.FULL) "entera" else it.label, it.area(), Inks.sail, Inks.sailLight) }
-    row("Proa", { it.sails.headsail }) { Paint(it, 1f, Inks.sail, Inks.sailLight) }
+    row("Mayor", { rig -> rig.sails.mainsail.takeIf { it != Mainsail.DOWN } }) { Paint(it.text(), it.area(), Inks.sail, Inks.sailLight) }
+    row("Proa", { rig -> rig.sails.copy(mainsail = Mainsail.DOWN).takeIf { it.isUp } }) { Paint(it.label, it.headsailPercent / 100f, Inks.sail, Inks.sailLight) }
     row("Motor", { rig -> rig.engineUse.takeIf { it.engine != null } }) { Paint(it.text(), (it.powerPercent ?: 0) / 100f, Inks.soft, Inks.band) }
     for (atMs in time.hours) {
         val midnight = hour(atMs) == "00:00"
@@ -64,7 +64,8 @@ private class Timeline(analysis: TripAnalysis, val left: Float, val right: Float
     val changes = analysis.stages.map { x(it.fromMs) }
     val hours = clockMarks(fromMs, fromMs + lengthMs, most = 10)
 
-    fun x(atMs: Long): Float = left + (atMs - fromMs).toFloat() / lengthMs * (right - left)
+    /** Lo marcado después del último dato, con el gateway cortado, queda contra el borde y no afuera de la hoja. */
+    fun x(atMs: Long): Float = (left + (atMs - fromMs).toFloat() / lengthMs * (right - left)).coerceAtMost(right)
 
     /** El de un pedacito de [TripAnalysis.pieces]. */
     fun x(piece: Int, count: Int): Float = left + (piece + 0.5f) / count * (right - left)
@@ -173,7 +174,7 @@ private fun <T : Any> TripAnalysis.spans(of: (Rig) -> T?): List<Span<T>> = stage
     spans
 }
 
-/** @property share cuánto se llena: la vela rizada, menos; el motor, según la potencia. */
+/** @property share cuánto se llena: la vela enrollada, menos; el motor, según la potencia. */
 private class Paint(val name: String, val share: Float, val color: Color, val light: Color)
 
 private fun <T> Span<T>.painted(paint: (T) -> Paint) = Span(fromMs, toMs, paint(what))
@@ -193,12 +194,13 @@ private fun PdfPage.bars(name: String, spans: List<Span<Paint>>, time: Timeline,
     }
 }
 
-private fun Mainsail.area(): Float = when (this) {
-    Mainsail.DOWN -> 0f
-    Mainsail.FULL -> 1f
-    Mainsail.REEF_1 -> 0.7f
-    Mainsail.REEF_2 -> 0.4f
+private fun Mainsail.text(): String = when {
+    this == Mainsail.FULL -> "entera"
+    percent != null -> "$percent %"
+    else -> label
 }
+
+private fun Mainsail.area(): Float = percent?.let { it / 100f } ?: if (this == Mainsail.REEF_1) 0.7f else 0.4f
 
 private fun EngineUse.text(): String {
     val power = powerPercent?.let { "$it %" }

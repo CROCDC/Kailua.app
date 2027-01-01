@@ -248,6 +248,21 @@ class ComponentsTest {
     }
 
     @Test
+    fun `los rizos no se eligen, pero los de una salida vieja se ven`() {
+        var sails by mutableStateOf(Sails(Mainsail.REEF_1, "Génova 1", 60))
+        compose.setContent {
+            KailuaTheme(night = false) { SailChoice(sails, listOf("Génova 1"), Modifier.width(340.dp)) { sails = it } }
+        }
+        compose.onNodeWithText("1 rizo").assertIsSelected()
+        compose.onNodeWithText("60 %").assertIsSelected()
+        compose.onAllNodesWithText("2 rizos").assertCountEquals(0)
+        compose.onNodeWithText("Mayor entera").performClick()
+        compose.waitForIdle()
+        assertEquals(Sails(Mainsail.FULL, "Génova 1", 60), sails)
+        compose.onAllNodesWithText("1 rizo").assertCountEquals(0)
+    }
+
+    @Test
     fun `las velas se cambian con un toque, y la que ya no esta en la lista se sigue viendo`() {
         var sails by mutableStateOf(Sails(Mainsail.FULL, "Tormentín"))
         compose.setContent {
@@ -256,10 +271,13 @@ class ComponentsTest {
             }
         }
         compose.onNodeWithText("Tormentín").assertIsSelected()
-        compose.onNodeWithText("1 rizo").performClick()
+        compose.onNodeWithContentDescription("Tormentín al 25 %").performClick()
+        compose.onNodeWithContentDescription("Mayor al 75 %").performClick()
+        compose.waitForIdle()
+        assertEquals(Sails(Mainsail.FURLED_75, "Tormentín", 25), sails)
         compose.onNodeWithText("Génova 2").performClick()
         compose.waitForIdle()
-        assertEquals(Sails(Mainsail.REEF_1, "Génova 2"), sails)
+        assertEquals("otra se abre entera", Sails(Mainsail.FURLED_75, "Génova 2"), sails)
         compose.onAllNodesWithText("Tormentín").assertCountEquals(0)
         compose.onNodeWithText("Sin proa").performClick()
         compose.onNodeWithText("Sin mayor").performClick()

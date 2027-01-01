@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -141,6 +142,8 @@ fun IconButton(icon: ImageVector, name: String, modifier: Modifier = Modifier, t
 
 /**
  * Una opción entre pocas, todas a la vista: un toque por cambio, nada de desplegar listas timoneando.
+ *
+ * @param describe lo que dice el lector de pantalla, si la etiqueta sola no alcanza: «50 %» puede ser de una vela o del motor.
  */
 @Composable
 fun <T> Segmented(
@@ -149,6 +152,7 @@ fun <T> Segmented(
     label: (T) -> String,
     modifier: Modifier = Modifier,
     height: Dp = 56.dp,
+    describe: ((T) -> String)? = null,
     onSelect: (T) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -170,6 +174,7 @@ fun <T> Segmented(
                     .fillMaxHeight()
                     .background(if (chosen) colors.primary else Color.Transparent)
                     .selectable(chosen, role = Role.RadioButton) { if (!chosen) onSelect(option) }
+                    .then(if (describe == null) Modifier else Modifier.semantics { contentDescription = describe(option) })
                     .padding(horizontal = 6.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
