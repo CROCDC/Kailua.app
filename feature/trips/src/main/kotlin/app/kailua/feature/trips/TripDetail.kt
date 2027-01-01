@@ -42,18 +42,16 @@ import app.kailua.core.domain.trips.SteadyLeg
 import app.kailua.core.domain.trips.TripAis
 import app.kailua.core.domain.trips.TripAnalysis
 import app.kailua.core.domain.trips.TripExport
+import app.kailua.core.ui.BigButton
 import app.kailua.core.ui.EstimatedMark
 import app.kailua.core.ui.Figure
 import app.kailua.core.ui.IconButton
 import app.kailua.core.ui.KailuaIcons
-import app.kailua.core.ui.NO_DATA
 import app.kailua.core.ui.NumberStyle
 import app.kailua.core.ui.QuietButton
 import app.kailua.core.ui.ValueRow
-import app.kailua.core.ui.decimal
 import app.kailua.core.ui.duration
 import app.kailua.core.ui.knots
-import app.kailua.core.ui.shortDuration
 import app.kailua.core.ui.sideAngle
 import app.kailua.core.nmea.GeoPoint
 
@@ -139,30 +137,17 @@ private fun Happened(hour: String, text: String) = Row(
 
 @Composable
 private fun Summary(analysis: TripAnalysis) = BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val summary = analysis.summary
-    val figures = listOfNotNull(
-        Triple("Distancia", decimal(summary.miles), "mn"),
-        Triple("Duración", shortDuration(analysis.durationMs), null),
-        Triple("A vela", shortDuration(summary.sailingMs), null),
-        Triple("A motor", shortDuration(summary.engineMs - analysis.outboardMs - analysis.sailingWithOutboardMs), null),
-        Triple("Fuera de borda", shortDuration(analysis.outboardMs), null).takeIf { analysis.outboardMs > 0 },
-        Triple("Vela + fuera de borda", shortDuration(analysis.sailingWithOutboardMs), null).takeIf { analysis.sailingWithOutboardMs > 0 },
-        Triple("Velocidad media", summary.averageSogKnots?.let(::decimal) ?: NO_DATA, "kn"),
-        Triple("Máxima en 10 s", summary.maxSogKnots?.let(::decimal) ?: NO_DATA, "kn"),
-        Triple("Sin datos", shortDuration(summary.gapMs), null).takeIf { summary.gapMs > 0 },
-    )
     val columns = if (maxWidth >= 560.dp) 4 else 2
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        figures.chunked(columns).forEach { row ->
+        analysis.figures().chunked(columns).forEach { row ->
             Row(Modifier.fillMaxWidth()) {
                 row.forEach { (label, value, unit) -> Figure(label, value, Modifier.weight(1f), unit, 36.sp) }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        val (min, max) = summary.minTwsKnots to summary.maxTwsKnots
         Column(Modifier.semantics(mergeDescendants = true) {}) {
             Text(
-                text = if (min != null && max != null) "${decimal(min)} a ${knots(max)}" else NO_DATA,
+                text = analysis.summary.windText(),
                 style = NumberStyle,
                 fontSize = 36.sp,
                 maxLines = 1,
@@ -254,10 +239,13 @@ private fun Offset.plus(margin: Float) = Offset(x + margin, y + margin)
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Exports(message: String?, onExport: (TripExport) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TripExport.entries.forEach { QuietButton(it.label, icon = KailuaIcons.Share) { onExport(it) } }
-    }
+    BigButton(TripExport.REPORT.label, selected = false, Modifier.fillMaxWidth(), KailuaIcons.Share) { onExport(TripExport.REPORT) }
+    Text("La traza, la velocidad, el viento, las velas y el motor, en un solo archivo.", color = MaterialTheme.colorScheme.onSurfaceVariant)
     message?.let { Text(it) }
+    Text("Los datos sueltos, para otros programas:")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        (TripExport.entries - TripExport.REPORT).forEach { QuietButton(it.label) { onExport(it) } }
+    }
 }
 
 private fun SteadyLeg.text() =

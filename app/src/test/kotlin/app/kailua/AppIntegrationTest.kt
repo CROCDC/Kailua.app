@@ -58,6 +58,7 @@ import app.kailua.core.testing.FakeAppLog
 import app.kailua.core.testing.FakeBoatRepository
 import app.kailua.core.testing.FakeGateway
 import app.kailua.core.testing.WIND
+import app.kailua.core.testing.forgetSharedFolders
 import app.kailua.core.testing.sendLines
 import app.kailua.feature.river.widget.RiverWidget
 import app.kailua.feature.river.widget.RiverWidgetProvider
@@ -132,6 +133,7 @@ class AppIntegrationTest {
 
     @Before
     fun setUp() {
+        forgetSharedFolders()
         hilt.inject()
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         unrestricted(true)
@@ -499,6 +501,14 @@ class AppIntegrationTest {
         val corrected = runBlocking { trips.load(trips.finished.first().single().trip.id) }!!
         assertEquals(Rig(Sails(headsail = "Génova 1"), Engine.OUTBOARD, 50), corrected.events.rig)
         assertEquals(0L, runBlocking { trips.finished.first() }.single().sailingMs)
+
+        // Lo que se lleva es lo corregido, en un archivo entero.
+        compose.onNodeWithText("Todo en un PDF").performScrollTo().performClick()
+        waitForText("Guardado en Descargas: salida-")
+        val pdf = File(app.cacheDir, "salidas").listFiles()!!.single().also { assertEquals("pdf", it.extension) }.readText(Charsets.ISO_8859_1)
+        assertTrue(pdf.startsWith("%PDF-") && pdf.endsWith("%%EOF\n"))
+        listOf("fuera de borda 50 %", "G\\351nova 1").forEach { assertTrue("falta $it", "($it)" in pdf) }
+
         compose.onNodeWithText("Deshacer lo último").performScrollTo().performClick()
         waitFor("lo de antes") { runBlocking { trips.load(corrected.trip.id) }!!.events.rig.isSailing }
 

@@ -52,7 +52,7 @@ data class TripsActions(
     val acceptOther: (TripAdvice) -> Unit = {},
     val reject: (TripAdvice) -> Unit = {},
     val open: (tripId: Long) -> Unit = {},
-    val exportGpx: (tripId: Long) -> Unit = {},
+    val export: (tripId: Long) -> Unit = {},
     val delete: (tripId: Long) -> Unit = {},
 )
 
@@ -100,7 +100,7 @@ private fun CurrentCard(current: CurrentTrip, state: TripsState, actions: TripsA
         // Sin preguntar: si fue sin querer, se puede seguir.
         BigButton("Terminar salida", selected = false, Modifier.fillMaxWidth(), KailuaIcons.Flag, onClick = actions.finish)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QuietButton("GPX", Modifier.weight(1f), KailuaIcons.Share) { actions.exportGpx(current.trip.id) }
+            QuietButton("PDF", Modifier.weight(1f), KailuaIcons.Share) { actions.export(current.trip.id) }
             QuietButton("Borrar", Modifier.weight(1f), KailuaIcons.Trash) { asking = true }
         }
         if (exporting?.tripId == current.trip.id) Text(exporting.message)
@@ -119,7 +119,7 @@ private fun TripCard(summary: TripSummary, actions: TripsActions, exporting: Tri
         }
         var asking by remember { mutableStateOf(false) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QuietButton("GPX", Modifier.weight(1f), KailuaIcons.Share) { actions.exportGpx(id) }
+            QuietButton("PDF", Modifier.weight(1f), KailuaIcons.Share) { actions.export(id) }
             QuietButton("Borrar", Modifier.weight(1f), KailuaIcons.Trash) { asking = true }
         }
         if (exporting?.tripId == id) Text(exporting.message)

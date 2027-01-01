@@ -12,11 +12,13 @@ import app.kailua.core.domain.trips.Trip
 import app.kailua.core.domain.trips.TripAnalysis
 import app.kailua.core.domain.trips.TripEvent
 import app.kailua.core.domain.trips.TripExport
+import app.kailua.core.domain.trips.TripReport
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -27,22 +29,33 @@ import javax.inject.Inject
 internal class TripFiles @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val downloads: Downloads,
+    private val report: TripReport,
 ) {
 
     @Throws(IOException::class)
     suspend fun export(analysis: TripAnalysis, format: TripExport): ExportedTrip = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, DIR).apply { mkdirs() }
         val file = File(dir, analysis.record.trip.fileName(format))
-        file.bufferedWriter().use { out -> analysis.lines(format).forEach { out.append(it).append('\n') } }
+        file.outputStream().buffered().use { out ->
+            when (format) {
+                TripExport.REPORT -> report.write(analysis, out)
+                TripExport.GPX -> out.write(analysis.gpx())
+                TripExport.SAMPLES -> out.write(analysis.samplesCsv())
+                TripExport.POLAR -> out.write(analysis.legsCsv())
+            }
+        }
         downloads.save(file, format.mimeType)
         ExportedTrip(file.name, FileProvider.getUriForFile(context, "${context.packageName}.registros", file).toString(), format.mimeType)
     }
+
+    private fun OutputStream.write(lines: Sequence<String>) = lines.forEach { write("$it\n".toByteArray()) }
 
     private fun Trip.fileName(format: TripExport): String {
         val time = NAME_TIME.format(Instant.ofEpochMilli(startedMs).atZone(ZoneId.systemDefault()))
         // Que lo inventado no se confunda con lo navegado tampoco fuera de la app.
         val simulated = if (source == DataSource.LIVE) "" else "-SIMULADO"
         return when (format) {
+            TripExport.REPORT -> "salida-$time$simulated.pdf"
             TripExport.GPX -> "salida-$time$simulated.gpx"
             TripExport.SAMPLES -> "salida-$time$simulated.csv"
             TripExport.POLAR -> "tramos-$time$simulated.csv"
@@ -54,12 +67,6 @@ internal class TripFiles @Inject constructor(
         const val DIR = "salidas"
         val NAME_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm")
     }
-}
-
-internal fun TripAnalysis.lines(format: TripExport): Sequence<String> = when (format) {
-    TripExport.GPX -> gpx()
-    TripExport.SAMPLES -> samplesCsv()
-    TripExport.POLAR -> legsCsv()
 }
 
 private fun TripAnalysis.gpx(): Sequence<String> = sequence {

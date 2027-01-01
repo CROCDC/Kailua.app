@@ -17,6 +17,7 @@ data class RigChange(val atMs: Long, val sails: Sails? = null, val engine: Engin
  * Un rato con el mismo aparejo, desde que cambió hasta el cambio que sigue.
  *
  * @property change el que lo empezó. El de la primera es cómo salió, con las velas y el motor.
+ * @property averageTwsKnots el viento real estimado. Null si no se sabe. Igual [windDirectionDeg], de dónde vino.
  */
 data class TripStage(
     val change: RigChange,
@@ -24,6 +25,8 @@ data class TripStage(
     val toMs: Long,
     val miles: Double,
     val averageSogKnots: Double?,
+    val averageTwsKnots: Double?,
+    val windDirectionDeg: Double?,
 ) {
     val fromMs: Long get() = change.atMs
 }

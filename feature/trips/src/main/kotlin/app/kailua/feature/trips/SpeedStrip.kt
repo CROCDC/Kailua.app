@@ -110,36 +110,16 @@ internal fun SpeedStrip(analysis: TripAnalysis, atMs: Long, room: LongRange, onP
 /** Un pedacito de la salida. */
 internal data class Speed(val knots: Double, val sailing: Boolean)
 
-/** La velocidad en pedacitos iguales, tantos como se distinguen en la pantalla. Null donde no hay datos. */
-internal fun TripAnalysis.speeds(): List<Speed?> {
-    val count = (durationMs / SHORTEST_PIECE_MS).coerceAtMost(MOST_PIECES).toInt()
-    if (count == 0 || track.none { it.sogKnots != null }) return emptyList()
-    val sums = DoubleArray(count)
-    val samples = IntArray(count)
-    val sailing = BooleanArray(count)
-    for (point in track) {
-        val sog = point.sogKnots ?: continue
-        val piece = ((point.sample.atMs - record.trip.startedMs) * count / durationMs).toInt().coerceIn(0, count - 1)
-        sums[piece] += sog
-        samples[piece]++
-        sailing[piece] = point.rig.isSailing
-    }
-    return List(count) { if (samples[it] == 0) null else Speed(sums[it] / samples[it], sailing[it]) }
+/** La velocidad de toda la salida, de a pedacitos. Null donde no hay datos. */
+internal fun TripAnalysis.speeds(most: Int = MOST_PIECES): List<Speed?> = pieces(most) { points ->
+    val moving = points.filter { it.sogKnots != null }
+    if (moving.isEmpty()) null else Speed(moving.map { it.sogKnots!! }.average(), moving.last().rig.isSailing)
 }
 
 /** Los ratos seguidos que se dibujan igual: ni saltan un hueco, ni juntan la vela con el motor. */
-internal fun List<Speed?>.runs(): List<IntRange> {
-    val runs = mutableListOf<IntRange>()
-    forEachIndexed { index, speed ->
-        if (speed == null) return@forEachIndexed
-        val last = runs.lastOrNull()
-        if (last != null && last.last == index - 1 && this[index - 1]?.sailing == speed.sailing) runs[runs.lastIndex] = last.first..index else runs += index..index
-    }
-    return runs
-}
+internal fun List<Speed?>.runs(): List<IntRange> = runs { a, b -> a.sailing == b.sailing }
 
-private const val MOST_PIECES = 240L
-private const val SHORTEST_PIECE_MS = 5_000L
+private const val MOST_PIECES = 240
 
 /** Amarrado, que el temblor del GPS no parezca una navegada. */
 private const val SLOWEST_TOP_KNOTS = 3.0

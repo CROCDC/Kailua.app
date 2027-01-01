@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.kailua.core.data.logs.Downloads
 import app.kailua.core.data.logs.FileAppLog
 import app.kailua.core.data.logs.FileAppLogRepository
+import app.kailua.core.testing.forgetSharedFolders
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before

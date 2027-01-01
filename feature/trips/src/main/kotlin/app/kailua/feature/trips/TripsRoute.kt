@@ -54,7 +54,7 @@ fun TripsRoute(viewModel: TripsViewModel = hiltViewModel()) {
         acceptOther = viewModel::acceptOther,
         reject = viewModel::reject,
         open = viewModel::open,
-        exportGpx = { id -> viewModel.export(id, TripExport.GPX) },
+        export = { id -> viewModel.export(id, TripExport.REPORT) },
         delete = viewModel::delete,
     )
     val detail: @Composable (OpenTrip, Boolean, Modifier) -> Unit = { trip, alone, modifier ->

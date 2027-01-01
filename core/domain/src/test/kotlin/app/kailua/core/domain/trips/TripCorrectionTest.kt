@@ -1,6 +1,7 @@
 package app.kailua.core.domain.trips
 
 import app.kailua.core.domain.DataSource
+import app.kailua.core.domain.trueWind
 import app.kailua.core.domain.trips.TripCorrection.Change
 import app.kailua.core.domain.trips.TripCorrection.Note
 import app.kailua.core.domain.trips.TripCorrection.RemoveChange
@@ -73,6 +74,17 @@ class TripCorrectionTest {
         assertEquals(listOf(4.0, 6.0, 6.0), analysis.stages.map { Math.round(it.averageSogKnots!! * 10) / 10.0 })
         assertEquals(2.0, analysis.stages[0].miles, 0.01)
         assertEquals(analysis.summary.miles, analysis.stages.sumOf { it.miles }, 1e-9)
+    }
+
+    @Test
+    fun `cada parte dice el viento que hubo, y sin anemometro no lo inventa`() {
+        val samples = (0..7200).map { Sample(at(0, it), sogKnots = 5.0, cogDeg = 350.0, awaDeg = 30.0, awsKnots = if (it < 1800) 12.0 else null) }
+        val (motoring, sailing) = analysis(listOf(engine(30, null), sails(30, full)), samples).stages
+        val wind = trueWind(awaDeg = 30.0, awsKnots = 12.0, sogKnots = 5.0, cogDeg = 350.0)
+        assertEquals(wind.speedKnots, motoring.averageTwsKnots!!, 1e-6)
+        assertEquals(wind.directionDeg!!, motoring.windDirectionDeg!!, 1e-6)
+        assertNull(sailing.averageTwsKnots)
+        assertNull(sailing.windDirectionDeg)
     }
 
     @Test

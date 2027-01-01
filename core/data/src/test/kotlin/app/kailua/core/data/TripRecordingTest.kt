@@ -26,6 +26,7 @@ import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.trips.TripCorrection
 import app.kailua.core.domain.trips.TripEvent
 import app.kailua.core.domain.trips.TripExport
+import app.kailua.core.domain.trips.TripReport
 import app.kailua.core.domain.trips.milesBetween
 import app.kailua.core.nmea.GeoPoint
 import app.kailua.core.nmea.NmeaParser
@@ -33,6 +34,7 @@ import app.kailua.core.nmea.NmeaWriter
 import app.kailua.core.testing.FakeAppLog
 import app.kailua.core.testing.FakeBoatRepository
 import app.kailua.core.testing.FakeSettingsRepository
+import app.kailua.core.testing.forgetSharedFolders
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
@@ -80,6 +82,9 @@ class TripRecordingTest {
         }
     }
     private val log = FakeAppLog()
+
+    /** El dibujo lo hace la pantalla de las salidas: acá alcanza con que llegue entero. */
+    private val report = TripReport { analysis, out -> out.write("${analysis.track.size} muestras\n${analysis.stages.last().rig.label}\n".toByteArray()) }
     private var wallJumpMs = 0L
 
     @Before
@@ -96,7 +101,7 @@ class TripRecordingTest {
         private val monotonic = MonotonicClock { test.currentTime - upMs }
         private val clock = TripClock({ START.plusMillis(test.currentTime + wallJumpMs) }, monotonic)
         private val recent = RecentTrack()
-        val trips = RoomTripRepository(dao, boat, settings, clock, TripFiles(app, Downloads(app.contentResolver)), recent, test.backgroundScope)
+        val trips = RoomTripRepository(dao, boat, settings, clock, TripFiles(app, Downloads(app.contentResolver), report), recent, test.backgroundScope)
         private val job: Job = test.backgroundScope.launch { BoatTripRecorder(boat, dao, trips, clock, monotonic, recent, log).run() }
 
         fun kill() = job.cancel()
@@ -515,6 +520,10 @@ class TripRecordingTest {
         assertEquals(trips.load(1)!!.samples.size + 1, samples.size)
         assertTrue(samples[2], samples[2].endsWith("\"Mayor y Génova \"\"liviana\"\", 1\",no,,,,"))
         assertTrue(samples[2], samples[2].contains(",-34.675000,-57.920000,6.0,90.0,40,11.7,"))
+
+        val (reportName, drawn) = trips.exported(TripExport.REPORT)
+        assertTrue(reportName, reportName.matches(Regex("salida-2026-.*\\.pdf")))
+        assertEquals(listOf("${samples.size - 1} muestras", "Mayor y Génova \"liviana\", 1"), drawn)
 
         val (polarName, polar) = trips.exported(TripExport.POLAR)
         assertTrue(polarName, polarName.startsWith("tramos-"))
