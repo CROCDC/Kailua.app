@@ -14,6 +14,7 @@ NMEA 0183 que reparte el gateway WiFi de a bordo. Solo escucha: nunca le escribe
 | 5. Rendimiento | Tramos estables, polar propia, prueba de ajuste | |
 | 6. ETA | Lugares, llegada y planificación | |
 | 7. Río | Marea y viento de la costa, de internet y guardados, y su widget para la pantalla de inicio | hecha |
+| 8. Pronósticos | The forecast of each crossing, with its screenshots, saved to be read without signal | hecha |
 
 Qué probar en el barco: [docs/prueba-a-bordo.md](docs/prueba-a-bordo.md).
 
@@ -122,6 +123,19 @@ Río mientras no haya ninguno puesto.
   en unos segundos, otra vez. Mientras la app vive, lo que cambie en Río se ve también ahí.
 - No se actualiza a cada minuto, así que la hora que muestra es la de la cuenta: un dato viejo se nota.
 - No lleva la letra de la app: Android no deja usar una propia en un widget. Los colores sí son los del tema.
+
+**Río → Pronósticos** has the forecast of each crossing as it was put together ashore: the wind of each source every three
+hours, the notes and the screenshots. It opens on the next crossing and says when it was reviewed.
+
+- `tools/pronosticos/subir.py` uploads it to Firestore from the computer, in a single write. How to call it is at the top of
+  the script.
+- The app downloads it with mobile data while it is in view, in any section, every ten minutes, and keeps it on the phone:
+  the footer says whether everything is already saved. Without signal, what was saved stays.
+- It reads Firestore through its REST API instead of Firebase's SDK, which would go out through the gateway's WiFi, and that
+  one has no internet.
+- This repo and the APK are public, and a forecast says where the boat is going to be. So it is stored under a key that is
+  typed once in the app and is never in the code. `tools/pronosticos/firestore.rules` lets whoever has the key read, nobody
+  list the keys, and nobody but the owner of the project write.
 - Lo que falle ahí se anota en el registro de la app y nada más: no puede cerrar una app que está grabando.
 
 | Qué | De dónde | Ojo |

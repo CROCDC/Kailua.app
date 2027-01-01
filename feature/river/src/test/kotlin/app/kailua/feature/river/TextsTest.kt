@@ -25,8 +25,6 @@ class TextsTest {
     @Test
     fun `la hora dice de que dia es`() {
         assertEquals(listOf("15:00", "mañana 01:00", "01/01 01:00"), listOf(2, 12, 36).map { clockText(inHours(it), now, zone) })
-        assertEquals(listOf("hoy", "mañana", "01/01"), listOf(2, 12, 36).map { dayText(inHours(it), now, zone) })
-        assertEquals("13 h", hourText(now, zone))
     }
 
     @Test

@@ -41,3 +41,5 @@ Con los datos móviles prendidos y la tablet o el teléfono en la WiFi del gatew
 
 - En **Río**, **Actualizar** trae la altura y el viento, y los instrumentos no se cortan mientras tanto.
 - Al lado de la escala de San Fernando, la altura de **Agua** coincide con lo que marca, con 10 o 20 cm de diferencia.
+- In **Río → Pronósticos**, with the forecast already uploaded, the footer says **Guardado en el equipo**. In airplane mode, and
+  after closing the app and opening it again, the tables and every screenshot are still there.

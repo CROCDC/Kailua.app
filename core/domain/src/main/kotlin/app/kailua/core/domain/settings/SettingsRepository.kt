@@ -19,6 +19,8 @@ data class Settings(
     val usualSails: Sails = Sails(),
     /** El lugar del que se mira la marea. */
     val tideStation: TideStation = TideStation.SAN_FERNANDO,
+    /** The one that opens the forecasts uploaded from the computer. Null until it is typed. */
+    val forecastKey: String? = null,
 ) {
     val forceBrightness: Boolean get() = fullBrightness && !night
 }
@@ -34,4 +36,5 @@ interface SettingsRepository {
     suspend fun setHeadsails(names: List<String>)
     suspend fun setUsualSails(sails: Sails)
     suspend fun setTideStation(station: TideStation)
+    suspend fun setForecastKey(key: String)
 }

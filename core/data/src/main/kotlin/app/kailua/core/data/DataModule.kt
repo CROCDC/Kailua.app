@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
+import app.kailua.core.data.forecast.ForecastServer
+import app.kailua.core.data.forecast.SavedForecastRepository
 import app.kailua.core.data.logs.LogStore
 import app.kailua.core.data.source.BoatNetwork
 import app.kailua.core.data.source.BoatSources
@@ -31,6 +33,7 @@ import app.kailua.core.data.update.GithubReleaseRepository
 import app.kailua.core.data.update.SystemApkInstaller
 import app.kailua.core.domain.BoatRepository
 import app.kailua.core.domain.BoatSource
+import app.kailua.core.domain.forecast.ForecastRepository
 import app.kailua.core.domain.logs.AppLog
 import app.kailua.core.domain.logs.AppLogRepository
 import app.kailua.core.domain.logs.LogRepository
@@ -100,9 +103,15 @@ internal object DataModule {
     @Provides
     fun tripDao(database: TripDatabase): TripDao = database.trips()
 
+    @Provides
+    fun forecastServer() = ForecastServer.firebase(FIREBASE_PROJECT)
+
     // También están en `res/xml/registros.xml`, para compartirlas.
     private const val LOGS_DIR = "registros"
     private const val APP_LOG_DIR = "registro-app"
+
+    /** Not a secret: what it has is only read with the key. */
+    private const val FIREBASE_PROJECT = "kailua-barco"
 }
 
 /** Qué implementación usa cada puerto del dominio. */
@@ -118,6 +127,7 @@ internal interface RepositoriesModule {
     @Binds fun appLog(log: FileAppLog): AppLog
     @Binds fun appLogs(repository: FileAppLogRepository): AppLogRepository
     @Binds fun river(repository: SavedRiverRepository): RiverRepository
+    @Binds fun forecasts(repository: SavedForecastRepository): ForecastRepository
     @Binds fun trips(repository: RoomTripRepository): TripRepository
     @Binds fun tripRecorder(recorder: BoatTripRecorder): TripRecorder
     @Binds fun installer(installer: SystemApkInstaller): ApkInstaller

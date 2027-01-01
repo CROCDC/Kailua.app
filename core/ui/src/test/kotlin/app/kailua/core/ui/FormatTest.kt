@@ -3,6 +3,8 @@ package app.kailua.core.ui
 import app.kailua.core.nmea.GeoPoint
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.Instant
+import java.time.ZoneId
 
 class FormatTest {
 
@@ -33,6 +35,14 @@ class FormatTest {
     fun `coordenadas en grados y minutos`() {
         assertEquals("34° 40,500' S  57° 55,250' O", coordinates(GeoPoint(-34.675, -57.9208333)))
         assertEquals("35° 00,000' N  0° 30,000' E", coordinates(GeoPoint(34.9999999, 0.5)))
+    }
+
+    @Test
+    fun `de que dia es una hora`() {
+        val now = Instant.parse("2026-12-30T16:00:00Z").toEpochMilli()
+        val zone = ZoneId.of("America/Argentina/Buenos_Aires")
+        assertEquals(listOf("hoy", "mañana", "01/01"), listOf(2, 12, 36).map { dayText(now + it * 3_600_000L, now, zone) })
+        assertEquals("13 h", hourText(now, zone))
     }
 
     @Test

@@ -3,6 +3,7 @@ package app.kailua.core.data.river
 import android.content.Context
 import android.util.AtomicFile
 import app.kailua.core.data.WallClock
+import app.kailua.core.data.saveWhole
 import app.kailua.core.domain.logs.AppLog
 import app.kailua.core.domain.river.RiverRepository
 import app.kailua.core.domain.river.RiverState
@@ -66,7 +67,7 @@ internal class SavedRiverRepository @Inject constructor(
     private suspend fun download(feed: RiverFeed): Boolean = attempt("No se pudo bajar ${feed.source.label}") {
         val text = internet.read(feed.address(clock.instant()))
         add(feed, text)
-        save(feed, text)
+        File(folder, feed.file).saveWhole(text.encodeToByteArray())
     }
 
     private fun loadSaved() = RIVER_FEEDS.forEach { feed ->
@@ -76,19 +77,6 @@ internal class SavedRiverRepository @Inject constructor(
 
     /** Si no es lo esperado falla, y lo anterior queda como estaba. */
     private fun add(feed: RiverFeed, text: String) = _state.update { it.copy(report = feed.addTo(it.report, text)) }
-
-    private fun save(feed: RiverFeed, text: String) {
-        folder.mkdirs()
-        val file = AtomicFile(File(folder, feed.file))
-        val out = file.startWrite()
-        try {
-            out.write(text.encodeToByteArray())
-            file.finishWrite(out)
-        } catch (e: IOException) {
-            file.failWrite(out)
-            throw e
-        }
-    }
 
     /** Sin señal, que a bordo es lo normal, o con una respuesta que no es la esperada. */
     private inline fun attempt(failure: String, action: () -> Unit): Boolean {

@@ -627,7 +627,10 @@ class AppIntegrationTest {
             waitForText("Anemómetro")
             compose.onNodeWithText("Barco").assertIsSelected()
 
-            // Ya abierta, tocar el widget otra vez lleva a Río.
+            // Ya abierta, tocar el widget otra vez lleva a Río: a lo de ahora, aunque hayan quedado los pronósticos.
+            compose.onNodeWithText("Río").performClick()
+            compose.onNodeWithText("Pronósticos").performClick()
+            waitForText("Guardar la clave")
             scenario.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, opened) }
             waitForText("Sin internet: es lo último que se bajó.")
             compose.onNodeWithText("Río").assertIsSelected()

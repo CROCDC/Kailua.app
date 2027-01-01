@@ -24,6 +24,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import app.kailua.core.domain.river.TideOutlook
 import app.kailua.core.domain.river.WaterLevel
+import app.kailua.core.ui.dayText
 import app.kailua.core.ui.decimal
 import java.time.Instant
 import java.time.ZoneId

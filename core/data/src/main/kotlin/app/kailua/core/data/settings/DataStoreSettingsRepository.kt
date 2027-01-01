@@ -37,6 +37,7 @@ internal class DataStoreSettingsRepository @Inject constructor(
                 headsail = saved[USUAL_HEADSAIL]?.takeIf { it in headsails }, // si ya no está a bordo, ninguna
             ),
             tideStation = saved[TIDE_STATION]?.let(TideStation::valueOf) ?: default.tideStation,
+            forecastKey = saved[FORECAST_KEY],
         )
     }.distinctUntilChanged()
 
@@ -78,6 +79,10 @@ internal class DataStoreSettingsRepository @Inject constructor(
         store.edit { it[TIDE_STATION] = station.name }
     }
 
+    override suspend fun setForecastKey(key: String) {
+        store.edit { it[FORECAST_KEY] = key }
+    }
+
     private companion object {
         val HOST = stringPreferencesKey("host")
         val PORT = intPreferencesKey("port")
@@ -89,5 +94,6 @@ internal class DataStoreSettingsRepository @Inject constructor(
         val USUAL_MAINSAIL = stringPreferencesKey("usual_mainsail")
         val USUAL_HEADSAIL = stringPreferencesKey("usual_headsail")
         val TIDE_STATION = stringPreferencesKey("tide_station")
+        val FORECAST_KEY = stringPreferencesKey("forecast_key")
     }
 }

@@ -31,6 +31,7 @@ import app.kailua.core.domain.BoatState
 import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.Measurement
 import app.kailua.core.domain.Quality
+import app.kailua.core.domain.river.WindReading
 import app.kailua.core.domain.trips.Mainsail
 import app.kailua.core.domain.trips.Sails
 import org.junit.Assert.assertEquals
@@ -298,6 +299,20 @@ class ComponentsTest {
         listOf("Sin viento", "Revisá el anemómetro.", "Sin grabar", "Adentro", "11,4 mn", "Distancia", "2 h 30", "est.").forEach {
             compose.onNodeWithText(it, useUnmergedTree = true).assertIsDisplayed()
         }
+    }
+
+    @Test
+    fun `la tabla de viento dice el dia solo si no es todo de hoy, y marca la hora en curso`() {
+        val now = java.time.LocalDate.of(2027, 1, 3).atTime(22, 30).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val hours = listOf(0, 3, 6).map { WindReading(now - 90 * 60_000L + it * 3_600_000L, 12.4, if (it == 0) null else 18.0, if (it == 3) null else 48.0) }
+        var shown by mutableStateOf(hours)
+        compose.setContent { KailuaTheme(night = false) { WindTable(shown, now, current = hours[0]) } }
+        listOf("hoy", "mañana", "21 h", "0 h", "3 h").forEach { compose.onNodeWithText(it, useUnmergedTree = true).assertIsDisplayed() }
+        compose.onAllNodesWithText("12", useUnmergedTree = true).assertCountEquals(3)
+        compose.onAllNodesWithText("18", useUnmergedTree = true).assertCountEquals(2)
+        assertNotEquals(colorOf("21 h"), colorOf("0 h"))
+        shown = hours.take(1)
+        compose.onAllNodesWithText("hoy", useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test

@@ -3,6 +3,8 @@ package app.kailua.core.testing
 import app.kailua.core.domain.BoatRepository
 import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.Connection
+import app.kailua.core.domain.forecast.ForecastRepository
+import app.kailua.core.domain.forecast.ForecastState
 import app.kailua.core.domain.logs.AppLog
 import app.kailua.core.domain.logs.AppLogRepository
 import app.kailua.core.domain.logs.LogFile
@@ -65,6 +67,7 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun setHeadsails(names: List<String>) = settings.update { it.copy(headsails = names) }
     override suspend fun setUsualSails(sails: Sails) = settings.update { it.copy(usualSails = sails) }
     override suspend fun setTideStation(station: TideStation) = settings.update { it.copy(tideStation = station) }
+    override suspend fun setForecastKey(key: String) = settings.update { it.copy(forecastKey = key) }
 }
 
 /** Contesta con lo que le pongan, y cuenta las veces que le piden. */
@@ -88,6 +91,25 @@ class FakeRiverRepository : RiverRepository {
     override suspend fun refresh() {
         refreshes++
         onRefresh()
+    }
+}
+
+/** Shows whatever it is given, and counts how many times it is asked. */
+class FakeForecastRepository : ForecastRepository {
+    override val state = MutableStateFlow(ForecastState())
+
+    @Volatile
+    var loads = 0
+
+    @Volatile
+    var refreshes = 0
+
+    override suspend fun load() {
+        loads++
+    }
+
+    override suspend fun refresh() {
+        refreshes++
     }
 }
 

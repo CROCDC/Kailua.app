@@ -1,7 +1,6 @@
 package app.kailua.feature.river
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,14 +19,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -40,15 +32,17 @@ import app.kailua.core.domain.river.TideOutlook
 import app.kailua.core.domain.river.TideStation
 import app.kailua.core.domain.river.TideTrend
 import app.kailua.core.domain.river.TideTurn
-import app.kailua.core.domain.river.WindReading
 import app.kailua.core.ui.AlertBox
 import app.kailua.core.ui.EstimatedMark
 import app.kailua.core.ui.KailuaIcons
 import app.kailua.core.ui.NumberStyle
 import app.kailua.core.ui.QuietButton
 import app.kailua.core.ui.Segmented
+import app.kailua.core.ui.WindArrow
+import app.kailua.core.ui.WindTable
 import app.kailua.core.ui.decimal
 import app.kailua.core.ui.duration
+import app.kailua.core.ui.ruleAbove
 import kotlin.math.roundToInt
 
 @Composable
@@ -177,52 +171,6 @@ private fun TurnRow(tide: TideOutlook, turn: TideTurn, next: Boolean) {
     }
 }
 
-/** Las horas van en columnas, para compararlas de un vistazo, y cada fila dice qué es. */
-@Composable
-private fun WindTable(forecast: List<WindReading>, nowMs: Long) = Column(Modifier.fillMaxWidth().ruleAbove().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    val colors = MaterialTheme.colorScheme
-    // El día va sobre su primera hora, y solo si alguna no es de hoy: a la noche, «2 h» sola confunde.
-    val days = forecast.map { dayText(it.atMs, nowMs) }
-    if (days.any { it != dayText(nowMs, nowMs) }) {
-        WindRow("", forecast.indices.toList()) {
-            val day = days[it].takeIf { day -> days.indexOf(day) == it }.orEmpty()
-            Text(day, color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
-        }
-    }
-    WindRow("", forecast) { Text(hourText(it.atMs), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall) }
-    WindRow("", forecast) { WindArrow(it, 24.dp) }
-    WindRow("viento", forecast) { Text(it.knots.roundToInt().toString(), style = NumberStyle, fontSize = 30.sp) }
-    WindRow("racha", forecast) { Text(it.gustKnots?.roundToInt()?.toString().orEmpty(), color = colors.onSurfaceVariant, style = NumberStyle, fontSize = 22.sp) }
-}
-
-/** Una fila de la tabla: su nombre, y una celda por hora. */
-@Composable
-private fun <T> WindRow(label: String, hours: List<T>, cell: @Composable (T) -> Unit) = Row(
-    modifier = Modifier.semantics(mergeDescendants = true) {},
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    Text(label, Modifier.width(LABELS), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 1, softWrap = false)
-    hours.forEach { Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { cell(it) } }
-}
-
-/** Hacia dónde sopla, con el norte arriba. Si es variable, una raya tenue que le guarda el lugar. */
-@Composable
-private fun WindArrow(wind: WindReading, size: Dp, modifier: Modifier = Modifier) {
-    val from = wind.fromDeg
-    if (from == null) {
-        Icon(KailuaIcons.Minus, contentDescription = null, modifier.size(size), tint = MaterialTheme.colorScheme.outlineVariant)
-    } else {
-        Icon(KailuaIcons.ArrowDown, contentDescription = null, modifier.size(size).rotate(from.toFloat()), tint = MaterialTheme.colorScheme.onSurface)
-    }
-}
-
-/** La raya que separa lo de ahora de lo que viene, y un renglón del otro. */
-@Composable
-private fun Modifier.ruleAbove(): Modifier {
-    val line = MaterialTheme.colorScheme.outlineVariant
-    return drawBehind { drawLine(line, Offset.Zero, Offset(size.width, 0f), 2.dp.toPx()) }
-}
-
 /** Lo que hay que poder leer, pero no mirando el río. */
 @Composable
 private fun Footer(state: RiverScreenState, onRefresh: () -> Unit, onAddWidget: () -> Unit) {
@@ -253,5 +201,4 @@ private fun Footer(state: RiverScreenState, onRefresh: () -> Unit, onAddWidget: 
 /** Las que entran sin correr la pantalla, y alcanzan para planear hasta mañana. */
 private const val TURNS = 3
 private val ARROW = 48.dp
-private val LABELS = 62.dp
 private const val SHN_WARNINGS = "https://www.hidro.gov.ar/oceanografia/pronostico.asp"

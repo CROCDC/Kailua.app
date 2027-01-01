@@ -1,0 +1,15 @@
+rules_version = '2';
+
+// Whoever has the key reads what is under it; nobody can list the keys. Writing is only for the owner of the project, who
+// does not go through these rules. Never use {document=**} here: it also matches /barcos/{clave}, and would list the keys.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /barcos/{clave}/pronosticos/{pronostico} {
+      allow read: if true;
+
+      match /capturas/{captura} {
+        allow read: if true;
+      }
+    }
+  }
+}

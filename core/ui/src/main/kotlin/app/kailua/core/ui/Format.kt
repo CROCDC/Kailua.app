@@ -2,6 +2,9 @@ package app.kailua.core.ui
 
 import app.kailua.core.domain.normalize360
 import app.kailua.core.nmea.GeoPoint
+import java.time.Instant
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -53,6 +56,21 @@ fun shortDuration(ms: Long): String {
     val minutes = ms.coerceAtLeast(0) / 60_000
     return if (minutes >= 60) "${minutes / 60} h ${"%02d".format(minutes % 60)}" else duration(ms)
 }
+
+/** De qué día es: `hoy`, `mañana` o `01/01`. */
+fun dayText(atMs: Long, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): String {
+    val day = Instant.ofEpochMilli(atMs).atZone(zone).toLocalDate()
+    return when (ChronoUnit.DAYS.between(Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate(), day)) {
+        0L -> TODAY
+        1L -> "mañana"
+        else -> "%02d/%02d".format(day.dayOfMonth, day.monthValue)
+    }
+}
+
+const val TODAY = "hoy"
+
+/** La hora sola, para una columna angosta: `21 h`. */
+fun hourText(atMs: Long, zone: ZoneId = ZoneId.systemDefault()): String = "${Instant.ofEpochMilli(atMs).atZone(zone).hour} h"
 
 fun coordinates(point: GeoPoint): String =
     "${coordinate(point.latitude, 'N', 'S')}  ${coordinate(point.longitude, 'E', 'O')}"

@@ -1,0 +1,206 @@
+{
+ "documents": [
+  {
+   "name": "projects/kailua-pronosticos/databases/(default)/documents/barcos/test0000000000000000/pronosticos/2027-01-03-202701011230",
+   "fields": {
+    "derrota": {
+     "stringValue": "San Isidro → Colonia"
+    },
+    "dia": {
+     "stringValue": "2027-01-03"
+    },
+    "revisado": {
+     "timestampValue": "2027-01-01T15:30:00Z"
+    },
+    "fuentes": {
+     "arrayValue": {
+      "values": [
+       {
+        "mapValue": {
+         "fields": {
+          "nombre": {
+           "stringValue": "Windguru Colonia"
+          },
+          "horas": {
+           "arrayValue": {
+            "values": [
+             {
+              "mapValue": {
+               "fields": {
+                "ms": {
+                 "integerValue": "1798956000000"
+                },
+                "nudos": {
+                 "doubleValue": 12.0
+                },
+                "racha": {
+                 "doubleValue": 18.0
+                },
+                "desde": {
+                 "doubleValue": 48.0
+                }
+               }
+              }
+             },
+             {
+              "mapValue": {
+               "fields": {
+                "ms": {
+                 "integerValue": "1798959600000"
+                },
+                "nudos": {
+                 "doubleValue": 11.0
+                },
+                "racha": {
+                 "doubleValue": 16.0
+                },
+                "desde": {
+                 "doubleValue": 44.0
+                }
+               }
+              }
+             },
+             {
+              "mapValue": {
+               "fields": {
+                "ms": {
+                 "integerValue": "1798963200000"
+                },
+                "nudos": {
+                 "doubleValue": 11.0
+                },
+                "racha": {
+                 "doubleValue": 15.0
+                },
+                "desde": {
+                 "doubleValue": 43.0
+                }
+               }
+              }
+             }
+            ]
+           }
+          }
+         }
+        }
+       },
+       {
+        "mapValue": {
+         "fields": {
+          "nombre": {
+           "stringValue": "Windy ECMWF, mitad del río"
+          },
+          "horas": {
+           "arrayValue": {
+            "values": [
+             {
+              "mapValue": {
+               "fields": {
+                "ms": {
+                 "integerValue": "1798945200000"
+                },
+                "nudos": {
+                 "doubleValue": 15.0
+                },
+                "racha": {
+                 "doubleValue": 27.0
+                },
+                "desde": {
+                 "doubleValue": 80.0
+                }
+               }
+              }
+             },
+             {
+              "mapValue": {
+               "fields": {
+                "ms": {
+                 "integerValue": "1798956000000"
+                },
+                "nudos": {
+                 "doubleValue": 13.0
+                },
+                "racha": {
+                 "doubleValue": 23.0
+                },
+                "desde": {
+                 "doubleValue": 50.0
+                }
+               }
+              }
+             },
+             {
+              "mapValue": {
+               "fields": {
+                "ms": {
+                 "integerValue": "1798966800000"
+                },
+                "nudos": {
+                 "doubleValue": 11.0
+                }
+               }
+              }
+             }
+            ]
+           }
+          }
+         }
+        }
+       }
+      ]
+     }
+    },
+    "notas": {
+     "arrayValue": {
+      "values": [
+       {
+        "mapValue": {
+         "fields": {
+          "titulo": {
+           "stringValue": "Canal Costanero"
+          },
+          "texto": {
+           "stringValue": "09 h: través a babor, G1\n12 h: casi nada, a motor"
+          }
+         }
+        }
+       }
+      ]
+     }
+    },
+    "capturas": {
+     "arrayValue": {
+      "values": [
+       {
+        "mapValue": {
+         "fields": {
+          "id": {
+           "stringValue": "17837f41368d72dc340f"
+          },
+          "titulo": {
+           "stringValue": "Windguru colonia"
+          }
+         }
+        }
+       },
+       {
+        "mapValue": {
+         "fields": {
+          "id": {
+           "stringValue": "723cf729a796dee4b25d"
+          },
+          "titulo": {
+           "stringValue": "Windguru san isidro"
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   "createTime": "2027-01-01T17:11:09.532348Z",
+   "updateTime": "2027-01-01T17:11:09.532348Z"
+  }
+ ]
+}

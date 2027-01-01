@@ -33,6 +33,8 @@ class DataStoreSettingsRepositoryTest {
         repository.setFullBrightness(true)
         repository.setHeadsails(listOf("Génova 3", "Tormentín"))
         assertEquals(Settings("10.0.0.2", 2000, simulator = true, alignmentDeg = -4.0, night = true, fullBrightness = true, headsails = listOf("Génova 3", "Tormentín"), tideStation = TideStation.COLONIA), repository.settings.first())
+        repository.setForecastKey("k7m2q9xw4t0011abcdez")
+        assertEquals("k7m2q9xw4t0011abcdez", repository.settings.first().forecastKey)
         val sails = Sails(Mainsail.FULL, "Tormentín")
         repository.setUsualSails(sails)
         assertEquals(sails, repository.settings.first().usualSails)

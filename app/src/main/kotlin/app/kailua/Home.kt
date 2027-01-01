@@ -53,6 +53,8 @@ import app.kailua.core.ui.failsToRecord
 import app.kailua.core.ui.linkHint
 import app.kailua.core.ui.linkTitle
 import app.kailua.core.ui.onAlert
+import app.kailua.feature.forecasts.ForecastsRoute
+import app.kailua.feature.forecasts.ForecastsSync
 import app.kailua.feature.instruments.InstrumentsRoute
 import app.kailua.feature.logs.AppLogRoute
 import app.kailua.feature.logs.InstrumentLogsRoute
@@ -71,7 +73,7 @@ import app.kailua.feature.update.UpdateHost
  */
 private enum class Destination(val title: String, val icon: ImageVector, val content: @Composable () -> Unit) {
     NAVIGATE("Navegar", KailuaIcons.Sailboat, { InstrumentsRoute { roomy -> TripControlsRoute(roomy) } }),
-    RIVER("Río", KailuaIcons.Waves, { RiverRoute() }),
+    RIVER("Río", KailuaIcons.Waves, { River() }),
     TRIPS("Salidas", KailuaIcons.Route, { TripsRoute() }),
     BOAT("Barco", KailuaIcons.Gauge, { Boat() }),
     SETTINGS("Ajustes", KailuaIcons.Sliders, { SettingsRoute { PanelRoute() } }),
@@ -91,15 +93,18 @@ fun Home(session: BoatSession, night: Boolean, riverRequests: Int = 0, onNight: 
     LaunchedEffect(riverRequests) { if (riverRequests > 0) current = Destination.RIVER }
     // Cada sección queda como se la dejó: volver a Barco no la devuelve a la primera solapa.
     val sections = rememberSaveableStateHolder()
+    // Except that the widget opens the river as it is now, even if the forecasts were left open.
+    val place = if (current == Destination.RIVER) "${current.name} $riverRequests" else current.name
     Column(Modifier.safeDrawingPadding()) {
         SimulatedBanner(session.source)
         UpdateHost()
+        ForecastsSync()
         BoxWithConstraints(Modifier.weight(1f)) {
             val sideways = maxWidth > maxHeight
             val short = maxHeight < 480.dp
             val status: @Composable ColumnScope.(Boolean) -> Unit = { withNight ->
                 StatusStrip(session, short, night.takeIf { withNight }, onNight) { current = Destination.BOAT }
-                Box(Modifier.weight(1f)) { sections.SaveableStateProvider(current.name) { current.content() } }
+                Box(Modifier.weight(1f)) { sections.SaveableStateProvider(place) { current.content() } }
             }
             if (sideways) {
                 Row {
@@ -215,22 +220,40 @@ private fun NavItem(title: String, icon: ImageVector, selected: Boolean, modifie
     }
 }
 
+private enum class RiverTab(val title: String) { NOW("Ahora"), FORECASTS("Pronósticos") }
+
+/** The river as it is now, and what was forecast for a crossing. */
+@Composable
+private fun River() = Column {
+    var tab by rememberSaveable { mutableStateOf(RiverTab.NOW) }
+    SectionTabs(RiverTab.entries, tab, { it.title }) { tab = it }
+    when (tab) {
+        RiverTab.NOW -> RiverRoute()
+        RiverTab.FORECASTS -> ForecastsRoute()
+    }
+}
+
 private enum class BoatTab(val title: String) { EQUIPMENT("Equipos"), LOGS("Registros"), APP("App") }
 
 /** El barco y lo que quedó guardado de él: cómo anda cada equipo, lo que mandaron y lo que le pasó a la app. */
 @Composable
 private fun Boat() = Column {
     var tab by rememberSaveable { mutableStateOf(BoatTab.EQUIPMENT) }
-    Segmented(
-        options = BoatTab.entries,
-        selected = tab,
-        label = { it.title },
-        modifier = Modifier.padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 10.dp).widthIn(max = 420.dp).fillMaxWidth(),
-        height = 50.dp,
-    ) { tab = it }
+    SectionTabs(BoatTab.entries, tab, { it.title }) { tab = it }
     when (tab) {
         BoatTab.EQUIPMENT -> StatusRoute()
         BoatTab.LOGS -> InstrumentLogsRoute()
         BoatTab.APP -> AppLogRoute()
     }
 }
+
+/** What a section that gathers several screens is showing. */
+@Composable
+private fun <T> SectionTabs(tabs: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) = Segmented(
+    options = tabs,
+    selected = selected,
+    label = label,
+    modifier = Modifier.padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 10.dp).widthIn(max = 420.dp).fillMaxWidth(),
+    height = 50.dp,
+    onSelect = onSelect,
+)

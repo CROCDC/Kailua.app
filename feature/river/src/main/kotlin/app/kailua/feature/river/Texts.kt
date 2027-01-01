@@ -6,13 +6,14 @@ import app.kailua.core.domain.river.TideOutlook
 import app.kailua.core.domain.river.TideTrend
 import app.kailua.core.domain.river.TideTurn
 import app.kailua.core.domain.river.WindReading
+import app.kailua.core.ui.TODAY
 import app.kailua.core.ui.bearing
+import app.kailua.core.ui.dayText
 import app.kailua.core.ui.decimal
 import app.kailua.core.ui.duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
 private val HOUR = DateTimeFormatter.ofPattern("HH:mm")
@@ -24,21 +25,6 @@ internal fun clockText(atMs: Long, nowMs: Long, zone: ZoneId = ZoneId.systemDefa
 /** Lo mismo, para seguir una frase: `a las 23:10`, o `mañana 04:30`. */
 internal fun whenText(atMs: Long, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): String =
     clockText(atMs, nowMs, zone).let { if (dayText(atMs, nowMs, zone) == TODAY) "a las $it" else it }
-
-/** De qué día es: `hoy`, `mañana` o `01/01`. */
-internal fun dayText(atMs: Long, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): String {
-    val day = Instant.ofEpochMilli(atMs).atZone(zone).toLocalDate()
-    return when (ChronoUnit.DAYS.between(Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate(), day)) {
-        0L -> TODAY
-        1L -> "mañana"
-        else -> "%02d/%02d".format(day.dayOfMonth, day.monthValue)
-    }
-}
-
-private const val TODAY = "hoy"
-
-/** La hora sola, para una columna angosta: `21 h`. */
-internal fun hourText(atMs: Long, zone: ZoneId = ZoneId.systemDefault()): String = "${Instant.ofEpochMilli(atMs).atZone(zone).hour} h"
 
 /** `Sube 5 cm por hora`. */
 internal fun TideOutlook.trendText(): String = when (trend) {
