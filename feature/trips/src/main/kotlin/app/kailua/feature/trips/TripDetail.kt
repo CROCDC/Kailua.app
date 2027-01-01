@@ -1,6 +1,7 @@
 package app.kailua.feature.trips
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,17 +33,15 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.trips.Engine
-import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.trips.SteadyLeg
 import app.kailua.core.domain.trips.TripAis
 import app.kailua.core.domain.trips.TripAnalysis
-import app.kailua.core.domain.trips.TripEvent
 import app.kailua.core.domain.trips.TripExport
-import app.kailua.core.ui.BigButton
 import app.kailua.core.ui.EstimatedMark
 import app.kailua.core.ui.Figure
 import app.kailua.core.ui.IconButton
@@ -50,13 +49,13 @@ import app.kailua.core.ui.KailuaIcons
 import app.kailua.core.ui.NO_DATA
 import app.kailua.core.ui.NumberStyle
 import app.kailua.core.ui.QuietButton
-import app.kailua.core.ui.SailChoice
 import app.kailua.core.ui.ValueRow
 import app.kailua.core.ui.decimal
 import app.kailua.core.ui.duration
 import app.kailua.core.ui.knots
 import app.kailua.core.ui.shortDuration
 import app.kailua.core.ui.sideAngle
+import app.kailua.core.nmea.GeoPoint
 
 /** @param onClose null si la lista sigue a la vista al lado: no hay adónde volver. */
 @Composable
@@ -64,13 +63,33 @@ internal fun TripDetail(
     trip: OpenTrip,
     message: String?,
     headsails: List<String>,
-    onCorrectSails: (Sails) -> Unit,
+    correcting: Correcting,
     onClose: (() -> Unit)?,
     onExport: (TripExport) -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+) {
+    // Al volver de corregir se sigue en el mismo lugar de la salida.
+    val scroll = rememberScrollState()
+    if (trip.analysis != null && trip.draft != null) {
+        CorrectionEditor(trip.analysis, trip.draft, headsails, correcting, modifier)
+    } else {
+        TripSheet(trip, message, correcting, onClose, onExport, onDelete, scroll, modifier)
+    }
+}
+
+@Composable
+private fun TripSheet(
+    trip: OpenTrip,
+    message: String?,
+    correcting: Correcting,
+    onClose: (() -> Unit)?,
+    onExport: (TripExport) -> Unit,
+    onDelete: () -> Unit,
+    scroll: ScrollState,
+    modifier: Modifier,
 ) = Column(
-    modifier = modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp),
+    modifier = modifier.verticalScroll(scroll).padding(horizontal = 16.dp).padding(bottom = 16.dp),
     verticalArrangement = Arrangement.spacedBy(14.dp),
 ) {
     val analysis = trip.analysis
@@ -88,9 +107,8 @@ internal fun TripDetail(
     if (record.trip.source != DataSource.LIVE) Text("SIMULADA: no cuenta para tu barco.", style = MaterialTheme.typography.titleSmall)
     Track(analysis)
     Summary(analysis)
+    Section("Lo que pasó") { WhatHappened(analysis, trip.undo.isNotEmpty(), correcting) }
     Section("Llevármela") { Exports(message, onExport) }
-    if (record.trip.endedMs != null) Section("Velas") { SailCorrection(record.events, headsails, onCorrectSails) }
-    if (record.events.isNotEmpty()) Section("Lo que pasó") { record.events.forEach { Happened(hour(it.atMs), it.text()) } }
     Section("AIS") { Ais(analysis.ais) }
     Section("Tramos estables") {
         if (analysis.legs.isEmpty()) {
@@ -102,25 +120,6 @@ internal fun TripDetail(
     var asking by remember { mutableStateOf(false) }
     QuietButton("Borrar la salida", icon = KailuaIcons.Trash) { asking = true }
     if (asking) DeleteTripDialog(onDelete, onDismiss = { asking = false })
-}
-
-/** Para la que se navegó sin marcarlas, o con las equivocadas. */
-@Composable
-private fun SailCorrection(events: List<TripEvent>, headsails: List<String>, onCorrect: (Sails) -> Unit) {
-    val marked = events.filterIsInstance<TripEvent.SailsChanged>()
-    var chosen by remember(events) { mutableStateOf<Sails?>(null) }
-    val sails = chosen
-    if (sails == null) {
-        Text(marked.map { it.sails.label }.distinct().joinToString(", después ").ifEmpty { "No se marcó ninguna." })
-        QuietButton("Corregir las velas", icon = KailuaIcons.Pencil) { chosen = marked.lastOrNull()?.sails ?: Sails() }
-        return
-    }
-    SailChoice(sails, headsails) { chosen = it }
-    Text("Quedan para toda la salida" + if (marked.size > 1) ", en lugar de los ${marked.size} cambios marcados." else ".")
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        BigButton("Guardar velas", selected = true, Modifier.weight(1f)) { onCorrect(sails) }
-        QuietButton("Cancelar", Modifier.weight(1f)) { chosen = null }
-    }
 }
 
 @Composable
@@ -192,9 +191,13 @@ private fun Ais(ais: TripAis?) {
     if (ais.sent == 0) Text("No emitió, o el multiplexor no pasa las emisiones propias.")
 }
 
-/** La traza sola, sin carta. Llena, a vela; punteada, con motor o sin velas. Un hueco no se dibuja. */
+/**
+ * La traza sola, sin carta. Llena, a vela; punteada, con motor o sin velas. Un hueco no se dibuja.
+ *
+ * @param boat dónde estaba el barco en el momento que se está eligiendo.
+ */
 @Composable
-private fun Track(analysis: TripAnalysis) {
+internal fun Track(analysis: TripAnalysis, height: Dp = 260.dp, boat: GeoPoint? = null, legend: Boolean = true) {
     val lines = remember(analysis) { analysis.track.toLines() }
     if (lines.isEmpty()) {
         Text("Sin posiciones: no hay traza.")
@@ -204,7 +207,7 @@ private fun Track(analysis: TripAnalysis) {
     Canvas(
         Modifier
             .fillMaxWidth()
-            .height(260.dp)
+            .height(height)
             .background(colors.surfaceContainer, RoundedCornerShape(14.dp))
             .semantics { contentDescription = "Traza, el norte arriba" },
     ) {
@@ -237,8 +240,13 @@ private fun Track(analysis: TripAnalysis) {
             close()
         }
         drawPath(north, colors.onSurface)
+        boat?.let {
+            val at = place(it).plus(margin)
+            drawCircle(colors.surface, 13.dp.toPx(), at)
+            drawCircle(colors.onSurface, 10.dp.toPx(), at)
+        }
     }
-    Text("Llena, a vela. Punteada, con motor. El círculo es donde empezó; el norte, arriba.", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    if (legend) Text("Llena, a vela. Punteada, con motor. El círculo es donde empezó; el norte, arriba.", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 }
 
 private fun Offset.plus(margin: Float) = Offset(x + margin, y + margin)
@@ -250,12 +258,6 @@ private fun Exports(message: String?, onExport: (TripExport) -> Unit) {
         TripExport.entries.forEach { QuietButton(it.label, icon = KailuaIcons.Share) { onExport(it) } }
     }
     message?.let { Text(it) }
-}
-
-private fun TripEvent.text(): String = when (this) {
-    is TripEvent.SailsChanged -> sails.label
-    is TripEvent.EngineChanged -> engine?.let { "${it.label} encendido" } ?: "Motor apagado"
-    is TripEvent.Note -> "«$text»"
 }
 
 private fun SteadyLeg.text() =

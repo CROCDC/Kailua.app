@@ -56,7 +56,7 @@ detalle y por qué Android la cerró la vez anterior. Se ve y se comparte en **B
 error que se atrapa y no se muestra en pantalla se anota ahí.
 
 Una salida guarda en Room, cada segundo, lo que midieron los equipos, y con su hora lo que se marcó:
-velas, motor (el interno o el fuera de borda) y notas. Solo a vela, sin ningún motor, cuenta para lo que
+velas, motor (el interno o el fuera de borda, y a ojo su potencia) y notas. Solo a vela, sin ningún motor, cuenta para lo que
 rinde el barco. El viento real, las distancias y los tramos estables se calculan siempre de ahí,
 así que corregir un cálculo corrige también las salidas viejas. Un rato sin datos queda como hueco: no
 se inventa. Las del simulador se marcan y no cuentan.
@@ -66,8 +66,13 @@ terminar. De una conocida, la salida empieza sola al alejarse más de media mill
 desde que se soltó; termina sola a los diez minutos de volver y quedarse quieto. De un lugar que no
 conoce, pregunta. No hay ninguna posición escrita en el código.
 
-Cada salida empieza con las velas de siempre, elegidas en Ajustes, y se cambian navegando con un toque. Si se
-marcaron mal, se corrigen después desde el detalle.
+Cada salida empieza con las velas de siempre, elegidas en Ajustes, y se cambian navegando con un toque.
+
+Lo que se marcó mal o no se marcó se corrige después, desde el detalle: la salida se ve como una lista de cambios de
+velas y de motor (`TripStage`), cada uno se toca para corregir qué fue y a qué hora, y los que faltan se agregan
+eligiendo el momento sobre la velocidad. Una corrección (`TripCorrection`) solo cambia los toques, nunca lo que
+midieron los equipos, y vale hasta el próximo cambio de lo mismo: las velas olvidadas al salir quedan izadas aunque
+después se haya prendido y apagado el motor. Se guarda junto con el resumen rehecho, y se puede deshacer.
 
 El aviso fijo del servicio (`BoatNotification`) muestra los datos del barco con cualquier app y con la
 pantalla bloqueada. Un dato vencido tampoco se muestra ahí. No usa recursos de la app: lo dibuja Android en otro

@@ -56,15 +56,20 @@ internal fun Sample.toRow(tripId: Long) = SampleRow(
 
 internal fun EventRow.toEvent(): TripEvent = when (kind) {
     SAILS -> TripEvent.SailsChanged(atMs, Sails(Mainsail.valueOf(mainsail!!), headsail))
-    ENGINE -> TripEvent.EngineChanged(atMs, Engine.INBOARD.takeIf { engineOn!! })
-    OUTBOARD -> TripEvent.EngineChanged(atMs, Engine.OUTBOARD)
+    ENGINE -> TripEvent.EngineChanged(atMs, Engine.INBOARD.takeIf { engineOn!! }, text?.toIntOrNull())
+    OUTBOARD -> TripEvent.EngineChanged(atMs, Engine.OUTBOARD, text?.toIntOrNull())
     else -> TripEvent.Note(atMs, text.orEmpty())
 }
 
 internal fun TripEvent.toRow(tripId: Long): EventRow = when (this) {
     is TripEvent.SailsChanged ->
         EventRow(tripId = tripId, atMs = atMs, kind = SAILS, mainsail = sails.mainsail.name, headsail = sails.headsail)
-    is TripEvent.EngineChanged ->
-        EventRow(tripId = tripId, atMs = atMs, kind = if (engine == Engine.OUTBOARD) OUTBOARD else ENGINE, engineOn = engine != null)
+    is TripEvent.EngineChanged -> EventRow(
+        tripId = tripId,
+        atMs = atMs,
+        kind = if (engine == Engine.OUTBOARD) OUTBOARD else ENGINE,
+        engineOn = engine != null,
+        text = powerPercent?.toString(),
+    )
     is TripEvent.Note -> EventRow(tripId = tripId, atMs = atMs, kind = NOTE, text = text)
 }
