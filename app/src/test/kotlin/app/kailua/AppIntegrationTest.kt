@@ -503,11 +503,15 @@ class AppIntegrationTest {
         assertEquals(0L, runBlocking { trips.finished.first() }.single().sailingMs)
 
         // Lo que se lleva es lo corregido, en un archivo entero.
-        compose.onNodeWithText("Todo en un PDF").performScrollTo().performClick()
+        compose.onAllNodesWithText("PDF")[1].performScrollTo().performClick() // el del detalle, al lado de la lista
         waitForText("Guardado en Descargas: salida-")
         val pdf = File(app.cacheDir, "salidas").listFiles()!!.single().also { assertEquals("pdf", it.extension) }.readText(Charsets.ISO_8859_1)
         assertTrue(pdf.startsWith("%PDF-") && pdf.endsWith("%%EOF\n"))
         listOf("fuera de borda 50 %", "G\\351nova 1").forEach { assertTrue("falta $it", "($it)" in pdf) }
+        compose.onNodeWithText("Para una IA").performScrollTo().performClick()
+        waitForText(".txt")
+        val text = File(app.cacheDir, "salidas").listFiles()!!.single { it.extension == "txt" }.readText()
+        assertTrue(text, ",Génova 1,fuera de borda,50," in text)
 
         compose.onNodeWithText("Deshacer lo último").performScrollTo().performClick()
         waitFor("lo de antes") { runBlocking { trips.load(corrected.trip.id) }!!.events.rig.isSailing }

@@ -5,7 +5,6 @@ import androidx.compose.ui.geometry.Rect
 import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.trips.TripAnalysis
 import app.kailua.core.domain.trips.TripEvent
-import app.kailua.core.domain.trips.TripReport
 import app.kailua.core.domain.trips.TripStage
 import app.kailua.core.ui.NO_DATA
 import app.kailua.core.ui.bearing
@@ -21,17 +20,11 @@ import app.kailua.feature.trips.hoursText
 import app.kailua.feature.trips.shortDay
 import app.kailua.feature.trips.title
 import app.kailua.feature.trips.windText
-import java.io.OutputStream
-import javax.inject.Inject
 
 /**
- * La salida entera en un PDF. En la primera hoja, todo dibujado: la traza, y con las mismas horas la velocidad, el
+ * La salida entera, para mirarla. En la primera hoja, todo dibujado: la traza, y con las mismas horas la velocidad, el
  * viento, las velas y el motor. Después, lo mismo escrito: cada cambio, las notas, y los instrumentos cada tanto.
  */
-internal class TripPdf @Inject constructor() : TripReport {
-    override fun write(analysis: TripAnalysis, out: OutputStream) = analysis.toPdf().write(out)
-}
-
 internal fun TripAnalysis.toPdf(): Pdf {
     val trip = record.trip
     val days = Days(shortDay(trip.startedMs) != shortDay(endMs))

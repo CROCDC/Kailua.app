@@ -83,8 +83,8 @@ class TripRecordingTest {
     }
     private val log = FakeAppLog()
 
-    /** El dibujo lo hace la pantalla de las salidas: acá alcanza con que llegue entero. */
-    private val report = TripReport { analysis, out -> out.write("${analysis.track.size} muestras\n${analysis.stages.last().rig.label}\n".toByteArray()) }
+    /** Qué dice lo arma `feature:trips`: acá alcanza con que llegue entero. */
+    private val report = TripReport { analysis, format, out -> out.write("$format, ${analysis.track.size} muestras\n${analysis.stages.last().rig.label}\n".toByteArray()) }
     private var wallJumpMs = 0L
 
     @Before
@@ -203,14 +203,6 @@ class TripRecordingTest {
         trips.finish()
         trips.correct(1, TripCorrection.Change(START.toEpochMilli(), sails = Sails(Mainsail.FULL)))
         assertEquals(marked, trips.load(1)!!.events.filterIsInstance<TripEvent.EngineChanged>().map { EngineUse(it.engine, it.powerPercent) })
-
-        val (_, gpx) = trips.exported(TripExport.GPX)
-        listOf("Fuera de borda encendido", "Motor apagado", "Motor al 50 %", "Fuera de borda al 100 %").forEach { mark -> assertTrue(mark, gpx.any { mark in it }) }
-        val (_, rows) = trips.exported(TripExport.SAMPLES)
-        val column = rows[0].split(',').indexOf("motor")
-        assertEquals(setOf("fuera de borda", "no", "si"), rows.drop(1).map { it.split(',')[column] }.filter { it.isNotEmpty() }.toSet())
-        val power = rows[0].split(',').indexOf("motor_potencia_por_ciento")
-        assertEquals(setOf("si" to "50", "fuera de borda" to "100"), rows.drop(1).map { it.split(',') }.filter { it[power].isNotEmpty() }.map { it[column] to it[power] }.toSet())
     }
 
     @Test
@@ -460,13 +452,6 @@ class TripRecordingTest {
         assertEquals("la de antes de empezar no cuenta", 4, samples.count { it.aisSent != null })
         assertTrue(samples.first { it.aisSent != null }.aisSent!!.latitude != 0.0)
         assertEquals(1, samples.last().aisHeard)
-
-        val (_, gpx) = trips.exported(TripExport.GPX)
-        assertEquals(4, gpx.count { "<k:ais_emitio>si</k:ais_emitio>" in it })
-        val (_, rows) = trips.exported(TripExport.SAMPLES)
-        assertEquals(rows[0].split(',').size, rows[1].split(',').size)
-        val longitude = rows[0].split(',').indexOf("ais_emitio_longitud")
-        assertEquals(4, rows.drop(1).count { it.split(',')[longitude].isNotEmpty() })
     }
 
     @Test
@@ -492,43 +477,18 @@ class TripRecordingTest {
     }
 
     @Test
-    fun `se lleva la traza, las muestras y los tramos`() = runTest {
+    fun `cada formato llega entero, con su nombre`() = runTest {
         val trips = Process(this).trips
         trips.start()
-        trips.setSails(Sails(Mainsail.FULL, "Génova \"liviana\", 1"))
-        trips.setEngine(null)
-        trips.addNote("delfines <3 & sol")
-        sail(200)
-        loseBoat(60)
-        sail(60)
+        trips.setSails(Sails(Mainsail.FULL, "Génova 1"))
+        sail(20)
         trips.finish()
-
-        val (gpxName, gpx) = trips.exported(TripExport.GPX)
-        assertTrue(gpxName, gpxName.matches(Regex("salida-2026-.*\\.gpx")))
-        val xml = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
-            .parse(gpx.joinToString("\n").byteInputStream())
-        assertEquals("el hueco parte la traza", 2, xml.getElementsByTagName("trkseg").length)
-        assertEquals(trips.load(1)!!.samples.size, xml.getElementsByTagName("trkpt").length)
-        val point = xml.getElementsByTagName("trkpt").item(100)
-        assertEquals("extensions va al final", "extensions", point.lastChild.nodeName)
-        assertTrue(gpx.toString(), "<tp:speed>3.09</tp:speed><tp:course>90.0</tp:course>" in gpx.toString())
-        assertTrue("<k:aws_kn>11.7</k:aws_kn><k:awa_crudo_grados>40</k:awa_crudo_grados><k:tws_est_kn>" in gpx.toString())
-        val names = xml.getElementsByTagName("wpt").let { n -> (0 until n.length).map { n.item(it).lastChild.textContent } }
-        assertEquals(listOf("Mayor y Génova \"liviana\", 1", "Motor apagado", "delfines <3 & sol"), names)
-
-        val (_, samples) = trips.exported(TripExport.SAMPLES)
-        assertEquals(trips.load(1)!!.samples.size + 1, samples.size)
-        assertTrue(samples[2], samples[2].endsWith("\"Mayor y Génova \"\"liviana\"\", 1\",no,,,,"))
-        assertTrue(samples[2], samples[2].contains(",-34.675000,-57.920000,6.0,90.0,40,11.7,"))
-
-        val (reportName, drawn) = trips.exported(TripExport.REPORT)
-        assertTrue(reportName, reportName.matches(Regex("salida-2026-.*\\.pdf")))
-        assertEquals(listOf("${samples.size - 1} muestras", "Mayor y Génova \"liviana\", 1"), drawn)
-
-        val (polarName, polar) = trips.exported(TripExport.POLAR)
-        assertTrue(polarName, polarName.startsWith("tramos-"))
-        assertEquals("encabezado y un tramo", 2, polar.size)
-        assertTrue(polar[1], polar[1].contains(",6.00,"))
+        val samples = trips.load(1)!!.samples.size
+        for (format in TripExport.entries) {
+            val (name, lines) = trips.exported(format)
+            assertTrue(name, name.matches(Regex("salida-2026-12-26_\\d\\d-00\\.${format.extension}")))
+            assertEquals(listOf("$format, $samples muestras", "Mayor y Génova 1 + motor"), lines)
+        }
     }
 
     @Test
@@ -536,14 +496,12 @@ class TripRecordingTest {
         val trips = Process(this).trips
         boat.session.value = BoatSession(source = DataSource.SIMULATOR)
         trips.start()
-        trips.addNote("nada")
         trips.finish()
-        val (name, gpx) = trips.exported(TripExport.GPX)
-        assertTrue(name, name.endsWith("-SIMULADO.gpx"))
-        assertTrue(gpx.joinToString("").contains("Kailua SIMULADO"))
-        assertEquals(1, trips.exported(TripExport.SAMPLES).second.size)
+        val (name, lines) = trips.exported(TripExport.PDF)
+        assertTrue(name, name.endsWith("-SIMULADO.pdf"))
+        assertEquals("PDF, 0 muestras", lines.first())
         var missing: Throwable? = null
-        try { trips.export(99, TripExport.GPX) } catch (e: FileNotFoundException) { missing = e }
+        try { trips.export(99, TripExport.PDF) } catch (e: FileNotFoundException) { missing = e }
         assertTrue(missing is FileNotFoundException)
     }
 

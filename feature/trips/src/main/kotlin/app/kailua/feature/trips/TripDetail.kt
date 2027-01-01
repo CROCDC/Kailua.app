@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -236,16 +234,16 @@ internal fun Track(analysis: TripAnalysis, height: Dp = 260.dp, boat: GeoPoint? 
 
 private fun Offset.plus(margin: Float) = Offset(x + margin, y + margin)
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Exports(message: String?, onExport: (TripExport) -> Unit) {
-    BigButton(TripExport.REPORT.label, selected = false, Modifier.fillMaxWidth(), KailuaIcons.Share) { onExport(TripExport.REPORT) }
-    Text("La traza, la velocidad, el viento, las velas y el motor, en un solo archivo.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-    message?.let { Text(it) }
-    Text("Los datos sueltos, para otros programas:")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        (TripExport.entries - TripExport.REPORT).forEach { QuietButton(it.label) { onExport(it) } }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TripExport.entries.forEach { BigButton(it.label, selected = false, Modifier.weight(1f), KailuaIcons.Share) { onExport(it) } }
     }
+    message?.let { Text(it) }
+    Text(
+        "Los dos llevan la traza, la velocidad, el viento, las velas y el motor. El PDF es para mirarla; el otro, el mismo dato en texto simple.",
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 private fun SteadyLeg.text() =

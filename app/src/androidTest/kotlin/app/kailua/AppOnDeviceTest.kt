@@ -15,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
@@ -69,9 +70,9 @@ class AppOnDeviceTest {
         try { it.text } catch (_: StaleObjectException) { null }
     }
 
-    private fun scrollTo(text: String): UiObject2 {
+    private fun scrollTo(text: String, selector: BySelector = By.textContains(text)): UiObject2 {
         repeat(5) {
-            device.wait(Until.findObject(By.textContains(text)), 2_000)?.let { return it }
+            device.wait(Until.findObject(selector), 2_000)?.let { return it }
             device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 0.8f)
         }
         return find(text)
@@ -180,15 +181,15 @@ class AppOnDeviceTest {
         find("Empezar salida")
         scrollTo("SIMULADA").click() // toda la tarjeta abre la salida
         find("no cuenta para tu barco") // el detalle; lo demás queda más abajo
-        exportTrip("Todo en un PDF")
+        exportTrip("PDF")
         val pdf = scrollTo("Guardado en Descargas").text.substringAfter(": ")
         assertTrue(pdf, pdf.endsWith("-SIMULADO.pdf"))
         assertIsDrawn(pdf)
-        exportTrip("Traza GPX")
-        val name = pdf.removeSuffix("pdf") + "gpx" // su cartel puede haber quedado más arriba
-        val gpx = readFromDownloads(name)
-        assertTrue(gpx, "<trkpt " in gpx && gpx.trimEnd().endsWith("</gpx>"))
-        for (file in listOf(pdf, name)) {
+        exportTrip("Para una IA")
+        val txt = pdf.removeSuffix("pdf") + "txt"
+        val text = readFromDownloads(txt)
+        assertTrue(text, "es SIMULADA" in text && "## Registro, cada 10 s" in text)
+        for (file in listOf(pdf, txt)) {
             app.contentResolver.delete(MediaStore.Downloads.EXTERNAL_CONTENT_URI, "${MediaColumns.DISPLAY_NAME} = ?", arrayOf(file))
         }
         scrollTo("Borrar la salida").click()
@@ -200,7 +201,7 @@ class AppOnDeviceTest {
 
     /** Cuando ofrece compartirlo ya está en Descargas. */
     private fun exportTrip(button: String) {
-        scrollTo(button).click()
+        scrollTo(button, By.text(button)).click() // entero: la explicación de abajo también dice PDF
         checkNotNull(device.wait(Until.findObject(By.pkg(Pattern.compile("android|.*intentresolver"))), 15_000)) { "No ofrece compartir" }
         device.pressBack()
     }

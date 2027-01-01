@@ -6,6 +6,7 @@ import app.kailua.core.domain.trips.Mainsail
 import app.kailua.core.domain.trips.Sails
 import app.kailua.core.domain.trips.TripAnalysis
 import app.kailua.core.domain.trips.TripEvent
+import app.kailua.core.domain.trips.TripExport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -18,7 +19,7 @@ class TripPdfTest {
 
     /** Lo lee y comprueba lo que vale siempre: nada afuera de la hoja, ni un texto encima de otro. */
     private fun pages(analysis: TripAnalysis): List<ReadPage> {
-        val pages = readPdf(ByteArrayOutputStream().also { TripPdf().write(analysis, it) }.toByteArray())
+        val pages = readPdf(ByteArrayOutputStream().also { TripReportWriter().write(analysis, TripExport.PDF, it) }.toByteArray())
         pages.forEachIndexed { index, page ->
             page.drawn.forEach { assertTrue("se sale: $it", it.x in 30f..565f && it.y in 20f..830f) }
             val texts = page.texts.filter { it.text.isNotBlank() }

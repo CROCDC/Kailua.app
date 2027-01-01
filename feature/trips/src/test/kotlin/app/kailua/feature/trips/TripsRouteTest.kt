@@ -113,7 +113,8 @@ class TripsRouteTest {
     /** Diez minutos a motor, cinco a vela, un hueco, y cinco más a vela. */
     private fun record(id: Long = 7): TripRecord {
         val sails = Sails(Mainsail.FULL, "Génova 1")
-        val startMs = nowMs - 7_200_000
+        // Siempre en el segundo 30: el momento se elige por minuto, y según el segundo de ahora el borde caía en otro.
+        val startMs = (nowMs - 7_200_000).wholeMinute() + 30_000
         fun sample(second: Int) = Sample(
             startMs + second * 1000L, GeoPoint(-34.675 + second * 0.00001, -57.92), 5.0, 0.0, 40.0, 14.0,
         )
@@ -351,21 +352,21 @@ class TripsRouteTest {
         compose.onNodeWithText("«delfines»", substring = true).assertExists()
         assertEquals(2, compose.onAllNodesWithText("a 58° estribor", substring = true).fetchSemanticsNodes().size)
 
-        tap("Todo en un PDF")
+        tap("PDF")
         compose.waitForIdle()
         @Suppress("DEPRECATION")
         val send = shadowOf(compose.activity).nextStartedActivity.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
         assertEquals("application/pdf", send.type)
         @Suppress("DEPRECATION")
-        assertEquals("content://salidas/7.REPORT", send.getParcelableExtra<Uri>(Intent.EXTRA_STREAM).toString())
-        waitForText("Guardado en Descargas: 7.REPORT")
-        tap("Traza GPX")
-        waitForText("Guardado en Descargas: 7.GPX")
+        assertEquals("content://salidas/7.PDF", send.getParcelableExtra<Uri>(Intent.EXTRA_STREAM).toString())
+        waitForText("Guardado en Descargas: 7.PDF")
+        tap("Para una IA")
+        waitForText("Guardado en Descargas: 7.TEXT")
         trips.fails = true
-        tap("Tramos CSV")
+        tap("PDF")
         waitForText("No se pudo armar el archivo")
         trips.fails = false
-        tap("Muestras CSV")
+        tap("Para una IA")
         compose.waitForIdle()
         compose.onAllNodesWithText("No se pudo", substring = true).assertCountEquals(0)
 
@@ -417,7 +418,7 @@ class TripsRouteTest {
         start()
         waitForText("Distancia")
         compose.onAllNodesWithText("PDF")[1].performClick()
-        waitForText("Guardado en Descargas: 8.REPORT")
+        waitForText("Guardado en Descargas: 8.PDF")
         assertEquals(Intent.ACTION_CHOOSER, shadowOf(compose.activity).nextStartedActivity.action)
         assertNull("una sola vez", shadowOf(compose.activity).nextStartedActivity)
         compose.onAllNodesWithText("Borrar")[0].performClick()
@@ -450,7 +451,7 @@ class TripsRouteTest {
         compose.onNodeWithText("Hace 2 min que no llegan datos", substring = true).assertIsDisplayed()
         compose.onAllNodesWithText("Empezar salida").assertCountEquals(0)
         tap("PDF")
-        waitForText("Guardado en Descargas: 1.REPORT")
+        waitForText("Guardado en Descargas: 1.PDF")
         open()
         waitForText("Lo que pasó")
         compose.onNode(hasText("Duración") and hasText("25 min")).assertExists()
