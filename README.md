@@ -206,5 +206,9 @@ entero y lo instala sola. Desde Android 12 no pregunta nada; antes, Android pide
 Conectada al barco espera, porque instalar la reinicia. Las demás ramas solo dejan el APK como
 artefacto del workflow.
 
+Cuál es la última lo lee de `ultima.json`, un archivo publicado al lado de los APK. Si no está, se lo pregunta a la API
+de GitHub, que sola no alcanza: contesta 60 veces por hora a cada dirección de internet, y en datos móviles esa
+dirección la comparte mucha gente. Al pasarse da `HTTP 403`, y la app no se enteraba de la versión nueva.
+
 `app/kailua.keystore` está en el repo para que toda máquina firme igual y se pueda instalar una
 versión sobre otra. La firma, entonces, no prueba quién hizo el APK: bajarlo solo de acá.

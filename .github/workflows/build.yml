@@ -138,7 +138,10 @@ jobs:
         run: yes | "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
       - run: ./gradlew :app:assembleRelease -PgitSha=${{ github.sha }} -PversionCode=${{ github.run_number }}
       - name: Que busque las actualizaciones donde se publican
-        run: unzip -p app/build/outputs/apk/release/app-release.apk 'classes*.dex' | grep -q api.github.com/repos/CROCDC/Kailua.app/releases/tags/ultima
+        run: |
+          for address in github.com/CROCDC/Kailua.app/releases/download/ultima/ultima.json api.github.com/repos/CROCDC/Kailua.app/releases/tags/ultima; do
+            unzip -p app/build/outputs/apk/release/app-release.apk 'classes*.dex' | grep -q "https://$address"
+          done
       - run: mv app/build/outputs/apk/release/app-release.apk "$APK"
       - uses: actions/upload-artifact@v4
         with:
@@ -160,3 +163,9 @@ jobs:
           gh release view ultima --json assets -q '.assets[].name' |
             sed -nE 's/^kailua-([0-9]+)\.apk$/\1/p' | sort -n | head -n -3 |
             while read -r build; do gh release delete-asset ultima "kailua-$build.apk" --yes; done
+          # Lo que la app lee para saber cuál es la última. Después, leerlo como ella: sin cuenta y con la huella del APK.
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/ultima" \
+            --jq '{assets: [.assets[] | select(.name | endswith(".apk")) | {name, browser_download_url, digest}]}' > ultima.json
+          gh release upload ultima ultima.json --clobber
+          curl -fsSL --retry 5 --retry-all-errors "https://github.com/$GITHUB_REPOSITORY/releases/download/ultima/ultima.json" |
+            jq -e --arg apk "$APK" '.assets[] | select(.name == $apk) | .digest | startswith("sha256:")'

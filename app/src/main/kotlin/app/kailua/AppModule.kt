@@ -3,7 +3,7 @@ package app.kailua
 import android.content.Context
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
-import app.kailua.core.data.update.ReleaseApi
+import app.kailua.core.data.update.ReleaseAddresses
 import app.kailua.core.domain.Connection
 import app.kailua.core.domain.update.AppVisibility
 import app.kailua.core.domain.update.InstalledVersion
@@ -36,5 +36,5 @@ object AppModule {
 
     /** La publicación `ultima`, que mueve el workflow de GitHub con cada build de `main`. */
     @Provides
-    fun releaseApi() = ReleaseApi(BuildConfig.RELEASE_API)
+    fun releaseAddresses() = ReleaseAddresses(BuildConfig.RELEASE_ADDRESSES.toList())
 }
