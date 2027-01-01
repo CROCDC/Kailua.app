@@ -18,7 +18,7 @@ android {
         // red local, que es donde está el gateway.
         targetSdk = 36
         versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 1
-        versionName = "0.15"
+        versionName = "0.15.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GIT_SHA", "\"${providers.gradleProperty("gitSha").orNull?.take(7) ?: "local"}\"")
     }
@@ -34,14 +34,20 @@ android {
     // Con -PreleaseApi las pruebas de CI actualizan contra un GitHub falso, por http. La de
     // desarrollo no se actualiza: la publicada le pasaría por encima.
     val fakeApi = providers.gradleProperty("releaseApi").orNull
-    val github = "https://api.github.com/repos/CROCDC/Kailua.app/releases/tags/ultima"
+    // Primero el archivo: la API contesta 60 veces por hora a cada dirección de internet, y en datos
+    // móviles esa dirección la comparte mucha gente.
+    val github = listOf(
+        "https://github.com/CROCDC/Kailua.app/releases/download/ultima/ultima.json",
+        "https://api.github.com/repos/CROCDC/Kailua.app/releases/tags/ultima",
+    )
+    fun addresses(all: List<String>) = all.joinToString(prefix = "{", postfix = "}") { "\"$it\"" }
     buildTypes.getByName("release") {
         signingConfig = shared
-        buildConfigField("String", "RELEASE_API", "\"${fakeApi ?: github}\"")
+        buildConfigField("String[]", "RELEASE_ADDRESSES", addresses(fakeApi?.let(::listOf) ?: github))
         manifestPlaceholders["cleartext"] = (fakeApi != null).toString()
     }
     buildTypes.getByName("debug") {
-        buildConfigField("String", "RELEASE_API", "\"\"")
+        buildConfigField("String[]", "RELEASE_ADDRESSES", addresses(emptyList()))
         manifestPlaceholders["cleartext"] = "false"
     }
 

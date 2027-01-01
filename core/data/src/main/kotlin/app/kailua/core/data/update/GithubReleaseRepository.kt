@@ -12,28 +12,28 @@ import java.net.HttpURLConnection
 import java.net.URL
 import javax.inject.Inject
 
-/** La dirección de la API de GitHub que describe la última publicación. La pone el módulo `app`. */
-data class ReleaseApi(val address: String)
+/** Dónde está descripta la última publicación, en orden: si una no contesta, la siguiente. Las pone el módulo `app`. */
+data class ReleaseAddresses(val all: List<String>)
 
 /** Las versiones publicadas en GitHub. */
 internal class GithubReleaseRepository @Inject constructor(
-    private val api: ReleaseApi,
+    private val addresses: ReleaseAddresses,
     private val log: AppLog,
 ) : ReleaseRepository {
 
     override suspend fun latest(): Release? = withContext(Dispatchers.IO) {
-        try {
-            newestApk(download(api.address))
-        } catch (e: IOException) {
-            unknown(e) // sin internet, que a bordo es lo normal
-        } catch (e: JSONException) {
-            unknown(e)
+        val causes = mutableListOf<Exception>()
+        for (address in addresses.all) {
+            try {
+                newestApk(download(address))?.let { return@withContext it }
+            } catch (e: IOException) {
+                causes += e // sin internet, que a bordo es lo normal
+            } catch (e: JSONException) {
+                causes += e
+            }
         }
-    }
-
-    private fun unknown(cause: Exception): Release? {
-        log.event("No se pudo buscar una versión nueva: $cause")
-        return null
+        if (causes.isNotEmpty()) log.event("No se pudo buscar una versión nueva: ${causes.joinToString("; ")}")
+        null
     }
 
     private fun download(address: String): String {
@@ -41,8 +41,7 @@ internal class GithubReleaseRepository @Inject constructor(
         try {
             connection.connectTimeout = TIMEOUT_MS
             connection.readTimeout = TIMEOUT_MS
-            connection.setRequestProperty("Accept", "application/vnd.github+json")
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${connection.responseCode}")
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${connection.responseCode} de ${connection.url.host}")
             return connection.inputStream.bufferedReader().use { it.readText() }
         } finally {
             connection.disconnect()
