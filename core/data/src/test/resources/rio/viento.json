@@ -1,0 +1,282 @@
+[
+ {
+  "icaoId": "SADF",
+  "receiptTime": "2026-12-30T16:04:04.747Z",
+  "obsTime": 1798646400,
+  "reportTime": "2026-12-30T16:00:00.000Z",
+  "temp": 21,
+  "dewp": 10,
+  "wdir": 190,
+  "wspd": 17,
+  "visib": "6+",
+  "altim": 1009,
+  "qcField": 0,
+  "metarType": "METAR",
+  "rawOb": "METAR SADF 301600Z 19017KT 150V220 9999 SCT031 BKN044 21/10 Q1009",
+  "lat": -34.457,
+  "lon": -58.593,
+  "elev": 4,
+  "name": "San Fernando Intl, B, AR",
+  "cover": "BKN",
+  "clouds": [
+   {
+    "cover": "SCT",
+    "base": 3100
+   },
+   {
+    "cover": "BKN",
+    "base": 4400
+   }
+  ],
+  "fltCat": "VFR"
+ },
+ {
+  "icaoId": "SABE",
+  "receiptTime": "2026-12-30T16:04:04.688Z",
+  "obsTime": 1798646400,
+  "reportTime": "2026-12-30T16:00:00.000Z",
+  "temp": 20,
+  "dewp": 8,
+  "wdir": 160,
+  "wspd": 13,
+  "wgst": 31,
+  "visib": "6+",
+  "altim": 1009,
+  "qcField": 16,
+  "metarType": "SPECI",
+  "rawOb": "SPECI SABE 301600Z 16013G31KT 120V230 9999 OVC027 20/08 Q1009 NOSIG",
+  "lat": -34.559,
+  "lon": -58.416,
+  "elev": 3,
+  "name": "Buenos Aires/Newbery Arpt, C, AR",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 2700
+   }
+  ],
+  "fltCat": "MVFR"
+ },
+ {
+  "icaoId": "SULS",
+  "receiptTime": "2026-12-30T15:58:48.101Z",
+  "obsTime": 1798646400,
+  "reportTime": "2026-12-30T16:00:00.000Z",
+  "temp": 21,
+  "dewp": 21,
+  "wdir": "VRB",
+  "wspd": 4,
+  "visib": "6+",
+  "altim": 1004,
+  "qcField": 0,
+  "metarType": "METAR",
+  "rawOb": "METAR SULS 301600Z VRB04KT 9999 SCT005 BKN010 OVC100 21/21 Q1004",
+  "lat": -34.855,
+  "lon": -55.094,
+  "elev": 22,
+  "name": "Maldonado Intl, MA, UY",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "SCT",
+    "base": 500
+   },
+   {
+    "cover": "BKN",
+    "base": 1000
+   },
+   {
+    "cover": "OVC",
+    "base": 10000
+   }
+  ],
+  "fltCat": "MVFR"
+ },
+ {
+  "icaoId": "SADF",
+  "receiptTime": "2026-12-30T15:54:06.257Z",
+  "obsTime": 1798645980,
+  "reportTime": "2026-12-30T15:53:00.000Z",
+  "temp": 21,
+  "dewp": 10,
+  "wdir": 190,
+  "wspd": 17,
+  "visib": "6+",
+  "altim": 1009,
+  "qcField": 0,
+  "metarType": "SPECI",
+  "rawOb": "SPECI SADF 301553Z 19017KT 150V220 9999 SCT031 BKN044 21/10 Q1009",
+  "lat": -34.457,
+  "lon": -58.593,
+  "elev": 4,
+  "name": "San Fernando Intl, B, AR",
+  "cover": "BKN",
+  "clouds": [
+   {
+    "cover": "SCT",
+    "base": 3100
+   },
+   {
+    "cover": "BKN",
+    "base": 4400
+   }
+  ],
+  "fltCat": "VFR"
+ },
+ {
+  "icaoId": "SABE",
+  "receiptTime": "2026-12-30T15:19:05.240Z",
+  "obsTime": 1798643880,
+  "reportTime": "2026-12-30T15:18:00.000Z",
+  "temp": 19,
+  "dewp": 11,
+  "wdir": 160,
+  "wspd": 14,
+  "wgst": 26,
+  "visib": "6+",
+  "altim": 1010,
+  "qcField": 16,
+  "metarType": "SPECI",
+  "rawOb": "SPECI SABE 301518Z 16014G26KT 130V210 9999 OVC025 19/11 Q1010 NOSIG",
+  "lat": -34.559,
+  "lon": -58.416,
+  "elev": 3,
+  "name": "Buenos Aires/Newbery Arpt, C, AR",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 2500
+   }
+  ],
+  "fltCat": "MVFR"
+ },
+ {
+  "icaoId": "SADF",
+  "receiptTime": "2026-12-30T15:13:06.732Z",
+  "obsTime": 1798643520,
+  "reportTime": "2026-12-30T15:12:00.000Z",
+  "temp": 20,
+  "dewp": 12,
+  "wdir": 190,
+  "wspd": 15,
+  "wgst": 28,
+  "visib": "6+",
+  "altim": 1009,
+  "qcField": 0,
+  "metarType": "SPECI",
+  "rawOb": "SPECI SADF 301512Z 19015G28KT 160V220 9999 SCT021 OVC044 20/12 Q1009",
+  "lat": -34.457,
+  "lon": -58.593,
+  "elev": 4,
+  "name": "San Fernando Intl, B, AR",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "SCT",
+    "base": 2100
+   },
+   {
+    "cover": "OVC",
+    "base": 4400
+   }
+  ],
+  "fltCat": "VFR"
+ },
+ {
+  "icaoId": "SULS",
+  "receiptTime": "2026-12-30T14:58:43.279Z",
+  "obsTime": 1798642800,
+  "reportTime": "2026-12-30T15:00:00.000Z",
+  "temp": 21,
+  "dewp": 20,
+  "wdir": 160,
+  "wspd": 5,
+  "visib": 2.49,
+  "altim": 1005,
+  "qcField": 0,
+  "wxString": "RA",
+  "metarType": "METAR",
+  "rawOb": "METAR SULS 301500Z 16005KT 4000 RA BKN008 BKN012 OVC070 21/20 Q1005",
+  "lat": -34.855,
+  "lon": -55.094,
+  "elev": 22,
+  "name": "Maldonado Intl, MA, UY",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "BKN",
+    "base": 800
+   },
+   {
+    "cover": "BKN",
+    "base": 1200
+   },
+   {
+    "cover": "OVC",
+    "base": 7000
+   }
+  ],
+  "fltCat": "IFR"
+ },
+ {
+  "icaoId": "SABE",
+  "receiptTime": "2026-12-30T15:04:05.477Z",
+  "obsTime": 1798642800,
+  "reportTime": "2026-12-30T15:00:00.000Z",
+  "temp": 19,
+  "dewp": 11,
+  "wdir": 180,
+  "wspd": 13,
+  "wgst": 25,
+  "visib": "6+",
+  "altim": 1009,
+  "qcField": 16,
+  "metarType": "METAR",
+  "rawOb": "METAR SABE 301500Z 18013G25KT 130V220 9999 OVC018 19/11 Q1009 NOSIG",
+  "lat": -34.559,
+  "lon": -58.416,
+  "elev": 3,
+  "name": "Buenos Aires/Newbery Arpt, C, AR",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "OVC",
+    "base": 1800
+   }
+  ],
+  "fltCat": "MVFR"
+ },
+ {
+  "icaoId": "SADF",
+  "receiptTime": "2026-12-30T15:04:05.511Z",
+  "obsTime": 1798642800,
+  "reportTime": "2026-12-30T15:00:00.000Z",
+  "temp": 19,
+  "dewp": 13,
+  "wdir": 190,
+  "wspd": 13,
+  "visib": "6+",
+  "altim": 1009,
+  "qcField": 0,
+  "metarType": "METAR",
+  "rawOb": "METAR SADF 301500Z 19013KT 160V220 9999 SCT016 OVC024 19/13 Q1009",
+  "lat": -34.457,
+  "lon": -58.593,
+  "elev": 4,
+  "name": "San Fernando Intl, B, AR",
+  "cover": "OVC",
+  "clouds": [
+   {
+    "cover": "SCT",
+    "base": 1600
+   },
+   {
+    "cover": "OVC",
+    "base": 2400
+   }
+  ],
+  "fltCat": "MVFR"
+ }
+]

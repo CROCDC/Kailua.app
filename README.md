@@ -13,6 +13,7 @@ NMEA 0183 que reparte el gateway WiFi de a bordo. Solo escucha: nunca le escribe
 | 4. Salidas | Grabación, eventos, resumen, exportar | hecha |
 | 5. Rendimiento | Tramos estables, polar propia, prueba de ajuste | |
 | 6. ETA | Lugares, llegada y planificación | |
+| 7. Río | Marea y viento de la costa, de internet y guardados, y su widget para la pantalla de inicio | hecha |
 
 Qué probar en el barco: [docs/prueba-a-bordo.md](docs/prueba-a-bordo.md).
 
@@ -34,17 +35,21 @@ feature:*  ──►  core:domain  ◄──  core:data
 | `core:data` | Implementa los contratos: gateway, reproducción, simulador, registros, ajustes, GitHub |
 | `core:ui` | Tema, formatos y componentes compartidos |
 | `core:testing` | Gateway y repositorios falsos para los tests |
-| `feature:*` | Una pantalla cada uno, con su ViewModel |
+| `feature:*` | Una pantalla cada uno, con su ViewModel. `feature:river` trae además el widget de la pantalla de inicio |
 | `app` | Navegación, servicio y armado |
 | `build-logic` | Plugins de convención de Gradle |
 
 Todo lo que se sabe del barco está en `BoatSource.session`. Ningún otro módulo abre sockets ni
 interpreta frases. Un dato vencido no existe en ese estado, así que no se puede mostrar.
 
-Con datos del barco se graban siempre dos archivos por conexión, sin que haya que pedirlo:
-`datos-….csv`, un renglón por segundo con posición, velocidad, rumbo y viento, y `nmea-….txt`, todo
-lo que mandó el gateway. El NMEA de conexiones anteriores se comprime solo (`.txt.gz`). Lo simulado y
-lo reproducido no se graba.
+Con datos del barco se graba siempre, sin que haya que pedirlo, y una sola grabación a la vez. Cada
+una son dos archivos con la hora de inicio en el nombre: `datos-….csv`, un renglón por segundo con
+posición, velocidad, rumbo y viento, y `nmea-….txt`, todo lo que mandó el gateway. En **Barco →
+Registros** se ven como una sola, con la hora a la que empezó, y se descargan, se comparten y se
+borran juntos. No hay botón de grabar ni forma de dejar de grabar: si dependiera de acordarse, un
+olvido perdería el NMEA. Lo que se puede es terminar la que se está grabando, que empieza otra en el
+acto sin perder una línea, y recién ahí borrarla. El NMEA de las terminadas se comprime solo
+(`.txt.gz`). Lo simulado y lo reproducido no se graba.
 
 Lo que le pasa a la app va aparte, en `AppLog`: cortes de WiFi y del gateway, memoria, errores con su
 detalle y por qué Android la cerró la vez anterior. Se ve y se comparte en **Barco → App**. Un
@@ -78,6 +83,40 @@ llega a esa pantalla.
 Cada versión nueva de la base necesita su migración y su test: los esquemas están en
 `core/data/schemas`.
 
+**Río** es lo único, además de la actualización, que usa internet: con esa pantalla a la vista y, si el widget está
+puesto, cada media hora. La marea de la luna se calcula en el equipo (`Harmonics`), así que anda siempre; el viento la
+mueve más de medio metro, y por eso se corrige con lo último medido y con el pronóstico del INA (`TideOutlook`). Lo
+bajado queda guardado y cada dato dice de cuándo es. A bordo la WiFi del gateway no tiene internet: esas descargas piden
+los datos móviles, y lo del barco sigue por la WiFi.
+
+La pantalla muestra un lugar por vez, y de él dos bloques con la misma forma, el agua y el viento. Cada uno lleva un solo
+número grande con lo que hay ahora y su flecha, una frase con lo que hace, de dónde sale el dato, y lo que viene en una
+tabla: las tres próximas pleamares y bajamares con su día, su hora, su altura y lo que puede errar cada una, como en una
+tabla de mareas, y el viento y la racha cada tres horas. El gráfico va de seis horas atrás a un día adelante, y en su eje
+dice cuál es ahora y dónde empieza mañana.
+
+El **widget** de la pantalla de inicio (`RiverWidget`) es lo de arriba de cada bloque, para verlo sin abrir la app: el
+lugar y la hora de la cuenta; el agua, con su flecha y la próxima vuelta; el viento, con su flecha y la racha. Si viene
+una crecida o no hay mediciones, lo dice en un renglón amarillo. Muestra el lugar elegido en Río, con el tema de día o de
+noche de la app, y tocarlo abre la app en Río. Se agrega desde la lista de widgets del equipo o con el botón que hay en
+Río mientras no haya ninguno puesto.
+
+- Android lo despierta cada media hora, que es lo más seguido que deja: se dibuja con lo guardado y, si lo nuevo se baja
+  en unos segundos, otra vez. Mientras la app vive, lo que cambie en Río se ve también ahí.
+- No se actualiza a cada minuto, así que la hora que muestra es la de la cuenta: un dato viejo se nota.
+- No lleva la letra de la app: Android no deja usar una propia en un widget. Los colores sí son los del tema.
+- Lo que falle ahí se anota en el registro de la app y nada más: no puede cerrar una app que está grabando.
+
+| Qué | De dónde | Ojo |
+|---|---|---|
+| Altura y pronóstico del río | [INA](https://alerta.ina.gob.ar/a5), API pública sin clave | No publica condiciones de uso. Parte de lo que retransmite es del SHN |
+| Viento medido | METAR de los aeropuertos, por la [NOAA](https://aviationweather.gov/data/api/) | Uno por hora |
+| Pronóstico de viento | [Open-Meteo](https://open-meteo.com/en/terms), CC BY 4.0 | Gratis solo para uso no comercial |
+
+Del SHN no se baja nada: su aviso legal prohíbe usar sus datos en aplicaciones. Solo hay un enlace a sus avisos. Las
+constantes de la marea las genera `tools/mareas/ajuste.py` con los históricos públicos de la CARP y del INA, y ahí mismo
+se mide cuánto erran.
+
 El panel flotante corre en el mismo servicio que graba. Muestra lo fijo más los `Indicator` que
 publica cada módulo con Hilt: no conoce a ninguno.
 
@@ -91,7 +130,7 @@ panel, publicarlo como en `InstrumentsIndicators`.
 
 Se usa a pleno sol y con el barco moviéndose. De ahí salen las reglas, que viven en `core:ui`:
 
-- **Cuatro secciones.** Navegar (los instrumentos y lo de la salida en curso), Salidas, Barco (los
+- **Cinco secciones.** Navegar (los instrumentos y lo de la salida en curso), Río (el agua y el viento de un lugar), Salidas, Barco (los
   equipos, los registros y lo que le pasó a la app) y Ajustes. La barra va abajo con la pantalla
   parada y al costado acostada. Arriba, en todas, la conexión y la grabación: si algo anda mal se
   pone amarilla, y tocarla lleva a Barco.

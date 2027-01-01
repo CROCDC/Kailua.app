@@ -25,6 +25,7 @@ class StatusTextTest {
         assertEquals(null, simulated.linkHint())
         assertEquals("No se está grabando: ¿queda lugar en el equipo?", session(SourceEvent.Connected).linkHint())
         assertEquals("Grabando todo, segundo a segundo.", session(SourceEvent.Connected).copy(recording = setOf("a")).linkHint())
+        assertEquals("conectado al barco, no grabar siempre es una falla", true, session(SourceEvent.Connected).failsToRecord)
     }
 
     @Test

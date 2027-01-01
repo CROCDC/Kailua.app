@@ -306,7 +306,7 @@ class ComponentsTest {
             listOf(
                 Sailboat, Route, Gauge, Sliders, Moon, Sun, Pencil, Flag, Share, Trash, ChevronRight, ChevronUp, ChevronDown, Check,
                 Alert, Wifi, Wind, Satellite, RadioTower, Close, Minus, Play, Download, Window, Refresh, Back, Record, Upload,
-                Compass, Pause, Thermometer,
+                Compass, Pause, Thermometer, SquarePlus, ArrowUp, ArrowDown, Waves,
             )
         }
         assertEquals(icons.size, icons.distinct().size)

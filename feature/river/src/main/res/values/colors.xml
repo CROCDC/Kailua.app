@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Los del tema de la app (Theme.kt, en core:ui), para los fondos del widget. Un test comprueba que sean los mismos. -->
+    <color name="river_widget_surface_day">#FFFFFFFF</color>
+    <color name="river_widget_outline_day">#FFBCC6CE</color>
+    <color name="river_widget_alert_day">#FFFFD21A</color>
+    <color name="river_widget_ink_day">#FF08131C</color>
+    <color name="river_widget_soft_day">#FF3B4A56</color>
+    <color name="river_widget_surface_night">#FF000000</color>
+    <color name="river_widget_outline_night">#FF5A170F</color>
+    <color name="river_widget_alert_night">#FFFF4B38</color>
+</resources>

@@ -1,6 +1,7 @@
 package app.kailua.core.data
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import app.kailua.core.domain.river.TideStation
 import app.kailua.core.domain.settings.Settings
 import app.kailua.core.domain.trips.Mainsail
 import app.kailua.core.domain.trips.Sails
@@ -25,12 +26,13 @@ class DataStoreSettingsRepositoryTest {
         )
         assertEquals(Settings("192.168.4.1", 10110, simulator = false, alignmentDeg = 0.0, night = false), repository.settings.first())
         repository.setGateway("10.0.0.2", 2000)
+        repository.setTideStation(TideStation.COLONIA)
         repository.setSimulator(true)
         repository.setAlignment(-4.0)
         repository.setNight(true)
         repository.setFullBrightness(true)
         repository.setHeadsails(listOf("Génova 3", "Tormentín"))
-        assertEquals(Settings("10.0.0.2", 2000, simulator = true, alignmentDeg = -4.0, night = true, fullBrightness = true, headsails = listOf("Génova 3", "Tormentín")), repository.settings.first())
+        assertEquals(Settings("10.0.0.2", 2000, simulator = true, alignmentDeg = -4.0, night = true, fullBrightness = true, headsails = listOf("Génova 3", "Tormentín"), tideStation = TideStation.COLONIA), repository.settings.first())
         val sails = Sails(Mainsail.FULL, "Tormentín")
         repository.setUsualSails(sails)
         assertEquals(sails, repository.settings.first().usualSails)

@@ -17,4 +17,11 @@ interface BoatRepository : BoatSource {
     /** Reproduce un registro y al terminar vuelve a la fuente elegida. */
     fun replay(log: LogFile)
     fun stopReplay()
+
+    /**
+     * Cierra lo que se está grabando y empieza otra grabación en el acto, sin perder una línea: lo
+     * cerrado ya se puede borrar. Con datos del barco se graba siempre; no hay forma de dejar de
+     * grabar. Sin conexión al barco no hace nada. Bloquea: llamar fuera del hilo de la pantalla.
+     */
+    fun cutRecording()
 }

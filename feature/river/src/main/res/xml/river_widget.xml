@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cuatro casillas por dos, y se puede agrandar. Media hora es lo más seguido que Android deja pedir.
+  Mientras no llega el primer dibujo se ve `river_widget_starting`, sin ningún número: los de `river_widget` son de muestra,
+  para la lista de widgets.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/river_widget_description"
+    android:initialLayout="@layout/river_widget_starting"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="250dp"
+    android:minResizeHeight="110dp"
+    android:previewLayout="@layout/river_widget"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

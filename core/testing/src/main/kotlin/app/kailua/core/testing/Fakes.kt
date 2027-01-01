@@ -11,6 +11,9 @@ import app.kailua.core.domain.panel.PanelPlace
 import app.kailua.core.domain.panel.PanelRepository
 import app.kailua.core.domain.panel.PanelSettings
 import app.kailua.core.domain.panel.PanelSize
+import app.kailua.core.domain.river.RiverRepository
+import app.kailua.core.domain.river.RiverState
+import app.kailua.core.domain.river.TideStation
 import app.kailua.core.domain.settings.Settings
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.domain.trips.Engine
@@ -41,6 +44,7 @@ class FakeBoatRepository : BoatRepository {
     override fun disconnect() { calls += "desconectar" }
     override fun replay(log: LogFile) { calls += "reproducir ${log.name}" }
     override fun stopReplay() { calls += "cortar" }
+    override fun cutRecording() { calls += "cortar la grabación" }
 }
 
 class FakeConnection : Connection {
@@ -60,6 +64,31 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun setFullBrightness(on: Boolean) = settings.update { it.copy(fullBrightness = on) }
     override suspend fun setHeadsails(names: List<String>) = settings.update { it.copy(headsails = names) }
     override suspend fun setUsualSails(sails: Sails) = settings.update { it.copy(usualSails = sails) }
+    override suspend fun setTideStation(station: TideStation) = settings.update { it.copy(tideStation = station) }
+}
+
+/** Contesta con lo que le pongan, y cuenta las veces que le piden. */
+class FakeRiverRepository : RiverRepository {
+    override val state = MutableStateFlow(RiverState())
+
+    @Volatile
+    var loads = 0
+
+    @Volatile
+    var refreshes = 0
+
+    /** Lo que pasa al bajar: lo que tarda, y lo que trae. */
+    @Volatile
+    var onRefresh: suspend () -> Unit = {}
+
+    override suspend fun load() {
+        loads++
+    }
+
+    override suspend fun refresh() {
+        refreshes++
+        onRefresh()
+    }
 }
 
 class FakeUpdater : Updater {
@@ -147,20 +176,38 @@ class FakeAppLog : AppLog, AppLogRepository {
 class FakeLogRepository(vararg logs: LogFile) : LogRepository {
     private val files = CopyOnWriteArrayList(logs.toList())
     val downloaded = CopyOnWriteArrayList<LogFile>()
+    override val changes = MutableStateFlow(0)
 
     /** Como si no quedara lugar o el archivo no se pudiera leer. */
     @Volatile
     var fails = false
 
-    override fun list(): List<LogFile> = files.toList()
-    override fun delete(log: LogFile) { files -= log }
+    /** Como si se estuvieran grabando: no se dejan borrar. */
+    @Volatile
+    var locked = false
+
+    /**
+     * Aparece o cambia uno, como al grabar o comprimir.
+     *
+     * @param tell lo que se está grabando crece sin avisar.
+     */
+    fun put(log: LogFile, tell: Boolean = true) {
+        files.removeIf { it.name == log.name }
+        files += log
+        if (tell) changes.update { it + 1 }
+    }
+
+    override fun list(): List<LogFile> = files.sortedByDescending { it.modifiedMs }
+    override fun delete(log: LogFile) {
+        if (!locked && files.remove(log)) changes.update { it + 1 }
+    }
     override fun download(log: LogFile) {
         failIfAsked()
         downloaded += log
     }
     override fun import(uri: String): LogFile {
         failIfAsked()
-        return LogFile("importado", 1, 1).also { files += it }
+        return LogFile("importado", 1, 1).also(::put)
     }
     override fun shareUri(log: LogFile) = "content://registros/${log.name}"
 

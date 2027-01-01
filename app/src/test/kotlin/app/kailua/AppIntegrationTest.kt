@@ -4,12 +4,16 @@ import android.Manifest
 import android.app.Application
 import android.app.NotificationManager
 import android.app.Service
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.net.wifi.WifiManager
+import android.os.Bundle
 import android.os.Looper
 import android.os.PowerManager
 import android.view.WindowManager
+import android.widget.TextView
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
@@ -28,7 +32,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import app.kailua.core.data.NetworkModule
+import app.kailua.core.data.river.Internet
 import app.kailua.core.data.source.BoatNetwork
 import app.kailua.core.domain.BoatRepository
 import app.kailua.core.domain.BoatSession
@@ -38,6 +44,7 @@ import app.kailua.core.domain.RawLine
 import app.kailua.core.domain.SourceEvent
 import app.kailua.core.domain.logs.AppLogRepository
 import app.kailua.core.domain.logs.LogRepository
+import app.kailua.core.domain.river.TideStation
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.domain.trips.Engine
 import app.kailua.core.domain.trips.Mainsail
@@ -50,6 +57,9 @@ import app.kailua.core.testing.FakeBoatRepository
 import app.kailua.core.testing.FakeGateway
 import app.kailua.core.testing.WIND
 import app.kailua.core.testing.sendLines
+import app.kailua.feature.river.widget.RiverWidget
+import app.kailua.feature.river.widget.RiverWidgetProvider
+import app.kailua.feature.river.R as RiverR
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -104,6 +114,9 @@ class AppIntegrationTest {
 
     @BindValue
     val network = BoatNetwork { flowOf(SocketFactory.getDefault()) }
+
+    @BindValue
+    val internet = Internet { throw IOException("sin internet") }
 
     @Inject lateinit var repository: BoatRepository
     @Inject lateinit var settings: SettingsRepository
@@ -199,18 +212,18 @@ class AppIntegrationTest {
         compose.onNodeWithText("Barco").performClick()
         compose.onNodeWithText("Registros").performClick()
         waitForText("Reproducir")
-        val track = logs.list().single { it.isTrack }
-        logs.delete(track)
-        val log = logs.list().single()
-        compose.onNodeWithText("Navegar").performClick()
-        compose.onNodeWithText("Barco").performClick() // vuelve a Registros, que es donde se la dejó
-        waitFor("un solo registro") { compose.onAllNodesWithText("Compartir").fetchSemanticsNodes().size == 1 }
+        // Los dos archivos de la conexión son una sola grabación: se comparte entera.
+        val recorded = logs.list()
+        assertEquals(2, recorded.size)
+        val log = recorded.single { !it.isTrack }
+        waitFor("una sola grabación") { compose.onAllNodesWithText("Compartir").fetchSemanticsNodes().size == 1 }
         compose.onNodeWithText("Compartir").performClick()
         scenario.onActivity { activity ->
             @Suppress("DEPRECATION")
             val send = shadowOf(activity).nextStartedActivity.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
             @Suppress("DEPRECATION")
-            assertEquals(log.name, send.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)!!.lastPathSegment)
+            val shared = send.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)!!.map { it.lastPathSegment }
+            assertEquals(recorded.map { it.name }.toSet(), shared.toSet())
         }
 
         File(app.filesDir, "registros/${log.name}").writeText("12:00:00 $WIND\n12:00:10 $WIND\n") // que dure lo suficiente para verlo
@@ -235,6 +248,44 @@ class AppIntegrationTest {
         waitForText("Importar un registro")
         compose.onNodeWithText("Equipos").performClick()
         waitForText("Anemómetro")
+    }
+
+    @Test
+    fun `terminar la grabacion desde Registros empieza otra, y la terminada se borra sin dejar de grabar`() = launchApp {
+        runRequestedService()
+        val client = gateway.awaitClient()
+        client.sendLines(WIND, FIX)
+        waitForText("12,1")
+        waitForText("Conectado al gateway · Grabando")
+        compose.onNodeWithText("Barco").performClick()
+        compose.onNodeWithText("Registros").performClick()
+        // Una sola grabación, con la hora a la que empezó, y ningún botón del que haya que acordarse.
+        waitForText("Grabando desde las ")
+        assertEquals(1, compose.onAllNodesWithText("Grabando desde las ", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Borrar").fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Grabar").fetchSemanticsNodes().size)
+        val first = repository.session.value.recording
+
+        compose.onNodeWithText("Terminar y empezar otra").performClick()
+        waitForText("Grabación terminada: ya se puede borrar. Se sigue grabando en una nueva.")
+        val second = repository.session.value.recording
+        assertEquals(2, second.size)
+        assertTrue(second.none { it in first })
+        assertEquals(LinkStatus.CONNECTED, repository.session.value.link)
+        waitForText("Conectado al gateway · Grabando")
+        assertEquals(0, compose.onAllNodesWithText("Sin grabar", substring = true).fetchSemanticsNodes().size)
+        waitFor("comprimida") { logs.list().any { it.name.endsWith(".gz") } }
+        waitFor("las dos a la vista") { compose.onAllNodesWithText("Compartir").fetchSemanticsNodes().size == 2 }
+
+        // La terminada se borra entera; la que se graba sigue, con el mismo cliente.
+        compose.onNodeWithText("Borrar").performClick()
+        compose.onNodeWithText("Borrarlo").performClick()
+        waitForText("Borrado: nmea-")
+        assertEquals(second, logs.list().map { it.name }.toSet())
+        assertEquals(second, repository.session.value.recording)
+        client.sendLines(WIND)
+        val nmea = second.single { it.startsWith("nmea") }
+        waitFor("grabado en la nueva") { File(app.filesDir, "registros/$nmea").readText().lines().count { WIND in it } >= 1 }
     }
 
     @Test
@@ -270,7 +321,7 @@ class AppIntegrationTest {
         compose.onNodeWithText("Ajustes").performClick()
         waitForText("Simulador")
         compose.onNodeWithText("Simulador").performScrollTo().performClick()
-        listOf("Ajustes", "Salidas", "Barco", "Registros", "App", "Equipos", "Navegar").forEach {
+        listOf("Ajustes", "Río", "Salidas", "Barco", "Registros", "App", "Equipos", "Navegar").forEach {
             compose.onNodeWithText(it).performClick()
             waitForText("SIMULADO")
         }
@@ -306,7 +357,7 @@ class AppIntegrationTest {
         waitFor("de noche") { night() }
         compose.onNodeWithText("Día").performClick()
         waitFor("de día") { !night() }
-        listOf("Salidas" to "Empezar salida", "Barco" to "Anemómetro", "Ajustes" to "Simulador", "Navegar" to "Viento aparente").forEach { (section, shown) ->
+        listOf("Río" to "Sin internet: es lo último que se bajó.", "Salidas" to "Empezar salida", "Barco" to "Anemómetro", "Ajustes" to "Simulador", "Navegar" to "Viento aparente").forEach { (section, shown) ->
             compose.onNodeWithText(section).performClick()
             waitForText(shown)
             compose.onNodeWithText(section).assertIsSelected()
@@ -517,6 +568,67 @@ class AppIntegrationTest {
         ActivityScenario.launch<MainActivity>(back).use {
             assertNull("estaba desconectada: sigue desconectada", shadowOf(app).nextStartedService)
         }
+    }
+
+    @Test
+    fun `el widget del rio muestra el lugar elegido, y tocarlo abre la app en Rio`() {
+        val launcher = shadowOf(AppWidgetManager.getInstance(app))
+        val provider = ComponentName(app, RiverWidgetProvider::class.java)
+        runBlocking { settings.setTideStation(TideStation.COLONIA) }
+        launcher.bindAppWidgetId(5, provider)
+        app.sendBroadcast(Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).setComponent(provider).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(5)))
+        fun said(id: Int) = launcher.getViewFor(5)?.findViewById<TextView>(id)?.text?.toString()
+        waitFor("el widget dibujado") { said(RiverR.id.river_widget_place) == "Colonia" }
+        assertEquals("sin internet no hay viento medido, y lo dice", "sin medición", said(RiverR.id.river_widget_wind_from))
+        assertEquals("ni mediciones del agua", "Sin mediciones: es solo la luna", said(RiverR.id.river_widget_notice))
+
+        launcher.getViewFor(5).performClick()
+        val opened = shadowOf(app).nextStartedActivity
+        assertEquals(MainActivity::class.java.name, opened.component!!.className)
+        ActivityScenario.launch<MainActivity>(opened).use { scenario ->
+            waitForText("Sin internet: es lo último que se bajó.")
+            compose.onNodeWithText("Río").assertIsSelected()
+            assertNotNull("abrirla así también conecta", shadowOf(app).nextStartedService)
+
+            // De ahí se va adonde se toque, y girar la pantalla no vuelve a Río.
+            compose.onNodeWithText("Barco").performClick()
+            waitForText("Anemómetro")
+            scenario.recreate()
+            waitForText("Anemómetro")
+            compose.onNodeWithText("Barco").assertIsSelected()
+
+            // Ya abierta, tocar el widget otra vez lleva a Río.
+            scenario.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, opened) }
+            waitForText("Sin internet: es lo último que se bajó.")
+            compose.onNodeWithText("Río").assertIsSelected()
+        }
+    }
+
+    @Test
+    fun `el widget lleva a Rio aunque Android haya cerrado la app en otra seccion`() {
+        val saved = Bundle()
+        val before = Robolectric.buildActivity(MainActivity::class.java).setup()
+        compose.onNodeWithText("Barco").performClick()
+        waitForText("Anemómetro")
+        before.pause().stop().saveInstanceState(saved).destroy()
+
+        // Android la rearma con lo que guardó, y recién después le entrega el toque del widget.
+        val fromWidget = Intent(app, MainActivity::class.java).putExtra(RiverWidget.OPEN_RIVER, true)
+        val after = Robolectric.buildActivity(MainActivity::class.java).create(saved).start().restoreInstanceState(saved).postCreate(saved)
+        after.newIntent(fromWidget).resume().visible()
+        waitForText("Sin internet: es lo último que se bajó.")
+        compose.onNodeWithText("Río").assertIsSelected()
+        after.pause().stop().destroy()
+    }
+
+    @Test
+    fun `al volver desde la lista de recientes no se repite el pedido del widget`() {
+        // Si la abrió el widget, Android guarda ese aviso y lo repite cada vez que la reabre desde ahí.
+        val replayed = Intent(app, MainActivity::class.java).putExtra(RiverWidget.OPEN_RIVER, true).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+        val reopened = Robolectric.buildActivity(MainActivity::class.java, replayed).setup()
+        waitForText("Viento aparente")
+        compose.onNodeWithText("Navegar").assertIsSelected()
+        reopened.pause().stop().destroy()
     }
 
     @Test

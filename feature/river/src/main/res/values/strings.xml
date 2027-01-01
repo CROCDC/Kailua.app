@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="river_widget_name">Río</string>
+    <string name="river_widget_description">El agua y el viento del lugar elegido en Río, de un vistazo.</string>
+    <string name="river_widget_starting">Río…</string>
+
+    <!-- De muestra, para la lista de widgets del equipo. En el widget puesto los reemplaza siempre WidgetViews. -->
+    <string name="river_widget_sample_place">San Fernando</string>
+    <string name="river_widget_sample_time">16:20</string>
+    <string name="river_widget_sample_level">1,2 m</string>
+    <string name="river_widget_sample_turn">Bajamar 0,9 m</string>
+    <string name="river_widget_sample_turn_when">a las 19:44</string>
+    <string name="river_widget_sample_knots">12 kn</string>
+    <string name="river_widget_sample_wind_from">del SE, 140°</string>
+    <string name="river_widget_sample_gust">racha 19</string>
+</resources>

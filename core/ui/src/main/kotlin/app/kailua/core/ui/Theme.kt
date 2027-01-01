@@ -22,7 +22,10 @@ import androidx.compose.ui.unit.sp
  */
 @Composable
 fun KailuaTheme(night: Boolean, content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = if (night) Night else Day, typography = Type, content = content)
+    MaterialTheme(colorScheme = kailuaColors(night), typography = Type, content = content)
+
+/** Los mismos colores, para lo que no se dibuja con Compose: el widget de la pantalla de inicio. */
+fun kailuaColors(night: Boolean): ColorScheme = if (night) Night else Day
 
 /** Si los colores en uso son los de noche: ahí no hay verde ni amarillo que valga. */
 val ColorScheme.isNight: Boolean get() = background == Color.Black

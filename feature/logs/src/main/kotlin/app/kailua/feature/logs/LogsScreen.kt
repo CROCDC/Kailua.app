@@ -43,7 +43,7 @@ import app.kailua.core.domain.BoatSession
 import app.kailua.core.domain.DataSource
 import app.kailua.core.domain.LinkStatus
 import app.kailua.core.domain.RawLine
-import app.kailua.core.domain.logs.LogFile
+import app.kailua.core.domain.logs.LogRecording
 import app.kailua.core.ui.BigButton
 import app.kailua.core.ui.KailuaDialog
 import app.kailua.core.ui.KailuaIcons
@@ -53,12 +53,13 @@ import java.time.format.DateTimeFormatter
 
 /** Lo que se puede hacer en el registro. */
 data class LogsActions(
-    val download: (LogFile) -> Unit = {},
-    val share: (LogFile) -> Unit = {},
-    val delete: (LogFile) -> Unit = {},
-    val replay: (LogFile) -> Unit = {},
+    val download: (LogRecording) -> Unit = {},
+    val share: (LogRecording) -> Unit = {},
+    val delete: (LogRecording) -> Unit = {},
+    val replay: (LogRecording) -> Unit = {},
     val stopReplay: () -> Unit = {},
     val import: () -> Unit = {},
+    val cutRecording: () -> Unit = {},
 )
 
 /** Lo que llegó del barco. Lo que le pasó a la app va aparte: [AppLogRoute]. */
@@ -68,27 +69,31 @@ fun InstrumentLogsRoute(viewModel: LogsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(OpenDocument()) { uri -> uri?.let { viewModel.import(it.toString()) } }
-    // Al entrar, y cada vez que empieza o termina una grabación.
-    LaunchedEffect(session.recording) { viewModel.refresh() }
+    // Lo que se graba crece: se vuelve a mirar cada tanto, con el reloj de la conexión.
+    LaunchedEffect(if (session.isRecording) session.nowMs / GROWTH_CHECK_MS else null) { viewModel.refresh() }
     LogsScreen(
         session = session,
         logs = state,
         actions = LogsActions(
             download = viewModel::download,
-            share = { context.shareLog(viewModel.shareUri(it), it.mimeType) },
+            share = { context.shareLogs(viewModel.shareUris(it), it.files.singleOrNull()?.mimeType ?: "*/*") },
             delete = viewModel::delete,
             replay = viewModel::replay,
             stopReplay = viewModel::stopReplay,
             import = { picker.launch(arrayOf("*/*")) },
+            cutRecording = viewModel::cutRecording,
         ),
     )
 }
 
-internal fun Context.shareLog(uri: String, type: String) {
-    val send = Intent(Intent.ACTION_SEND)
-        .setType(type)
-        .putExtra(Intent.EXTRA_STREAM, uri.toUri())
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+/** Uno solo, o los dos archivos de una grabación juntos. */
+internal fun Context.shareLogs(uris: List<String>, type: String) {
+    val send = if (uris.size == 1) {
+        Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris.single().toUri())
+    } else {
+        Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris.map { it.toUri() }))
+    }
+    send.setType(type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     startActivity(Intent.createChooser(send, "Compartir el registro"))
 }
 
@@ -142,7 +147,7 @@ internal val Raw
 
 @Composable
 private fun SavedLogs(session: BoatSession, logs: LogsState, actions: LogsActions, modifier: Modifier) {
-    var deleting by remember { mutableStateOf<LogFile?>(null) }
+    var deleting by remember { mutableStateOf<LogRecording?>(null) }
     LazyColumn(
         modifier = modifier.fillMaxWidth().testTag("guardados"),
         contentPadding = PaddingValues(top = 4.dp),
@@ -156,59 +161,77 @@ private fun SavedLogs(session: BoatSession, logs: LogsState, actions: LogsAction
                     QuietButton("Importar un registro", icon = KailuaIcons.Upload, onClick = actions.import)
                 }
                 logs.message?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
-                if (logs.files.isEmpty()) {
-                    Text("Todavía no hay registros. En cada conexión al gateway se graba una planilla (datos) y todo lo que llegó (nmea).")
+                if (logs.recordings.isEmpty()) {
+                    Text("Todavía no hay registros. Cada conexión al gateway es una grabación: todo lo que llegó (NMEA) y una planilla.")
                 }
                 if (session.source == DataSource.REPLAY && session.link != LinkStatus.DISCONNECTED) {
                     BigButton("Cortar la reproducción", selected = true, Modifier.fillMaxWidth(), KailuaIcons.Close, onClick = actions.stopReplay)
                 }
             }
         }
-        items(logs.files, key = { it.name }) { log ->
-            SavedLog(log, isRecording = log.name in session.recording, actions, onDelete = { deleting = log })
+        items(logs.recordings, key = { it.id }) { recording ->
+            SavedRecording(recording, recording.isIn(session.recording), actions, onDelete = { deleting = recording })
         }
     }
-    deleting?.let { DeleteDialog(it, actions.delete, onClose = { deleting = null }) }
+    deleting?.let { recording ->
+        val what = if (recording.started == null) "este registro" else "esta grabación"
+        DeleteDialog(
+            title = "¿Borrar $what?",
+            name = recording.title(isRecording = false),
+            onDelete = { actions.delete(recording) },
+            onClose = { deleting = null },
+        )
+    }
 }
 
 @Composable
-internal fun DeleteDialog(log: LogFile, onDelete: (LogFile) -> Unit, onClose: () -> Unit) = KailuaDialog(
-    title = "¿Borrar este registro?",
-    text = "${log.name}\nNo se puede recuperar. Si lo descargaste, esa copia queda.",
+internal fun DeleteDialog(title: String, name: String, onDelete: () -> Unit, onClose: () -> Unit) = KailuaDialog(
+    title = title,
+    text = "$name\nNo se puede recuperar. Lo que hayas descargado queda.",
     confirm = "Borrarlo",
     dismiss = "Cancelar",
     onConfirm = {
         onClose()
-        onDelete(log)
+        onDelete()
     },
     onDismiss = onClose,
     confirmIcon = KailuaIcons.Trash,
 )
 
-/** El que se está grabando se puede descargar, pero no borrar ni reproducir. */
+/**
+ * La que se está grabando se puede llevar, pero para borrarla o reproducirla hay que terminarla. Y
+ * terminarla es empezar otra en el acto: con datos del barco no hay forma de quedarse sin grabar.
+ */
 @Composable
-private fun SavedLog(log: LogFile, isRecording: Boolean, actions: LogsActions, onDelete: () -> Unit) = Surface(
+private fun SavedRecording(recording: LogRecording, isRecording: Boolean, actions: LogsActions, onDelete: () -> Unit) = Surface(
     modifier = Modifier.fillMaxWidth(),
     shape = RoundedCornerShape(16.dp),
     border = BorderStroke(2.dp, MaterialTheme.colorScheme.outlineVariant),
 ) {
     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val size = Formatter.formatShortFileSize(LocalContext.current, log.bytes)
+        val size = Formatter.formatShortFileSize(LocalContext.current, recording.bytes)
         Column {
-            Text(log.name, style = MaterialTheme.typography.titleMedium)
-            Text(if (isRecording) "$size · grabando" else size, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(recording.title(isRecording), style = MaterialTheme.typography.titleMedium)
+            recording.span(isRecording)?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(recording.contents(size), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (isRecording) {
+            QuietButton("Terminar y empezar otra", Modifier.fillMaxWidth(), KailuaIcons.Flag, onClick = actions.cutRecording)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QuietButton("Descargar", Modifier.weight(1f), KailuaIcons.Download) { actions.download(log) }
-            QuietButton("Compartir", Modifier.weight(1f), KailuaIcons.Share) { actions.share(log) }
+            QuietButton("Descargar", Modifier.weight(1f), KailuaIcons.Download) { actions.download(recording) }
+            QuietButton("Compartir", Modifier.weight(1f), KailuaIcons.Share) { actions.share(recording) }
         }
         if (!isRecording) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!log.isTrack) QuietButton("Reproducir", Modifier.weight(1f), KailuaIcons.Play) { actions.replay(log) }
+                if (recording.nmea != null) QuietButton("Reproducir", Modifier.weight(1f), KailuaIcons.Play) { actions.replay(recording) }
                 QuietButton("Borrar", Modifier.weight(1f), KailuaIcons.Trash, onClick = onDelete)
             }
         }
     }
 }
+
+/** Cada cuánto se vuelve a mirar cuánto ocupa lo que se está grabando. */
+private const val GROWTH_CHECK_MS = 10_000L
 
 private val SCREEN_TIME = DateTimeFormatter.ofPattern("HH:mm:ss.SSS").withZone(ZoneId.systemDefault())

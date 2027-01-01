@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -56,6 +57,7 @@ import app.kailua.feature.instruments.InstrumentsRoute
 import app.kailua.feature.logs.AppLogRoute
 import app.kailua.feature.logs.InstrumentLogsRoute
 import app.kailua.feature.panel.PanelRoute
+import app.kailua.feature.river.RiverRoute
 import app.kailua.feature.settings.SettingsRoute
 import app.kailua.feature.status.StatusRoute
 import app.kailua.feature.trips.TripControlsRoute
@@ -69,6 +71,7 @@ import app.kailua.feature.update.UpdateHost
  */
 private enum class Destination(val title: String, val icon: ImageVector, val content: @Composable () -> Unit) {
     NAVIGATE("Navegar", KailuaIcons.Sailboat, { InstrumentsRoute { roomy -> TripControlsRoute(roomy) } }),
+    RIVER("Río", KailuaIcons.Waves, { RiverRoute() }),
     TRIPS("Salidas", KailuaIcons.Route, { TripsRoute() }),
     BOAT("Barco", KailuaIcons.Gauge, { Boat() }),
     SETTINGS("Ajustes", KailuaIcons.Sliders, { SettingsRoute { PanelRoute() } }),
@@ -77,10 +80,15 @@ private enum class Destination(val title: String, val icon: ImageVector, val con
 /**
  * La barra va abajo con la pantalla parada, donde llega el pulgar, y al costado acostada, para no
  * gastar alto. Arriba de todo, en todas las pantallas: si no es el barco, y cómo está la conexión.
+ *
+ * @param riverRequests las veces que pidieron abrirla en Río, que es como la abre el widget. Cada pedido nuevo lleva ahí;
+ *   después se va adonde se toque.
  */
 @Composable
-fun Home(session: BoatSession, night: Boolean, onNight: (Boolean) -> Unit) = Surface(Modifier.fillMaxSize()) {
-    var current by rememberSaveable { mutableStateOf(Destination.NAVIGATE) }
+fun Home(session: BoatSession, night: Boolean, riverRequests: Int = 0, onNight: (Boolean) -> Unit) = Surface(Modifier.fillMaxSize()) {
+    var current by rememberSaveable { mutableStateOf(if (riverRequests > 0) Destination.RIVER else Destination.NAVIGATE) }
+    // Aparte del valor inicial: si Android la había cerrado, vuelve en la sección guardada, y el pedido llega después.
+    LaunchedEffect(riverRequests) { if (riverRequests > 0) current = Destination.RIVER }
     // Cada sección queda como se la dejó: volver a Barco no la devuelve a la primera solapa.
     val sections = rememberSaveableStateHolder()
     Column(Modifier.safeDrawingPadding()) {

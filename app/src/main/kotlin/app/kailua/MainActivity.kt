@@ -21,6 +21,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import app.kailua.core.domain.BoatSource
@@ -28,6 +30,7 @@ import app.kailua.core.domain.Connection
 import app.kailua.core.domain.settings.Settings
 import app.kailua.core.domain.settings.SettingsRepository
 import app.kailua.core.ui.KailuaTheme
+import app.kailua.feature.river.widget.RiverWidget
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.launch
@@ -44,6 +47,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var connection: Connection
 
+    /** Las veces que pidieron abrirla en Río, que es como la abre el widget. */
+    private var riverRequests by mutableIntStateOf(0)
+
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         // Sin el permiso todo corre igual; solo no se ve la notificación.
         askToRunUnrestricted()
@@ -59,12 +65,28 @@ class MainActivity : ComponentActivity() {
                 askToRunUnrestricted()
             }
             if (!intent.getBooleanExtra(STAY_DISCONNECTED, false)) connection.start()
+            openFrom(intent)
         }
         setContent {
             // Hasta leer los ajustes no se dibuja nada: de noche, un destello blanco encandila.
             val current by settings.settings.collectAsStateWithLifecycle(initialValue = null)
             current?.let { Kailua(it) }
         }
+    }
+
+    /** Ya abierta, tocar el widget llega acá. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openFrom(intent)
+    }
+
+    /**
+     * Si la abrió el widget, Android se guarda ese aviso y lo repite cada vez que se la reabre desde la lista de recientes:
+     * ése ya se atendió, y no vale de nuevo.
+     */
+    private fun openFrom(intent: Intent) {
+        val replayed = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (!replayed && intent.getBooleanExtra(RiverWidget.OPEN_RIVER, false)) riverRequests++
     }
 
     @Composable
@@ -77,7 +99,7 @@ class MainActivity : ComponentActivity() {
         }
         val session by boat.session.collectAsStateWithLifecycle()
         KailuaTheme(settings.night) {
-            Home(session, settings.night) { night -> lifecycleScope.launch { this@MainActivity.settings.setNight(night) } }
+            Home(session, settings.night, riverRequests) { night -> lifecycleScope.launch { this@MainActivity.settings.setNight(night) } }
         }
     }
 
