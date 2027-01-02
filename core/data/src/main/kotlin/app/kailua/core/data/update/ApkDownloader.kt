@@ -10,6 +10,7 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.DigestInputStream
 import java.security.MessageDigest
 import javax.inject.Inject
 
@@ -21,9 +22,11 @@ internal class ApkDownloader(private val dir: File) {
 
     @Throws(IOException::class)
     suspend fun download(release: Release, onProgress: (percent: Int) -> Unit): File = withContext(Dispatchers.IO) {
+        val target = File(dir, "kailua-${release.build}.apk")
+        // Cada vez que se abre la app se la pide: mientras no se instale, no gastar datos en bajarla de nuevo.
+        if (release.sha256 != null && target.exists() && target.sha256() == release.sha256) return@withContext target
         dir.deleteRecursively()
         dir.mkdirs()
-        val target = File(dir, "kailua-${release.build}.apk")
         val connection = URL(release.url).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = TIMEOUT_MS
@@ -50,13 +53,27 @@ internal class ApkDownloader(private val dir: File) {
                 }
             }
             if (total >= 0 && done != total) throw IOException("la descarga llegó incompleta")
-            val actual = digest.digest().joinToString("") { "%02x".format(it) }
-            if (release.sha256 != null && release.sha256 != actual) throw IOException("la descarga llegó dañada")
+            val actual = digest.hex()
+            if (release.sha256 != null && release.sha256 != actual) {
+                target.delete()
+                throw IOException("la descarga llegó dañada")
+            }
             target
         } finally {
             connection.disconnect()
         }
     }
+
+    private fun File.sha256(): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(BUFFER_BYTES)
+        DigestInputStream(inputStream(), digest).use { input ->
+            while (input.read(buffer) >= 0) { /* leerlo alcanza: la huella se calcula al pasar */ }
+        }
+        return digest.hex()
+    }
+
+    private fun MessageDigest.hex() = digest().joinToString("") { "%02x".format(it) }
 
     private companion object {
         const val TIMEOUT_MS = 20_000

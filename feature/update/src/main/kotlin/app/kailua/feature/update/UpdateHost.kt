@@ -19,35 +19,34 @@ import app.kailua.core.domain.update.UpdateProgress
 import app.kailua.core.ui.BigButton
 import app.kailua.core.ui.KailuaDialog
 import app.kailua.core.ui.KailuaIcons
-import app.kailua.core.ui.rememberUpdateAction
+import app.kailua.core.ui.rememberInstallAction
 import app.kailua.core.ui.updateText
 
-/** Va arriba de todo: ofrece la versión nueva al arrancar y después cuenta cómo viene. */
+/** Va arriba de todo: con la versión nueva ya descargada pregunta si se instala, y después cuenta cómo viene. */
 @Composable
 fun UpdateHost(viewModel: UpdateViewModel = hiltViewModel()) {
     val offer by viewModel.offer.collectAsStateWithLifecycle()
     val progress by viewModel.progress.collectAsStateWithLifecycle()
-    val update = rememberUpdateAction(viewModel::update)
-    offer?.let { UpdateDialog(it, onUpdate = { update(it) }, onDismiss = viewModel::notNow) }
-    UpdateBanner(progress, onRetry = update, onConfirm = viewModel::confirm)
+    val install = rememberInstallAction(viewModel::install)
+    offer?.let { UpdateDialog(it, onInstall = { install(it) }, onDismiss = viewModel::notNow) }
+    UpdateBanner(progress, onRetry = install, onConfirm = viewModel::confirm)
 }
 
 @Composable
-private fun UpdateDialog(release: Release, onUpdate: () -> Unit, onDismiss: () -> Unit) = KailuaDialog(
+private fun UpdateDialog(release: Release, onInstall: () -> Unit, onDismiss: () -> Unit) = KailuaDialog(
     title = "Hay una versión nueva",
-    text = "Build ${release.build}. Se descarga e instala sola, sin perder datos ni ajustes. Al instalarse, " +
-        "la app se cierra: por eso, conectada al barco, espera a que te desconectes.",
-    confirm = "Actualizar",
+    text = "El build ${release.build} ya está descargado. Al instalarlo la app se cierra un momento. No se pierden datos ni ajustes.",
+    confirm = "Instalar",
     dismiss = "Ahora no",
-    onConfirm = onUpdate,
+    onConfirm = onInstall,
     onDismiss = onDismiss,
     confirmIcon = KailuaIcons.Download,
 )
 
-/** Cómo viene la actualización. Si hace falta tocar algo, el botón está ahí mismo. */
+/** Cómo viene, desde que se dijo que se instale. Si hace falta tocar algo, el botón está ahí mismo. */
 @Composable
 private fun UpdateBanner(progress: UpdateProgress, onRetry: (Release) -> Unit, onConfirm: () -> Unit) {
-    val text = progress.updateText() ?: return
+    val text = progress.takeIf { it.accepted }?.updateText() ?: return
     Row(
         modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 16.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),

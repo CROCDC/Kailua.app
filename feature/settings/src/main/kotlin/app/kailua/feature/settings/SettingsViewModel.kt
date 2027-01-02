@@ -44,10 +44,14 @@ class SettingsViewModel @Inject constructor(
 
     fun checkForUpdate() {
         _update.value = null
-        viewModelScope.launch { _update.value = findUpdate() }
+        viewModelScope.launch {
+            val found = findUpdate()
+            if (found is UpdateStatus.Available) updater.download(found.release)
+            _update.value = found
+        }
     }
 
-    fun update(release: Release) = updater.update(release)
+    fun install(release: Release) = updater.install(release)
 
     fun setGateway(host: String, port: Int) = save { setGateway(host, port) }
     fun setSimulator(on: Boolean) = save { setSimulator(on) }

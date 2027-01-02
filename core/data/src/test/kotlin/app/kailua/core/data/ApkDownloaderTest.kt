@@ -56,6 +56,21 @@ class ApkDownloaderTest {
     }
 
     @Test
+    fun `la que ya esta entera no se baja de nuevo`() {
+        server.enqueue(answer().build())
+        download()
+        assertArrayEquals(apk, download().readBytes())
+        assertEquals(1, server.requestCount)
+
+        File(folder.root, "apk/kailua-9.apk").appendText("rota")
+        server.enqueue(answer().build())
+        assertArrayEquals("si está dañada, sí", apk, download().readBytes())
+        server.enqueue(answer().build())
+        download(sha256 = null)
+        assertEquals("sin huella no se puede saber", 3, server.requestCount)
+    }
+
+    @Test
     fun `sin huella publicada alcanza con que llegue entero`() {
         server.enqueue(answer().build())
         assertArrayEquals(apk, download(sha256 = null).readBytes())

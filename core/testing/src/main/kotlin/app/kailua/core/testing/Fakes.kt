@@ -116,9 +116,11 @@ class FakeForecastRepository : ForecastRepository {
 
 class FakeUpdater : Updater {
     override val progress = MutableStateFlow<UpdateProgress>(UpdateProgress.Idle)
-    val calls = CopyOnWriteArrayList<Release>()
+    val downloads = CopyOnWriteArrayList<Release>()
+    val installs = CopyOnWriteArrayList<Release>()
 
-    override fun update(release: Release) { calls += release }
+    override fun download(release: Release) { downloads += release }
+    override fun install(release: Release) { installs += release }
     var confirmations = 0
     override fun confirm() { confirmations++ }
     override fun interrupted(): Interrupted? = null

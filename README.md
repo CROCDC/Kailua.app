@@ -240,11 +240,12 @@ python3 ci/resistencia.py app/build/outputs/apk/release/app-release.apk --minute
 ## Publicar
 
 Cada push a `main` que pasa los tests deja `kailua-<build>.apk` en la publicación `ultima`, donde
-quedan los tres más nuevos. Al arrancar, la app la compara con la suya y ofrece actualizarse: baja el más
-nuevo que haya en ese momento, aunque haya ofrecido otro, comprueba que llegó
-entero y lo instala sola. Desde Android 12 no pregunta nada; antes, Android pide confirmar.
-Conectada al barco espera, porque instalar la reinicia. Las demás ramas solo dejan el APK como
-artefacto del workflow.
+quedan los tres más nuevos. Al abrirse, la app la compara con la suya y, si es más nueva, la baja sin preguntar
+ni avisar y comprueba que llegó entera. Si no hay internet, insiste. Lo único que pregunta es si se instala, con la
+versión ya descargada y sin el barco conectado, porque instalar la reinicia. Con «Ahora no» queda descargada, y se
+instala desde Ajustes o la próxima vez que se abra. La primera vez Android pide el permiso de instalar; antes de
+Android 12, además, muestra siempre su propia confirmación. Las demás ramas solo dejan el APK como artefacto del
+workflow.
 
 Cuál es la última lo lee de `ultima.json`, un archivo publicado al lado de los APK. Si no está, se lo pregunta a la API
 de GitHub, que sola no alcanza: contesta 60 veces por hora a cada dirección de internet, y en datos móviles esa

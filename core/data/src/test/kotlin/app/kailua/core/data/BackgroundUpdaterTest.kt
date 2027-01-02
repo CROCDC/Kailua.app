@@ -33,7 +33,7 @@ import java.io.File
 import java.io.IOException
 import java.time.Instant
 
-/** Cuándo instala: nunca con el barco conectado, ni en un corte en plena navegación. */
+/** Cuándo instala: nunca sin que se lo digan, ni con el barco conectado, ni en un corte en plena navegación. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BackgroundUpdaterTest {
 
@@ -83,11 +83,103 @@ class BackgroundUpdaterTest {
 
     private fun TestScope.start(updater: BackgroundUpdater) {
         server.enqueue(MockResponse(body = "apk"))
-        updater.update(release)
-        updater.update(release) // el segundo toque no arranca otra
+        updater.install(release)
+        updater.install(release) // el segundo toque no arranca otra
         // Antes de largarla: va en otro hilo, y puede terminar enseguida.
         assertTrue(updater.progress.value is UpdateProgress.Downloading)
         runCurrent()
+    }
+
+    private fun TestScope.download(updater: BackgroundUpdater) {
+        server.enqueue(MockResponse(body = "apk"))
+        updater.download(release)
+        updater.download(release)
+        assertEquals(UpdateProgress.Downloading(release, 0), updater.progress.value)
+        runCurrent()
+    }
+
+    @Test
+    fun `baja sola, pero no instala hasta que se lo digan`() = runTest {
+        link(LinkStatus.WAITING_WIFI)
+        val updater = updater(backgroundScope)
+        download(updater)
+        await(updater) { it == UpdateProgress.Ready(release) }
+        testScheduler.advanceTimeBy(8 * 3_600_000L)
+        updater.download(release)
+        assertEquals("ya la tiene", UpdateProgress.Ready(release), updater.progress.value)
+        assertEquals(emptyList<String>(), installed)
+        updater.install(release)
+        await(updater) { it == UpdateProgress.Idle }
+        assertEquals(listOf("apk"), installed)
+        assertEquals("se baja una sola vez", 1, server.requestCount)
+    }
+
+    @Test
+    fun `a bordo baja igual, y queda lista al desconectarse`() = runTest {
+        receiveData()
+        val updater = updater(backgroundScope)
+        download(updater)
+        await(updater) { it == UpdateProgress.WaitingToLeaveBoat(release) }
+        link(LinkStatus.DISCONNECTED)
+        await(updater) { it == UpdateProgress.Ready(release) }
+        receiveData()
+        await(updater) { it == UpdateProgress.WaitingToLeaveBoat(release) }
+        updater.install(release)
+        await(updater) { it == UpdateProgress.WaitingToLeaveBoat(release, accepted = true) }
+        assertEquals("se volvió a conectar: espera", emptyList<String>(), installed)
+        link(LinkStatus.DISCONNECTED)
+        await(updater) { it == UpdateProgress.Idle }
+        assertEquals(listOf("apk"), installed)
+    }
+
+    @Test
+    fun `se puede decir que si mientras baja`() = runTest {
+        link(LinkStatus.WAITING_WIFI)
+        val updater = updater(backgroundScope)
+        download(updater)
+        updater.install(release)
+        assertTrue("${updater.progress.value}", updater.progress.value.accepted || updater.progress.value is UpdateProgress.Ready)
+        await(updater) { it == UpdateProgress.Idle }
+        assertEquals(listOf("apk"), installed)
+    }
+
+    @Test
+    fun `si baja sola y falla, no cuenta como pedida`() = runTest {
+        link(LinkStatus.WAITING_WIFI)
+        val updater = updater(backgroundScope)
+        server.enqueue(MockResponse(code = 404))
+        updater.download(release)
+        await(updater) { it == UpdateProgress.Failed(release, "HTTP 404") }
+        download(updater)
+        await(updater) { it == UpdateProgress.Ready(release) }
+    }
+
+    @Test
+    fun `una mas nueva reemplaza a la que quedo sin instalar, una mas vieja no`() = runTest {
+        link(LinkStatus.WAITING_WIFI)
+        val updater = updater(backgroundScope)
+        download(updater)
+        await(updater) { it == UpdateProgress.Ready(release) }
+        val newer = Release(11, server.url("/b.apk").toString())
+        server.enqueue(MockResponse(body = "la nueva"))
+        updater.download(newer)
+        await(updater) { it == UpdateProgress.Ready(newer) }
+        updater.download(release)
+        assertEquals(UpdateProgress.Ready(newer), updater.progress.value)
+        updater.install(newer)
+        await(updater) { it == UpdateProgress.Idle }
+        assertEquals(listOf("la nueva"), installed)
+    }
+
+    @Test
+    fun `mientras se instala no se baja otra`() = runTest {
+        link(LinkStatus.WAITING_WIFI)
+        val updater = updater(backgroundScope)
+        installer = ApkInstaller { _, _ -> CompletableDeferred<Unit>().await() }
+        start(updater)
+        await(updater) { it == UpdateProgress.Installing(release) }
+        updater.download(Release(11, server.url("/b.apk").toString()))
+        assertEquals(UpdateProgress.Installing(release), updater.progress.value)
     }
 
     @Test
@@ -107,7 +199,7 @@ class BackgroundUpdaterTest {
         receiveData()
         val updater = updater(backgroundScope)
         start(updater)
-        await(updater) { it == UpdateProgress.WaitingToLeaveBoat(release) }
+        await(updater) { it == UpdateProgress.WaitingToLeaveBoat(release, accepted = true) }
         testScheduler.advanceTimeBy(8 * 3_600_000L)
         assertEquals(emptyList<String>(), installed)
         link(LinkStatus.DISCONNECTED)
@@ -121,7 +213,7 @@ class BackgroundUpdaterTest {
         receiveData()
         val updater = updater(backgroundScope)
         start(updater)
-        await(updater) { it == UpdateProgress.WaitingToLeaveBoat(release) }
+        await(updater) { it == UpdateProgress.WaitingToLeaveBoat(release, accepted = true) }
         repeat(5) {
             link(LinkStatus.RETRYING)
             testScheduler.advanceTimeBy(BackgroundUpdater.AWAY_MS - 1)
@@ -155,12 +247,12 @@ class BackgroundUpdaterTest {
         val updater = updater(backgroundScope)
         installer = ApkInstaller { _, _ -> throw IOException("no hay lugar en el equipo") }
         start(updater)
-        await(updater) { it == UpdateProgress.Failed(release, "no hay lugar en el equipo") }
+        await(updater) { it == UpdateProgress.Failed(release, "no hay lugar en el equipo", accepted = true) }
         assertTrue(log.entries.last(), "no hay lugar en el equipo" in log.entries.last())
         assertNull(updater.interrupted())
         installer = ApkInstaller { _, _ -> throw IOException() }
         start(updater)
-        await(updater) { it == UpdateProgress.Failed(release, "falló la conexión") }
+        await(updater) { it == UpdateProgress.Failed(release, "falló la conexión", accepted = true) }
         installer = ApkInstaller { apk, _ -> installed += apk.readText() }
         start(updater)
         await(updater) { it == UpdateProgress.Idle }
@@ -173,12 +265,12 @@ class BackgroundUpdaterTest {
         val updater = updater(backgroundScope)
         // Sin respuesta de GitHub prueba con la ofrecida, que ya no está.
         server.enqueue(MockResponse(code = 404))
-        updater.update(release)
-        await(updater) { it == UpdateProgress.Failed(release, "HTTP 404") }
+        updater.install(release)
+        await(updater) { it == UpdateProgress.Failed(release, "HTTP 404", accepted = true) }
 
         newest = Release(11, server.url("/b.apk").toString())
         server.enqueue(MockResponse(body = "la nueva"))
-        updater.update(release)
+        updater.install(release)
         await(updater) { it == UpdateProgress.Idle }
         assertEquals(listOf("la nueva"), installed)
         assertEquals(listOf("/a.apk", "/b.apk"), List(2) { server.takeRequest().url.encodedPath })
@@ -201,7 +293,7 @@ class BackgroundUpdaterTest {
         val updater = updater(backgroundScope)
         installer = ApkInstaller { _, _ -> throw SecurityException("no tenés permiso") }
         start(updater)
-        await(updater) { it == UpdateProgress.Failed(release, "no tenés permiso") }
+        await(updater) { it == UpdateProgress.Failed(release, "no tenés permiso", accepted = true) }
     }
 
     @Test

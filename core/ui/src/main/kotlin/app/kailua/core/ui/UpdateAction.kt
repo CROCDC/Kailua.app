@@ -15,11 +15,11 @@ import androidx.compose.ui.platform.LocalContext
 import app.kailua.core.domain.update.Release
 
 /**
- * Lo que hace el botón de actualizar. La primera vez Android exige permitir que la app instale: se
- * pide antes de descargar, con el usuario mirando, porque después se instala en segundo plano.
+ * Lo que hace el botón de instalar. La primera vez Android exige permitir que la app instale: se pide
+ * ahí, con el usuario mirando, porque conectada al barco se instala después, en segundo plano.
  */
 @Composable
-fun rememberUpdateAction(update: (Release) -> Unit): (Release) -> Unit {
+fun rememberInstallAction(install: (Release) -> Unit): (Release) -> Unit {
     val context = LocalContext.current
     fun allowed() = context.packageManager.canRequestPackageInstalls()
     // Hay equipos que cierran la app al darle el permiso: al volver tiene que seguir igual.
@@ -27,11 +27,11 @@ fun rememberUpdateAction(update: (Release) -> Unit): (Release) -> Unit {
     val ask = rememberLauncherForActivityResult(StartActivityForResult()) {
         val release = asked
         asked = null
-        if (release != null && allowed()) update(release)
+        if (release != null && allowed()) install(release)
     }
     return { release ->
         if (allowed()) {
-            update(release)
+            install(release)
         } else {
             asked = release
             ask.launch(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
