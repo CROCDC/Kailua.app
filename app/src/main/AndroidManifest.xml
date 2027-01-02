@@ -34,6 +34,14 @@
             </intent-filter>
         </activity>
 
+        <!-- Sin afinidad: abierta desde el aviso no trae la app adelante. -->
+        <activity
+            android:name=".TurnOffActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Kailua.Question" />
+
         <receiver
             android:name=".TripAnswerReceiver"
             android:exported="false" />

@@ -24,7 +24,9 @@ object AppModule {
     }
 
     @Provides
-    fun visibility() = AppVisibility { ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }
+    fun visibility(turnOff: TurnOff) = AppVisibility {
+        !turnOff.isOff && ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+    }
 
     @Provides
     fun installedVersion() = InstalledVersion(

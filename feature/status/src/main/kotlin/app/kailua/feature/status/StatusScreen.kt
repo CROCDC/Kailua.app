@@ -53,9 +53,9 @@ import app.kailua.core.ui.sideAngle
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun StatusRoute(viewModel: StatusViewModel = hiltViewModel()) {
+fun StatusRoute(viewModel: StatusViewModel = hiltViewModel(), onTurnOff: () -> Unit) {
     val session by viewModel.session.collectAsStateWithLifecycle()
-    StatusScreen(session, viewModel::connect, viewModel::disconnect)
+    StatusScreen(session, viewModel::connect, viewModel::disconnect, onTurnOff)
 }
 
 /** Cada equipo del barco, y lo que se calcula de ellos. */
@@ -78,9 +78,16 @@ private val TWO_PANES = 840.dp
 /**
  * El barco de un vistazo: un renglón por equipo, con un tilde si anda o un aviso si hay que mirarlo.
  * Tocar uno muestra su detalle: ahí mismo en el teléfono, al lado en la tablet.
+ *
+ * @param onTurnOff apagar la app entera. Desconectar, en cambio, la deja abierta.
  */
 @Composable
-fun StatusScreen(session: BoatSession, onConnect: () -> Unit, onDisconnect: () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+fun StatusScreen(
+    session: BoatSession,
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit,
+    onTurnOff: () -> Unit,
+) = BoxWithConstraints(Modifier.fillMaxSize()) {
     var chosen by rememberSaveable { mutableStateOf<Equipment?>(null) }
     val twoPanes = maxWidth >= TWO_PANES
     // En la tablet siempre hay uno a la vista: el primero que tenga un problema, o el gateway.
@@ -104,10 +111,13 @@ fun StatusScreen(session: BoatSession, onConnect: () -> Unit, onDisconnect: () -
                 ) { chosen = equipment.takeUnless { !twoPanes && it == shown } }
                 if (equipment == Equipment.GATEWAY) {
                     // Arriba de todo, y no en el detalle: se llega sin buscarlo.
-                    if (session.link == LinkStatus.DISCONNECTED) {
-                        BigButton("Conectar", selected = true, Modifier.fillMaxWidth().padding(vertical = 6.dp), onClick = onConnect)
-                    } else {
-                        BigButton("Desconectar", selected = false, Modifier.fillMaxWidth().padding(vertical = 6.dp), onClick = onDisconnect)
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (session.link == LinkStatus.DISCONNECTED) {
+                            BigButton("Conectar", selected = true, Modifier.weight(1f), onClick = onConnect)
+                        } else {
+                            BigButton("Desconectar", selected = false, Modifier.weight(1f), onClick = onDisconnect)
+                        }
+                        BigButton("Apagar", selected = false, Modifier.weight(1f), KailuaIcons.Power, onClick = onTurnOff)
                     }
                 }
                 if (!twoPanes && equipment == shown) {

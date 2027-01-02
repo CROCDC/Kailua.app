@@ -24,7 +24,7 @@ class StatusRouteTest {
     fun `sigue a la sesion y maneja la conexion`() {
         val boat = FakeBoatRepository()
         val connection = FakeConnection()
-        compose.setContent { StatusRoute(StatusViewModel(boat, connection)) }
+        compose.setContent { StatusRoute(StatusViewModel(boat, connection), onTurnOff = {}) }
         compose.onNodeWithText("Conectar").performClick()
         boat.session.value = BoatSession(link = LinkStatus.CONNECTED)
         compose.onNodeWithText("No se está grabando").assertIsDisplayed()
