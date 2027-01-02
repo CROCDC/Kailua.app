@@ -3,6 +3,7 @@ package app.kailua.core.testing
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -12,12 +13,15 @@ class FakeGateway : AutoCloseable {
     private val server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
     private val clients = LinkedBlockingQueue<Socket>()
 
+    /** Todos, también los ya entregados: a un socket que nadie guarda lo cierra el recolector de basura, y parece un corte. */
+    private val accepted = CopyOnWriteArrayList<Socket>()
+
     val host: String = "127.0.0.1"
     val port: Int = server.localPort
 
     init {
         thread(isDaemon = true) {
-            while (!server.isClosed) runCatching { clients.put(server.accept()) }
+            while (!server.isClosed) runCatching { clients.put(server.accept().also(accepted::add)) }
         }
     }
 
@@ -25,7 +29,7 @@ class FakeGateway : AutoCloseable {
 
     override fun close() {
         server.close()
-        clients.forEach { it.close() }
+        accepted.forEach { it.close() }
     }
 }
 
