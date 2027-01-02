@@ -26,19 +26,19 @@ class UpdateActionTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val release = Release(9, "https://apk")
-    private val updates = mutableListOf<Release>()
+    private val installs = mutableListOf<Release>()
 
     private fun allow(allowed: Boolean) =
         shadowOf(compose.activity.packageManager).setCanRequestPackageInstalls(allowed)
 
     private fun tap() {
-        compose.onNodeWithText("Actualizar").performClick()
+        compose.onNodeWithText("Instalar").performClick()
         compose.waitForIdle()
     }
 
     private fun show() = compose.setContent {
-        val update = rememberUpdateAction { updates += it }
-        Button(onClick = { update(release) }) { Text("Actualizar") }
+        val install = rememberInstallAction { installs += it }
+        Button(onClick = { install(release) }) { Text("Instalar") }
     }
 
     /** Vuelve de los ajustes de Android. */
@@ -51,11 +51,11 @@ class UpdateActionTest {
     }
 
     @Test
-    fun `con el permiso actualiza sin preguntar`() {
+    fun `con el permiso instala sin preguntar`() {
         allow(true)
         show()
         tap()
-        assertEquals(listOf(release), updates)
+        assertEquals(listOf(release), installs)
         assertNull(shadowOf(compose.activity).nextStartedActivityForResult)
     }
 
@@ -65,11 +65,11 @@ class UpdateActionTest {
         show()
         tap()
         comeBack()
-        assertEquals(emptyList<Release>(), updates)
+        assertEquals(emptyList<Release>(), installs)
         tap()
         allow(true)
         comeBack()
-        assertEquals(listOf(release), updates)
+        assertEquals(listOf(release), installs)
     }
 
     /** Hay equipos que cierran la app al cambiarle ese permiso. */
@@ -78,14 +78,14 @@ class UpdateActionTest {
         allow(false)
         val restore = StateRestorationTester(compose)
         restore.setContent {
-            val update = rememberUpdateAction { updates += it }
-            Button(onClick = { update(release) }) { Text("Actualizar") }
+            val install = rememberInstallAction { installs += it }
+            Button(onClick = { install(release) }) { Text("Instalar") }
         }
         tap()
         restore.emulateSavedInstanceStateRestore()
         allow(true)
         comeBack()
-        assertEquals(listOf(release), updates)
+        assertEquals(listOf(release), installs)
     }
 
     @Test
@@ -97,7 +97,12 @@ class UpdateActionTest {
         assertEquals("No se pudo actualizar: se canceló.", UpdateProgress.Failed(release, "se canceló").updateText())
         assertEquals(
             "Build 9 descargado. Se instala cuando te desconectes del barco.",
+            UpdateProgress.WaitingToLeaveBoat(release, accepted = true).updateText(),
+        )
+        assertEquals(
+            "Build 9 descargado. Se puede instalar cuando te desconectes del barco.",
             UpdateProgress.WaitingToLeaveBoat(release).updateText(),
         )
+        assertEquals("Build 9 descargado, listo para instalar.", UpdateProgress.Ready(release).updateText())
     }
 }

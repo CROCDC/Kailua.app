@@ -2,9 +2,9 @@
 """La app se actualiza a sí misma en un Android de verdad, contra un GitHub falso.
 
 Primero, desde la versión publicada, que es la que tienen los equipos. Después, entre versiones de
-este código: si GitHub no contesta al abrir, insiste. Navegando descarga pero no instala; al
-desconectar se instala sola, sin preguntar nada, y vuelve a abrirse. Si se instala sin barco a la
-vista, después sigue buscándolo. Un APK dañado no se instala.
+este código: si GitHub no contesta al abrir, insiste. Navegando descarga callada; al desconectar
+pregunta si se instala, y con un toque se instala y vuelve a abrirse. Si se instala sin barco a la
+vista, después sigue buscándolo. Un APK dañado no se ofrece.
 
 Uso: actualizacion.py <carpeta con kailua-1.apk, la publicada, y kailua-2.apk, -3 y -4, de este código>
 Esos APK se compilan con -PreleaseApi=http://10.0.2.2:8080/release
@@ -53,6 +53,9 @@ class GitHub:
     def publish(self, build, digest=None):
         self.build, self.digest = build, digest
 
+    def downloads(self, build):
+        return sum(request.endswith(f"/kailua-{build}.apk") for request in self.requests)
+
     def release(self):
         name = f"kailua-{self.build}.apk"
         apk = self.folder / name
@@ -95,7 +98,8 @@ def from_published(gateway, github):
     gateway.cut()
     github.publish(2)
     open_app()
-    tap("Actualizar")
+    # Hasta la 0.19 el cartel era para bajarla; desde la 0.20, para instalar la que ya bajó.
+    tap(wait_for("la ofrece", lambda: next((text for text in ("Instalar", "Actualizar") if on_screen(text)), None), 60))
     allow_installing()
     wait_for("quedó la de este código", lambda: installed() == 2, 90)
     gateway.restore()
@@ -113,18 +117,19 @@ def updates(gateway, github):
     github.failures = 1  # como si la red todavía estuviera levantando: tiene que insistir
     open_app()
     wait_for("se conectó al barco", lambda: gateway.connections == 1, 60)
-    tap("Actualizar")
-    allow_installing()
-    wait_for("descargó y espera", lambda: on_screen("cuando te desconectes del barco"), 60)
+    wait_for("descargó sin preguntar", lambda: github.downloads(3) == 1, 60)
     connections = gateway.connections
     time.sleep(20)
+    expect(on_screen("Navegar") and not on_screen("Instalar"), "a bordo no molesta")
     expect(installed() == 2 and gateway.connections == connections, "sigue la misma versión, sin cortar la conexión")
 
-    step("Al desconectar se instala sola")
+    step("Al desconectar pregunta, y con un toque se instala")
     recorded = set(sum(files(), []))
     tap("Barco")
     tap("Desconectar")
-    wait_for("quedó el build 3, sin preguntar nada", lambda: installed() == 3, 90)
+    tap("Instalar")
+    allow_installing()
+    wait_for("quedó el build 3, sin preguntar nada más", lambda: installed() == 3, 90)
     wait_for("vuelve a abrirse sola", in_front, 60)
     expect(recorded <= set(sum(files(), [])), "los registros siguen ahí")
     time.sleep(10)
@@ -134,21 +139,24 @@ def updates(gateway, github):
     time.sleep(30)  # Android no actualiza en silencio dos veces seguidas la misma app
     gateway.cut()
     github.publish(4)
-    shell(f"am force-stop {APP}")  # la oferta es al arrancar
+    shell(f"am force-stop {APP}")  # la busca al abrirse
     open_app()
-    tap("Actualizar")
+    tap("Instalar")
     wait_for("quedó el build 4", lambda: installed() == 4, 90)
     wait_for("vuelve a abrirse sola", in_front, 60)
     gateway.restore()
     wait_for("se conectó sin tocar nada", lambda: gateway.connections == connections + 1, 60)
 
-    step("Un APK dañado no se instala")
+    step("Un APK dañado no se ofrece")
     (github.folder / "kailua-5.apk").write_bytes((github.folder / "kailua-4.apk").read_bytes()[:-1000] + bytes(1000))
     github.publish(5, digest=hashlib.sha256((github.folder / "kailua-4.apk").read_bytes()).hexdigest())
     shell(f"am force-stop {APP}")
     open_app()
-    tap("Actualizar")
-    wait_for("avisa que llegó dañado", lambda: on_screen("la descarga llegó dañada"), 60)
+    wait_for("la baja de nuevo", lambda: github.downloads(5) >= 2, 60)
+    tap("Barco")
+    tap("Desconectar")  # una buena se ofrecería a los 10 segundos
+    time.sleep(15)
+    expect(on_screen("Navegar") and not on_screen("Instalar"), "no la ofrece")
     expect(installed() == 4, "sigue el build 4")
     no_crashes()
 

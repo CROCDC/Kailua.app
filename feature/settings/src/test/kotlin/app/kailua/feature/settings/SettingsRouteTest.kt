@@ -54,9 +54,10 @@ class SettingsRouteTest {
         waitForText("No se pudo averiguar")
         latest = Release(8, "https://apk")
         tap("Buscar de nuevo")
-        waitForText("Actualizar al build 8")
-        tap("Actualizar al build 8")
-        assertEquals(listOf(latest), updater.calls)
+        waitForText("Instalar el build 8")
+        tap("Instalar el build 8")
+        assertEquals("apenas aparece, baja sola", listOf(latest), updater.downloads)
+        assertEquals(listOf(latest), updater.installs)
         back()
 
         tap("Tema nocturno")

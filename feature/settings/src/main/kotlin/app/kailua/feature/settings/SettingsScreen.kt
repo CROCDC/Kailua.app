@@ -50,7 +50,7 @@ import app.kailua.core.ui.NumberStyle
 import app.kailua.core.ui.QuietButton
 import app.kailua.core.ui.SailChoice
 import app.kailua.core.ui.Toggle
-import app.kailua.core.ui.rememberUpdateAction
+import app.kailua.core.ui.rememberInstallAction
 import app.kailua.core.ui.sideAngle
 import app.kailua.core.ui.updateText
 
@@ -62,7 +62,7 @@ data class SettingsActions(
     val setNight: (Boolean) -> Unit = {},
     val setFullBrightness: (Boolean) -> Unit = {},
     val checkForUpdate: () -> Unit = {},
-    val update: (Release) -> Unit = {},
+    val install: (Release) -> Unit = {},
     val setHeadsails: (List<String>) -> Unit = {},
     val setUsualSails: (Sails) -> Unit = {},
 )
@@ -93,7 +93,7 @@ fun SettingsRoute(
                 viewModel::setNight,
                 viewModel::setFullBrightness,
                 viewModel::checkForUpdate,
-                rememberUpdateAction(viewModel::update),
+                rememberInstallAction(viewModel::install),
                 viewModel::setHeadsails,
                 viewModel::setUsualSails,
             ),
@@ -279,14 +279,14 @@ private fun VersionPage(
     when (update) {
         null -> Text("Buscando actualización…")
         is UpdateStatus.Available -> {
-            Text("Hay una versión nueva: build ${update.release.build}. Se instala sola, sin perder datos.")
+            Text("Hay una versión nueva: build ${update.release.build}. Se descarga sola, y se instala cuando digas, sin perder datos.")
             BigButton(
-                text = "Actualizar al build ${update.release.build}",
+                text = "Instalar el build ${update.release.build}",
                 selected = true,
                 modifier = Modifier.fillMaxWidth(),
                 icon = KailuaIcons.Download,
-                enabled = progress is UpdateProgress.Idle || progress is UpdateProgress.Failed,
-            ) { actions.update(update.release) }
+                enabled = !progress.accepted || progress is UpdateProgress.Failed,
+            ) { actions.install(update.release) }
             progress.updateText()?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
         }
         UpdateStatus.UpToDate -> Text("Estás al día.")

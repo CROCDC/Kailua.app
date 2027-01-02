@@ -51,7 +51,7 @@ class SettingsScreenTest {
         setHeadsails = { calls += "velas $it" },
         setUsualSails = { calls += "siempre ${it.label}" },
         checkForUpdate = { calls += "buscar" },
-        update = { calls += "actualizar ${it.build}" },
+        install = { calls += "instalar ${it.build}" },
     )
     private val installed = InstalledVersion("0.1", 7, "abc1234", "https://pagina")
 
@@ -124,24 +124,34 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `con version nueva ofrece bajarla`() {
+    fun `con version nueva ofrece instalarla`() {
         show(update = UpdateStatus.Available(Release(9, "https://apk")))
         compose.onNodeWithText("0.1 · hay una nueva").assertIsDisplayed()
         compose.onNodeWithContentDescription("Revisar").assertIsDisplayed()
         tap("Versión")
         compose.onNodeWithText("0.1 · build 7 (abc1234)").assertIsDisplayed()
-        tap("Actualizar al build 9")
+        tap("Instalar el build 9")
         tap("Buscar de nuevo")
-        assertEquals(listOf("actualizar 9", "buscar"), calls)
+        assertEquals(listOf("instalar 9", "buscar"), calls)
     }
 
     @Test
-    fun `mientras actualiza lo cuenta, y no se puede pedir dos veces`() {
+    fun `ya pedida lo cuenta, y no se puede pedir dos veces`() {
         val release = Release(9, "https://apk")
-        show(update = UpdateStatus.Available(release), progress = UpdateProgress.Downloading(release, 40))
+        show(update = UpdateStatus.Available(release), progress = UpdateProgress.Downloading(release, 40, accepted = true))
         tap("Versión")
         compose.onNodeWithText("Descargando el build 9: 40 %").assertIsDisplayed()
-        compose.onNodeWithText("Actualizar al build 9").assertIsNotEnabled()
+        compose.onNodeWithText("Instalar el build 9").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `descargada o bajando sola, se puede pedir`() {
+        val release = Release(9, "https://apk")
+        show(update = UpdateStatus.Available(release), progress = UpdateProgress.Ready(release))
+        tap("Versión")
+        compose.onNodeWithText("Build 9 descargado, listo para instalar.").assertIsDisplayed()
+        tap("Instalar el build 9")
+        assertEquals(listOf("instalar 9"), calls)
     }
 
     @Test
