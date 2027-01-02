@@ -40,8 +40,8 @@ class StatusScreenTest {
     private fun session(vararg events: SourceEvent, source: DataSource = DataSource.LIVE) =
         events.fold(BoatSession(source)) { session, event -> session.on(event, 1_000, RawLine(Instant.EPOCH, "")) }
 
-    private fun show(session: BoatSession, onConnect: () -> Unit = {}, onDisconnect: () -> Unit = {}) =
-        compose.setContent { KailuaTheme(night = false) { StatusScreen(session, onConnect, onDisconnect) } }
+    private fun show(session: BoatSession, onConnect: () -> Unit = {}, onDisconnect: () -> Unit = {}, onTurnOff: () -> Unit = {}) =
+        compose.setContent { KailuaTheme(night = false) { StatusScreen(session, onConnect, onDisconnect, onTurnOff) } }
 
     private fun visible(vararg texts: String) =
         texts.forEach { compose.onNode(hasText(it, substring = true), useUnmergedTree = true).assertIsDisplayed() }
@@ -121,12 +121,17 @@ class StatusScreenTest {
     @Test
     fun `reintentando dice por que se corto`() {
         var disconnected = 0
-        show(session(SourceEvent.Closed(CloseCause.REFUSED, 1_000)), onDisconnect = { disconnected++ })
+        var turnedOff = 0
+        show(session(SourceEvent.Closed(CloseCause.REFUSED, 1_000)), onDisconnect = { disconnected++ }, onTurnOff = { turnedOff++ })
         row("Gateway", "Reintentando")
         visible("Último corte: conexión rechazada.", "Cortes: 1 × conexión rechazada")
         compose.onNodeWithContentDescription("Revisar").assertIsDisplayed()
         compose.onNodeWithText("Desconectar").performClick()
         assertEquals(1, disconnected)
+        assertEquals(0, turnedOff)
+        compose.onNodeWithText("Apagar").performClick()
+        assertEquals(1, turnedOff)
+        assertEquals("apagar es aparte", 1, disconnected)
     }
 
     @Test
@@ -146,7 +151,7 @@ class StatusScreenTest {
     @Test
     fun `simulando no se graba, y con cortes lo dice`() {
         val shown = mutableStateOf(session(SourceEvent.Connected, source = DataSource.SIMULATOR))
-        compose.setContent { KailuaTheme(night = false) { StatusScreen(shown.value, {}, {}) } }
+        compose.setContent { KailuaTheme(night = false) { StatusScreen(shown.value, {}, {}, {}) } }
         row("Gateway", "Sin conexión al barco")
         row("Grabación", "Lo simulado no se graba")
         shown.value = session(SourceEvent.Closed(CloseCause.REFUSED, 1_000), SourceEvent.Connected).copy(recording = setOf("a"))
@@ -168,6 +173,7 @@ class StatusScreenTest {
         choose("Aire")
         compose.onAllNodesWithText("Temperatura").assertCountEquals(0)
         compose.onNodeWithText("Desconectar").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Apagar").assertIsDisplayed()
     }
 
     @Test
@@ -178,7 +184,7 @@ class StatusScreenTest {
             return SourceEvent.Line("!$body*%02X".format(NmeaParser.checksum(body)))
         }
         val shown = mutableStateOf(session())
-        compose.setContent { KailuaTheme(night = false) { StatusScreen(shown.value, {}, {}) } }
+        compose.setContent { KailuaTheme(night = false) { StatusScreen(shown.value, {}, {}, {}) } }
         choose("AIS")
         row("AIS", "Todavía no llegó ninguno")
         row("Barcos recibidos", "0")

@@ -119,6 +119,13 @@ class BoatNotification @Inject constructor(
             .setContentIntent(
                 PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
             )
+            .addAction(
+                0,
+                "Apagar",
+                PendingIntent.getActivity(
+                    context, 0, TurnOffActivity.intent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)

@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Kailua" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- Solo una pregunta: atrás se sigue viendo lo que había. -->
+    <style name="Theme.Kailua.Question">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

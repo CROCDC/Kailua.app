@@ -106,6 +106,10 @@ class BoatNotificationTest {
         val channel = notifications.getNotificationChannel(first.channelId)
         assertEquals("las de menos importancia se pueden esconder", NotificationManager.IMPORTANCE_DEFAULT, channel.importance)
         assertNull(channel.sound)
+        val off = first.actions.single()
+        assertEquals("Apagar", off.title)
+        off.actionIntent.send()
+        assertEquals("pregunta antes", TurnOffActivity::class.java.name, shadowOf(app).nextStartedActivity.component!!.className)
         assertFalse(channel.shouldVibrate())
 
         boat.session.value = session(FIX, WIND_PORT)

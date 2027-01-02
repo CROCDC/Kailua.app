@@ -48,6 +48,7 @@ object KailuaIcons {
     val Pause: ImageVector by lazy { icon("M15 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-16a1 1 0 0 1 1 -1z", "M6 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-16a1 1 0 0 1 1 -1z") }
     val SquarePlus: ImageVector by lazy { icon("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z", "M8 12h8", "M12 8v8") }
     val Undo: ImageVector by lazy { icon("M9 14 4 9l5-5", "M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11") }
+    val Power: ImageVector by lazy { icon("M12 2v10", "M18.4 6.6a9 9 0 1 1-12.77.04") }
     val Thermometer: ImageVector by lazy { icon("M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0") }
 }
 
