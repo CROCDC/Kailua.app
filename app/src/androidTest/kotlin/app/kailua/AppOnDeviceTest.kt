@@ -22,6 +22,7 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -101,6 +102,35 @@ class AppOnDeviceTest {
         launchApp()
         find("SIMULADO")
         setSimulator(false)
+    }
+
+    private fun runsInBackground() = "isForeground=true" in device.executeShellCommand("dumpsys activity services ${app.packageName}")
+
+    @Test
+    fun seApagaDesdeElAvisoYNoVuelveSola() {
+        launchApp()
+        setSimulator(true)
+        device.pressHome()
+        assertTrue(device.wait(Until.gone(By.text("Navegar")), 10_000))
+        assertTrue(runsInBackground())
+        try {
+            device.openNotification()
+            find("SIMULADO · ")
+            val off = By.text(Pattern.compile("apagar", Pattern.CASE_INSENSITIVE)) // hay Android que pone los botones en mayúsculas
+            if (!device.wait(Until.hasObject(off), 3_000)) device.findObject(By.desc(Pattern.compile("Expand.*")))?.click()
+            checkNotNull(device.wait(Until.findObject(off), 10_000)) { "El aviso no ofrece apagarla. Se ve: ${visibleTexts()}" }.click()
+            find("¿Apagar Kailua?")
+            find("Deja de")
+            checkNotNull(device.findObject(By.pkg(app.packageName).text("Apagar"))) { "Se ve: ${visibleTexts()}" }.click()
+            assertTrue("se va la pregunta", device.wait(Until.gone(By.pkg(app.packageName)), 10_000))
+            Thread.sleep(10_000)
+            assertFalse("sigue apagada", runsInBackground())
+            assertFalse("no queda en recientes", "${app.packageName}/.MainActivity" in device.executeShellCommand("dumpsys activity recents"))
+        } finally {
+            launchApp()
+            setSimulator(false)
+        }
+        assertTrue("abrirla la vuelve a prender", runsInBackground())
     }
 
     @Test

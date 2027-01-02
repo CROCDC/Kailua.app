@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -239,10 +240,11 @@ private enum class BoatTab(val title: String) { EQUIPMENT("Equipos"), LOGS("Regi
 /** El barco y lo que quedó guardado de él: cómo anda cada equipo, lo que mandaron y lo que le pasó a la app. */
 @Composable
 private fun Boat() = Column {
+    val context = LocalContext.current
     var tab by rememberSaveable { mutableStateOf(BoatTab.EQUIPMENT) }
     SectionTabs(BoatTab.entries, tab, { it.title }) { tab = it }
     when (tab) {
-        BoatTab.EQUIPMENT -> StatusRoute()
+        BoatTab.EQUIPMENT -> StatusRoute(onTurnOff = { context.startActivity(TurnOffActivity.intent(context)) })
         BoatTab.LOGS -> InstrumentLogsRoute()
         BoatTab.APP -> AppLogRoute()
     }

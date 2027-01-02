@@ -1,6 +1,7 @@
 package app.kailua
 
 import android.Manifest
+import android.app.ActivityManager
 import android.app.Application
 import android.app.NotificationManager
 import android.app.Service
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -30,6 +32,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -55,6 +59,7 @@ import app.kailua.core.domain.trips.rig
 import app.kailua.core.domain.trips.TripAdvice
 import app.kailua.core.domain.trips.TripGuide
 import app.kailua.core.domain.trips.TripRepository
+import app.kailua.core.domain.update.AppVisibility
 import app.kailua.core.testing.FIX
 import app.kailua.core.testing.FakeAppLog
 import app.kailua.core.testing.FakeBoatRepository
@@ -103,6 +108,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowAppTask
 import org.robolectric.shadows.ShadowPowerManager
 import org.robolectric.shadows.ShadowSettings
 
@@ -131,6 +137,8 @@ class AppIntegrationTest {
     @Inject lateinit var trips: TripRepository
     @Inject lateinit var chart: ChartWatch
     @Inject lateinit var appLogs: AppLogRepository
+    @Inject lateinit var visibility: AppVisibility
+    @Inject lateinit var turnOff: TurnOff
 
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val gateway = FakeGateway()
@@ -207,6 +215,77 @@ class AppIntegrationTest {
         assertEquals(-1, client.getInputStream().read())
         compose.onNodeWithText("Conectar").performClick()
         assertNotNull(shadowOf(app).nextStartedService)
+    }
+
+    @Test
+    fun `apagarla pregunta, suelta el gateway, cierra la app y no vuelve hasta abrirla`() = launchApp { scenario ->
+        val running = runRequestedService()
+        val client = gateway.awaitClient()
+        client.sendLines(WIND, FIX)
+        waitForText("Conectado al gateway · Grabando")
+        runBlocking { trips.start() }
+        val task = ShadowAppTask.newInstance()
+        shadowOf(app.getSystemService(ActivityManager::class.java)).setAppTasks(listOf(task))
+        compose.onNodeWithText("Barco").performClick()
+        compose.onNodeWithText("Apagar").performClick()
+        var question: Intent? = null
+        scenario.onActivity { question = shadowOf(it).nextStartedActivity }
+        assertEquals(TurnOffActivity::class.java.name, question!!.component!!.className)
+
+        // Un toque sin querer no corta nada.
+        ActivityScenario.launch<TurnOffActivity>(question!!).use {
+            waitForText("Deja de grabar hasta que la vuelvas a abrir. Hay una salida en curso")
+            compose.onNodeWithText("Dejarla encendida").performClick()
+            it.onActivity { question -> assertTrue("se cierra la pregunta", question.isFinishing) }
+        }
+        assertNull(shadowOf(app).nextStoppedService)
+        assertFalse(shadowOf(task).isFinishedAndRemoved)
+
+        ActivityScenario.launch<TurnOffActivity>(question!!).use {
+            waitForText("¿Apagar Kailua?")
+            compose.onNode(hasText("Apagar") and hasAnyAncestor(isDialog())).performClick()
+            it.onActivity { question -> assertTrue("se cierra la pregunta", question.isFinishing) }
+        }
+        assertEquals(BoatService::class.java.name, shadowOf(app).nextStoppedService.component!!.className)
+        assertTrue("sale también de recientes", shadowOf(task).isFinishedAndRemoved)
+        assertTrue(turnOff.isOff)
+        running.destroy()
+        waitFor("suelta el gateway") { repository.session.value.link == LinkStatus.DISCONNECTED }
+        assertEquals(-1, client.getInputStream().read())
+        assertFalse(ShadowPowerManager.getLatestWakeLock().isHeld)
+        assertTrue("queda anotado", appLogs.tail().any { "Apagada a mano" in it })
+        assertNull("nadie la vuelve a prender", shadowOf(app).nextStartedService)
+        assertNotNull("la salida queda abierta", runBlocking { trips.current.first() })
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            assertNotNull("abrirla la prende", shadowOf(app).nextStartedService)
+            assertFalse(turnOff.isOff)
+        }
+    }
+
+    /** Al apagarla suelta el barco, y puede instalarse una versión nueva antes de que Android la dé por oculta. */
+    @Test
+    fun `recien apagada no cuenta como a la vista, y actualizarse no la abre`() {
+        val process = ProcessLifecycleOwner.get().lifecycle as LifecycleRegistry // Robolectric no lo mueve solo
+        process.currentState = Lifecycle.State.STARTED
+        try {
+            assertTrue(visibility.isVisible())
+            turnOff.now()
+            assertFalse(visibility.isVisible())
+            turnOff.opened()
+            assertTrue(visibility.isVisible())
+        } finally {
+            process.currentState = Lifecycle.State.CREATED
+        }
+        assertFalse(visibility.isVisible())
+    }
+
+    @Test
+    fun `la pregunta de apagar dice que se pierde`() {
+        fun text(link: LinkStatus) = turnOffText(BoatSession(link = link), sailing = false)
+        assertEquals("Deja de grabar hasta que la vuelvas a abrir.", text(LinkStatus.CONNECTED))
+        assertEquals("Deja de buscar el barco hasta que la vuelvas a abrir.", text(LinkStatus.WAITING_WIFI))
+        assertEquals("Se cierra. Al abrirla, vuelve a conectarse sola.", text(LinkStatus.DISCONNECTED))
     }
 
     @Test

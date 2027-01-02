@@ -47,6 +47,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var connection: Connection
 
+    @Inject
+    lateinit var turnOff: TurnOff
+
     /** Las veces que pidieron abrirla en Río, que es como la abre el widget. */
     private var riverRequests by mutableIntStateOf(0)
 
@@ -57,6 +60,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        turnOff.opened()
         window.addFlags(FLAG_KEEP_SCREEN_ON) // timoneando no hay una mano libre para volver a prenderla
         if (savedInstanceState == null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

@@ -168,6 +168,10 @@ Del SHN no se baja nada: su aviso legal prohíbe usar sus datos en aplicaciones.
 constantes de la marea las genera `tools/mareas/ajuste.py` con los históricos públicos de la CARP y del INA, y ahí mismo
 se mide cuánto erran.
 
+Abierta, la app no deja de buscar el barco ni de grabar: no hay forma de quedarse sin grabar por olvido. Se apaga
+a mano (`TurnOff`), desde el aviso fijo o desde Barco, y siempre pregunta antes. Apagada no corre el servicio, ni queda en
+recientes, y no vuelve sola: ni al actualizarse. Abrirla la prende.
+
 El panel flotante corre en el mismo servicio que graba. Muestra lo fijo más los `Indicator` que
 publica cada módulo con Hilt: no conoce a ninguno.
 
