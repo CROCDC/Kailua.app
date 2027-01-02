@@ -76,8 +76,18 @@ def allow_installing():
     """Toca el interruptor de Android, como una persona, y vuelve."""
     wait_for("pide permiso para instalar", lambda: "ExternalSources" in shell("dumpsys activity activities"), 30)
     before = shell(f"pidof {APP}")
-    tap("Allow from this source")
-    wait_for("quedó permitido", lambda: "allow" in shell(f"appops get {APP} REQUEST_INSTALL_PACKAGES"), 10)
+
+    def allowed():
+        return "allow" in shell(f"appops get {APP} REQUEST_INSTALL_PACKAGES")
+
+    def tap_until_allowed():
+        """Recién abierta, la pantalla de Android a veces pierde el toque. Prendido no se toca: se apagaría."""
+        if not allowed():
+            tap("Allow from this source")
+            time.sleep(3)
+        return allowed()
+
+    wait_for("quedó permitido", tap_until_allowed, 60)
     time.sleep(3)
     survived = shell(f"pidof {APP}", check=False) == before
     print(f"  el permiso {'no reinicia' if survived else 'REINICIA'} la app", flush=True)
