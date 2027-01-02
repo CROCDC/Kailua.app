@@ -184,15 +184,26 @@ def raw_lines(name):
     return [line[24:] for line in read(name).split("\n")[:-1] if line[24:25] != "#"]
 
 
-def on_screen(text):
+def center(screen, text):
     """El centro del primer elemento con ese texto, o None."""
-    shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml", check=False)
-    screen = html.unescape(shell("cat /sdcard/ui.xml", check=False))
     found = re.search(rf'text="[^"]*{re.escape(text)}[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', screen)
     if not found:
         return None
     left, top, right, bottom = map(int, found.groups())
     return (left + right) // 2, (top + bottom) // 2
+
+
+def on_screen(text):
+    """Dónde está ese texto en la pantalla, o None."""
+    shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml", check=False)
+    screen = html.unescape(shell("cat /sdcard/ui.xml", check=False))
+    hung = re.search(r"text=\"([^\"]*) isn't responding\"", screen)
+    wait = center(screen, "Wait")
+    if hung and wait and hung.group(1) != "Kailua":
+        step(f"  (se colgó {hung.group(1)}, no la app: se cierra su cartel)")
+        shell(f"input tap {wait[0]} {wait[1]}")
+        return None  # se vuelve a mirar
+    return center(screen, text)
 
 
 def tap(text):
@@ -310,6 +321,7 @@ def prepare(apk):
         return shell("id -u", check=False) == "0"
 
     wait_for("el emulador da acceso de administrador", is_root, 60)
+    shell("settings put global hide_error_dialogs 1")  # el emulador a veces se cuelga, y su cartel tapa la app
     wait_for("el emulador tiene WiFi", lambda: "Wifi is connected to" in shell("cmd wifi status", check=False), 90)
     here = "-d 192.168.4.1 -p tcp --dport 10110"
     shell(f"iptables -t nat -A OUTPUT {here} -j DNAT --to-destination 10.0.2.2:{PORT}")
@@ -319,7 +331,6 @@ def prepare(apk):
     shell(f"appops set {APP} SYSTEM_ALERT_WINDOW allow")
     shell(f"dumpsys deviceidle whitelist +{APP}")
     shell("settings put global stay_on_while_plugged_in 0")
-    shell("settings put global hide_error_dialogs 1")  # el emulador a veces se cuelga, y su cartel tapa la app
     adb("logcat", "-c")
 
 
