@@ -25,5 +25,5 @@ class NavionicsViewModel @Inject constructor(
     }
 
     fun askPermission() = permission.ask()
-    fun openAppInfo() = permission.openAppInfo()
+    fun openApps() = permission.openApps()
 }

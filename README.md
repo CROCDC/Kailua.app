@@ -65,13 +65,14 @@ se inventa. Las del simulador se marcan y no cuentan.
 La salida empieza sola, sin preguntar, e incluye lo navegado desde que se soltó. Alcanza con lo primero de esto que pase
 (`TripAdvisor`), y en el registro de la app queda anotado cuál fue:
 
-- **Navionics tiene una ruta activa o un trazado en curso** y el barco anda 10 segundos a más de 2 nudos.
+- **En Navionics se activa una ruta o empieza un trazado**, aunque el barco esté quieto o Kailua no tenga conexión con él.
 - **Se alejó más de media milla de una amarra conocida.** Se aprenden de las salidas: son los lugares donde el barco estaba
   quieto al empezar o al terminar. No hay ninguna posición escrita en el código.
 - **Anda desde hace un minuto**, y no salió de una amarra conocida.
 
 Un aviso cuenta que empezó y deja descartarla con un toque. Terminada o descartada una, no empieza otra hasta que el barco
-se quede quieto cinco minutos o se vaya de la amarra. Termina sola a los diez minutos de volver y quedarse quieto. Lo
+se quede quieto cinco minutos o se vaya de la amarra, o hasta que en Navionics se apague el trazado y se prenda de nuevo: uno
+olvidado no empieza otra. Termina sola a los diez minutos de volver y quedarse quieto. Lo
 simulado no empieza ninguna.
 
 Lo de Navionics lo mira `feature:navionics` con un servicio de accesibilidad, que se prende en los ajustes de Android. Android

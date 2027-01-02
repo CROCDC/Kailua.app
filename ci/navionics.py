@@ -38,8 +38,8 @@ def navionics(shows):
     shell(f"am start -W -n {NAVIONICS}/it.navionics.falso.MapActivity --es muestra {shows}")
 
 
-def leave_with(boat, apk, shows):
-    step(f"Amarrado, con Navionics adelante: {shows}")
+def leave_with(boat, apk, shows, connected):
+    step(f"Amarrado, {'conectado' if connected else 'sin conexión'}, con Navionics adelante: {shows}")
     Boat.knots = 0.0
     connections = boat.connections
     prepare(apk)
@@ -56,17 +56,15 @@ def leave_with(boat, apk, shows):
     expect(SEEN not in app_log() and not trips(), "una ruta que se está planificando no empieza la salida")
     Boat.knots = 0.0
     time.sleep(5)
+    if not connected:
+        boat.cut()
+        time.sleep(5)
 
     navionics(shows)
-    wait_for("lo ve", lambda: SEEN in app_log(), 30)
-    time.sleep(15)
-    expect(not trips(), "quieto todavía no salió")
-    shell("input keyevent HOME")
-    Boat.knots = 4.0
-    # Sin Navionics haría falta un minuto.
-    started = wait_for("la salida empieza sola apenas se mueve, sin preguntar", trips, 30)
+    started = wait_for("la salida empieza sola, quieto y sin preguntar", trips, 30)
     expect(len(started) == 1 and started[0][1] is None, f"una, y en curso {started}")
-    expect("con una ruta o un trazado en Navionics: la salida empieza sola" in app_log(), "y dice por qué")
+    expect(SEEN in app_log() and "trazado en Navionics: la salida empieza sola" in app_log(), "y dice por qué")
+    boat.restore()
     crashes = [line for line in adb("logcat", "-d", "-b", "crash").splitlines() if APP in line]
     expect(not crashes, f"ningún error en el log {crashes[:3]}")
 
@@ -76,8 +74,8 @@ def main():
     boat = Boat()
     try:
         adb("install", "-r", fake)
-        for shows in ("trazado", "ruta"):
-            leave_with(boat, apk, shows)
+        leave_with(boat, apk, "trazado", connected=False)
+        leave_with(boat, apk, "ruta", connected=True)
     except Exception as error:
         report("Prueba con Navionics", error, boat)
         print(shell("dumpsys accessibility", check=False)[:3000])

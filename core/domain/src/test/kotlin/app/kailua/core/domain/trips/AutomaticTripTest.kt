@@ -144,25 +144,50 @@ class AutomaticTripTest {
         assertEquals(TripAdvice.STARTED, advisor.advice)
     }
 
+    /** Lo que se ve en Navionics. Null es que hace mucho que no se la ve. */
+    private fun chart(navigating: Boolean?) {
+        now = now.copy(charting = navigating == true, chartClear = navigating == false)
+    }
+
     @Test
-    fun `con una ruta o un trazado en Navionics empieza apenas se mueve, desde la amarra`() {
-        now = now.copy(charting = true)
+    fun `con una ruta o un trazado en Navionics empieza en el momento, amarrado`() {
         stay(30)
-        assertNull("amarrado todavía no salió", startedMs)
-        val leftMs = now.atMs
-        stay(1, berth, sog = 1.0) // soltando amarras
-        repeat(10) { second(berth, 3.0) }
-        assertNull("puede ser un salto del GPS", startedMs)
-        second(berth, 3.0)
-        assertEquals(leftMs - 30_000, startedMs)
+        assertNull(startedMs)
+        chart(true)
+        second(berth, 0.1)
+        assertEquals(now.atMs - 30_000, startedMs)
         assertEquals(Departure.CHART, because)
-        second(berth, 3.0)
+        second(berth, 0.1)
         assertEquals(TripAdvice.STARTED, advisor.advice)
+        go(mouth)
+        go(river)
+        go(mouth)
+        go(berth)
+        stay(11)
+        assertEquals("y termina sola como cualquiera", 1, finishes)
+    }
+
+    @Test
+    fun `tambien sin conexion con el barco`() {
+        now = Situation(0, null, null, null, null, charting = true)
+        advisor = advisor.next(now)
+        assertEquals(TripAction.Start(0, Departure.CHART), advisor.action)
+    }
+
+    @Test
+    fun `con el trazado prendido ya navegando, empieza desde que solto`() {
+        stay(5)
+        val leftMs = now.atMs
+        go(channelEnd)
+        assertNull(startedMs)
+        chart(true)
+        second(channelEnd, 4.0)
+        assertEquals(leftMs - 30_000, startedMs)
     }
 
     @Test
     fun `un trazado que quedo prendido no empieza otra al terminar la salida`() {
-        now = now.copy(charting = true)
+        chart(true)
         stay(5)
         go(mouth)
         go(river)
@@ -173,9 +198,35 @@ class AutomaticTripTest {
         stay(4)
         assertNull("la misma vuelta no es otra salida", startedMs)
         stay(60)
-        assertNull(startedMs)
+        chart(null)
+        stay(60)
+        chart(true)
+        stay(1)
+        chart(false)
+        repeat(3) { second(berth, 0.1) }
+        chart(true)
+        stay(1)
+        assertNull("sigue siendo el mismo trazado, aunque parpadee o no se lo vea", startedMs)
+        advisor = advisor.restarted()
+        stay(6)
+        assertNull("y aunque se reconecte", startedMs)
         go(channelEnd)
         assertEquals("quieto un rato, es otra", Departure.CHART, because)
+        assertTrue(startedMs != null)
+    }
+
+    @Test
+    fun `apagarlo y volver a prenderlo es otra salida`() {
+        chart(true)
+        stay(1)
+        now = now.copy(trip = null) // descartada
+        startedMs = null
+        stay(1)
+        assertNull(startedMs)
+        chart(false)
+        repeat(6) { second(berth, 0.1) }
+        chart(true)
+        second(berth, 0.1)
         assertTrue(startedMs != null)
     }
 

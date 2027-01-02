@@ -3,6 +3,8 @@ package app.kailua.feature.navionics
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Application
 import android.content.ComponentName
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.content.pm.ServiceInfo
@@ -56,17 +58,30 @@ class NavionicsRouteTest {
         compose.onNodeWithText("En Accesibilidad, entrá a «Kailua: ver la ruta de Navionics» y prendelo.").assertExists()
         tap("Abrir Accesibilidad")
         assertEquals(Settings.ACTION_ACCESSIBILITY_SETTINGS, shadowOf(app).nextStartedActivity.action)
-        tap("Abrir los datos de la app")
-        val info = shadowOf(app).nextStartedActivity
-        assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS to "package:${app.packageName}", info.action to info.dataString)
+        tap("Abrir las aplicaciones")
+        assertEquals(Settings.ACTION_MANAGE_ALL_APPLICATIONS_SETTINGS, shadowOf(app).nextStartedActivity.action)
 
         enable("otra.app", app.packageName)
         compose.onAllNodesWithText("Falta un permiso").assertCountEquals(0)
+        compose.onAllNodesWithText("Si dice «Configuración restringida»").assertCountEquals(0)
         compose.onNodeWithText("Nada todavía. Abrí Navionics con Kailua conectada.").assertExists()
         watch.saw(true)
         compose.onNodeWithText("Una ruta activa o un trazado en curso.").assertExists()
         watch.saw(false)
         compose.onNodeWithText("Ni ruta activa ni trazado.").assertExists()
+    }
+
+    @Test
+    fun `si el equipo no tiene la lista de apps, abre los ajustes`() {
+        shadowOf(app).checkActivities(true) // como Android: lo que no existe, falla
+        val settings = ComponentName("com.android.settings", "Ajustes")
+        shadowOf(app.packageManager).addActivityIfNotPresent(settings)
+        shadowOf(app.packageManager).addIntentFilterForActivity(
+            settings,
+            IntentFilter(Settings.ACTION_SETTINGS).apply { addCategory(Intent.CATEGORY_DEFAULT) },
+        )
+        viewModel.openApps()
+        assertEquals(Settings.ACTION_SETTINGS, shadowOf(app).nextStartedActivity.action)
     }
 
     /** Lo que Android le deja ver, según lo que declara. */

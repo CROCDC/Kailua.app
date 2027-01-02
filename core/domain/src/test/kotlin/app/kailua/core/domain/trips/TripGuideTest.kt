@@ -105,7 +105,7 @@ class TripGuideTest {
     }
 
     @Test
-    fun `con lo que se vio en Navionics empieza apenas se mueve, y a la hora ya no vale`() = runTest {
+    fun `con lo que se vio en Navionics empieza en el momento, y a la hora ya no vale`() = runTest {
         val boat = FakeBoatRepository()
         val trips = FakeTripRepository()
         val chart = FakeChartWatch()
@@ -119,17 +119,13 @@ class TripGuideTest {
             boat.session.value = BoatSession(source = DataSource.LIVE).on(SourceEvent.Line(line), now, RawLine(Instant.EPOCH, line))
             runCurrent()
         }
-        sail(1, sog = 0.0)
+        sail(3602, sog = 0.0)
         chart.lastNavigatingMs.value = 0
-        sail(3601, sog = 0.0)
-        sail(15, sog = 4.0)
+        sail(5, sog = 0.0)
         assertEquals("lo vio hace más de una hora", emptyList<String>(), trips.calls)
-        sail(10, sog = 0.0)
         chart.lastNavigatingMs.value = second * 1000L
-        sail(600, sog = 0.0)
-        assertEquals("amarrado no salió", emptyList<String>(), trips.calls)
-        sail(11, sog = 4.0)
-        assertEquals("empezar hace 41 s", trips.calls.single())
-        assertEquals("En marcha, y con una ruta o un trazado en Navionics: la salida empieza sola", log.entries.single())
+        sail(1, sog = 0.0)
+        assertEquals("empezar", trips.calls.first())
+        assertEquals("Una ruta activa o un trazado en Navionics: la salida empieza sola", log.entries.first())
     }
 }

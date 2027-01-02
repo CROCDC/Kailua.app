@@ -313,7 +313,7 @@ class TripsRouteTest {
         tap("Terminar")
         tap("No")
         navigating = true
-        compose.onNodeWithText("Saliste: la salida empezó sola.").assertIsDisplayed()
+        compose.onNodeWithText("La salida empezó sola.").assertIsDisplayed()
         compose.onAllNodesWithText("Empezar salida").assertCountEquals(0)
         tap("Bien")
         tap("Descartarla")

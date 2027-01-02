@@ -34,7 +34,7 @@ class TripGuide @Inject constructor(
 
     /** Hasta que se cancele. */
     suspend fun run() {
-        advisor.value = TripAdvisor()
+        advisor.update(TripAdvisor::restarted)
         try {
             combine(boat.session, trips.current, trips.berths, chart.lastNavigatingMs) { session, trip, berths, chartMs ->
                 session.situation(trip, berths, chartMs)
@@ -98,6 +98,7 @@ class TripGuide @Inject constructor(
         trip = trip,
         berths = if (source == DataSource.LIVE) berths else emptyList(),
         charting = chartMs != null && nowMs - chartMs <= CHART_MEMORY_MS,
+        chartClear = chartMs == null,
         live = source == DataSource.LIVE,
     )
 
